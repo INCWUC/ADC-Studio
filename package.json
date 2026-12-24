@@ -1,6 +1,7 @@
 {
   "name": "adc-studio",
   "version": "0.2.0",
+  "license": "MIT",
   "description": "Local ADC analysis and design workbench",
   "scripts": {
     "test": "node tests/numeric.mjs && node tests/cadence.mjs",

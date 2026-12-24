@@ -1,6 +1,10 @@
 # ADC Studio v0.2
 
-中文 ADC 分析、设计与研究工作台。用 Chrome 或 Edge 直接打开同目录的 **[ADC Studio.html](<ADC Studio.html>)**。运行成品只需这一个文件，可离线使用。源码、依赖和样本均无需安装到虚拟机。
+中文 ADC 分析、设计与研究工作台。**[下载离线版 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.2/ADC-Studio-v0.2.html)**，保存到本地后用 Chrome 或 Edge 打开。只需这一个文件，无需安装依赖或启动服务器。
+
+[下载完整包（含源码、示例和预览）](https://github.com/INCWUC/ADC-Studio/releases/download/v0.2/ADC-Studio-v0.2.zip) · [发布说明与校验文件](https://github.com/INCWUC/ADC-Studio/releases/tag/v0.2) · [MIT 许可证](LICENSE)
+
+已下载完整包或克隆仓库的用户可直接打开根目录的 `ADC Studio.html`。
 
 **想先试一次 ViVA 导入？** 打开「频谱分析 → 导入数据」，在「用示例试一次」里点击 **ViVA VCSV**。检查蓝色波形、绿色取样点与橙色 EOC，再点「导入并分析」。默认得到 10 MS/s、1,024 点、基波 810.546875 kHz、SNDR 73.83 dB。三个格式的示例也可通过卡片右侧的按钮下载。
 
@@ -108,3 +112,7 @@ npm run verify
 - `src/design.tsx`、`src/studio.tsx`、`src/research.tsx`、`src/exports.tsx` 对应辅助设计、NS-SAR、研究和导出。
 - `npm run examples` 可重新生成六份演示文件。`npm run format` 整理源码格式。
 - 如需重建研究数据，可下载[原始工作簿](https://raw.githubusercontent.com/bmurmann/ADC-survey/main/xls/ADCsurvey_rev20260801.xlsx)，安装 openpyxl 后运行 `python scripts/survey.py ADCsurvey_rev20260801.xlsx`，再执行 `npm run build`。更新工作簿时请复核列定义、缺失标志和版本标注。
+
+## 许可证
+
+ADC Studio 的原创代码和文档采用 [MIT 许可证](LICENSE)，版权归 INCWUC 所有。B. Murmann 的 ADC Performance Survey 数据沿用 [BSD 3-Clause 许可证](data/SURVEY-LICENSE)。第三方代码、图标和字体保留各自的许可证，可在离线版「使用指南 → 项目许可、第三方许可与数据来源」中查阅。

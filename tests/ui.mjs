@@ -43,6 +43,11 @@ try {
   await ready(p)
   assert.equal(await metric('sndr'), 73.57)
   await click('使用指南')
+  await p.locator('dialog .help summary').click()
+  const notices = await p.locator('dialog .help pre').innerText()
+  for (const file of ['LICENSE', 'data/SURVEY-LICENSE']) {
+    assert.ok(notices.includes((await fs.readFile(file, 'utf8')).trim()), file)
+  }
   await p.keyboard.press('Escape')
   await click('工作台设置')
   await p.getByText('紧凑布局').click()

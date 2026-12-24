@@ -185,7 +185,7 @@ function Help({ close }: { close: () => void }) {
           </a>
         </p>
         <details>
-          <summary>第三方许可与数据来源</summary>
+          <summary>项目许可、第三方许可与数据来源</summary>
           <pre>{STUDIO_LICENSES}</pre>
         </details>
       </div>

@@ -2,6 +2,9 @@ import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
 const read = (p) => readFileSync(p, 'utf-8')
 const licenses =
+  'ADC Studio\n' +
+  read('LICENSE') +
+  '\n' +
   ['react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/inter', 'fflate']
     .map((pkg) => pkg + '\n' + read('node_modules/' + pkg + '/LICENSE'))
     .join('\n\n') +
