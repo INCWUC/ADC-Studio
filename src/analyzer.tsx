@@ -39,6 +39,7 @@ import {
   type SearchMode,
 } from './dsp'
 import { Spectrum } from './spectrum'
+import { basicIssues, issues, diagnose } from './diagnostics'
 import { timeLabel, samplingNames, modeNames } from './capture'
 import { formatTitle } from './cadence'
 import { Field, NumberBox, Panel, Select, Tip, Toggle, baseName, saveCSV, type Notify } from './ui'
@@ -68,44 +69,7 @@ export function Metrics({ a }: { a: Analysis }) {
   )
 }
 
-export function issues(a: Analysis) {
-  const warn: string[] = []
-  if (a.reason) warn.push(a.reason + '，请检查采样率、OSR 与数据列。')
-  if (a.source.capture && Math.abs(a.p.fs / a.source.params.fs - 1) > 1e-8)
-    warn.push('频率轴已手动修改，取样数据与绝对时间未变。如需重新取样，请使用上方的重新取样按钮。')
-  if (a.search !== 'all' && a.peak !== a.globalPeak)
-    warn.push(
-      '全谱最大峰位于 ' +
-        hz(a.globalPeak * a.df) +
-        '，当前按' +
-        searchNames[a.search] +
-        '识别基波。请核对输入。',
-    )
-  if (a.radius < widthFor(a.p.win) - 1) warn.push('当前积分半宽小于窗函数的主瓣范围，噪声和失真可能被高估。')
-  if (a.clip) warn.push(num(a.clip) + ' 个样本超过满量程。请核对导入时的幅值归一化设置。')
-  if (a.leakage) warn.push('矩形窗下基波相邻频点较强，可能存在泄漏。请改用 Hann 窗或相干采样。')
-  if (a.offsetBins > 0.06 && !a.reason)
-    warn.push(
-      '主峰偏离 FFT 栅格约 ' +
-        metric(a.offsetBins, 2) +
-        ' 个频点。窗函数可减小泄漏，精确测量可先用相干采样工具选择输入频率。',
-    )
-  if (Math.abs(a.drift) > 3)
-    warn.push(
-      '首尾八分之一段的交流功率相差 ' +
-        metric(Math.abs(a.drift), 1) +
-        ' dB。请检查启动瞬态、输入幅度变化或截取位置。',
-    )
-  if (a.snr > 200 || a.sndr > 200)
-    warn.push('噪声或失真已接近数值计算精度，极高的 dB 数值不能作为真实器件性能。')
-  if (a.tones.some((t) => t.inside && t.overlap))
-    warn.push(
-      '带内谐波与直流或其他谱线的积分区间重叠，无法单独分离 SNR 与 THD。请增加点数、调整输入频率或缩小积分半宽。',
-    )
-  if (a.tones.slice(1).every((t) => !t.inside)) warn.push('指定谐波均在带外，带内 THD 不可用。')
-  if (Math.abs(a.dc) > 0.1) warn.push('直流偏置超过满量程的 10%，FFT 前已扣除各段的加权均值。')
-  return warn
-}
+export { issues } from './diagnostics'
 export function toneRows(a: Analysis) {
   return [
     ['Order', 'Frequency_Hz', 'Bin', 'dBFS', 'dBc', 'Status'],
@@ -220,7 +184,7 @@ function SpurList({ a, focus }: { a: Analysis; focus: (bin: number, title: strin
   if (!a.spurs.length)
     return (
       <p className="capture-note" style={{ padding: 20 }}>
-        当前无法分辨有效杂散，请查看分析诊断。
+        当前无法分辨有效杂散，请查看智能诊断。
       </p>
     )
   return (
@@ -263,6 +227,7 @@ function SpurList({ a, focus }: { a: Analysis; focus: (bin: number, title: strin
 }
 function Details({ a, focus }: { a: Analysis; focus: (bin: number, title: string) => void }) {
   const warn = issues(a)
+  const findings = diagnose(a)
   const [active, choose] = useState('tones')
   return (
     <section className="card details">
@@ -277,8 +242,12 @@ function Details({ a, focus }: { a: Analysis; focus: (bin: number, title: string
           <button className={active === 'noise' ? 'active' : ''} onClick={() => choose('noise')}>
             噪声分析
           </button>
-          <button className={active === 'diag' ? 'active' : ''} onClick={() => choose('diag')}>
-            分析诊断{warn.length > 0 && <b>{warn.length}</b>}
+          <button
+            aria-label="智能诊断"
+            className={active === 'diag' ? 'active' : ''}
+            onClick={() => choose('diag')}
+          >
+            智能诊断{warn.length > 0 && <b>{warn.length}</b>}
           </button>
         </div>
         {(active === 'tones' || active === 'spurs') && (
@@ -341,11 +310,48 @@ function Details({ a, focus }: { a: Analysis; focus: (bin: number, title: string
         </div>
       ) : (
         <div className="diagnostics">
-          {warn.map((t) => (
+          <div className="diag-head">
+            <strong>FFT 智能诊断</strong>
+            <button
+              className="plain"
+              onClick={() =>
+                saveCSV(baseName(a.source.name) + '_diagnosis.csv', [
+                  ['级别', '项目', '依据', '建议', 'Bin'],
+                  ...basicIssues(a).map((t) => ['注意', 'FFT 检查', t, '', '']),
+                  ...findings.map((d) => [
+                    d.level === 'info' ? '参考' : '注意',
+                    d.title,
+                    d.evidence,
+                    d.action,
+                    d.bin ?? '',
+                  ]),
+                ])
+              }
+            >
+              <Download />
+              导出诊断
+            </button>
+          </div>
+          {basicIssues(a).map((t) => (
             <p className="warn-line" key={t}>
               <AlertTriangle />
               {t}
             </p>
+          ))}
+          {findings.map((d, i) => (
+            <div key={i} className={'finding ' + d.level}>
+              {d.level === 'info' ? <Info /> : <AlertTriangle />}
+              <div>
+                <strong>{d.title}</strong>
+                <div>{d.evidence}</div>
+                <small>{d.action}</small>
+              </div>
+              {d.bin !== undefined && (
+                <button className="plain" onClick={() => focus(d.bin!, d.title)}>
+                  <Crosshair /> Bin {d.bin}
+                </button>
+              )}
+            </div>
           ))}
           {!warn.length && (
             <p>
@@ -360,10 +366,10 @@ function Details({ a, focus }: { a: Analysis; focus: (bin: number, title: string
           </p>
           <p>
             <Radio />
-            等效噪声带宽 {metric(a.enbw, 3)} bins。平均带内噪声电平 {metric(a.floor)} dBFS / bin，最大杂散位于{' '}
-            {hz(a.spurBin * a.df)}。
+            等效噪声带宽 {metric(a.enbw, 3)} bins。平均带内噪声电平 {metric(a.floor)} dBFS / bin。
+            {a.spurBin ? '最大杂散位于 ' + hz(a.spurBin * a.df) + '。' : '没有可分辨的带内杂散。'}
           </p>
-          {Number.isFinite(a.slope) && (
+          {!a.reason && Number.isFinite(a.slope) && (
             <p>
               <ChartNoAxesColumn />
               噪声谱斜率约 {metric(a.slope, 1)} dB/dec，在 {hz(a.slopeLo)} 至 {hz(a.slopeHi)}{' '}
@@ -432,6 +438,11 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
             compare={other}
             notify={notify}
           />
+          <div className="lab-links">
+            <a href="#delay">采样延时扫描</a>
+            <a href="#pvt">PVT 批量分析</a>
+            <a href="#paper">论文绘图</a>
+          </div>
           {a.reason && (
             <div className="hint warning">
               <AlertTriangle />

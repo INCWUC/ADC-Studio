@@ -1,10 +1,10 @@
-# ADC Studio v0.2
+# ADC Studio v0.3
 
-中文 ADC 分析、设计与研究工作台。**[下载离线版 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.2/ADC-Studio-v0.2.html)**，保存到本地后用 Chrome 或 Edge 打开。只需这一个文件，无需安装依赖或启动服务器。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。只需这一个文件，无需安装依赖或启动服务器。
 
-[下载完整包（含源码、示例和预览）](https://github.com/INCWUC/ADC-Studio/releases/download/v0.2/ADC-Studio-v0.2.zip) · [发布说明与校验文件](https://github.com/INCWUC/ADC-Studio/releases/tag/v0.2) · [MIT 许可证](LICENSE)
+[历次发布](https://github.com/INCWUC/ADC-Studio/releases) · [MIT 许可证](LICENSE)
 
-已下载完整包或克隆仓库的用户可直接打开根目录的 `ADC Studio.html`。
+[延时扫描](previews/Delay.png) · [PVT 批量分析](previews/PVT.png) · [FFT 智能诊断](previews/Diagnosis.png) · [论文绘图](previews/PaperStudio.png) · [手机端扫描](previews/Delay-mobile.png)
 
 **想先试一次 ViVA 导入？** 打开「频谱分析 → 导入数据」，在「用示例试一次」里点击 **ViVA VCSV**。检查蓝色波形、绿色取样点与橙色 EOC，再点「导入并分析」。默认得到 10 MS/s、1,024 点、基波 810.546875 kHz、SNDR 73.83 dB。三个格式的示例也可通过卡片右侧的按钮下载。
 
@@ -13,6 +13,41 @@
 ![频谱分析首屏](ADC-Studio-Preview.png)
 
 [NTF 设计器](previews/NTF.png) · [参数扫描](previews/Sweep.png) · [性能地图](previews/Map.png) · [手机端](previews/Mobile.png)
+
+## v0.3 分析流程
+
+### 采样延时扫描
+
+选择「采样延时扫描 → 导入波形」，按 CLK/EOC 边沿或固定采样率取样。已经导入的文件可以直接从频谱页进入扫描。逐行保存的码字缺少转换期间的信息，需要重新选择带时间轴的原始波形。没有可用波形时，页面明确标注并运行合成 EOC 示例。
+
+- [合成 EOC 示例](examples/SAR_EOC_settling.csv)每 100 ns 转换一次，EOC 上升沿位于第 10 ns，12 位码字分批更新。默认从 0 扫至 90 ns，步长 2.5 ns。稳定采样区间为 12.5–87.5 ns，推荐延时 50 ns。点击「应用推荐延时」后，第一个样本位于 60 ns，SNDR 约 73.83 dB。
+- 自定义 3 至 201 个等间距位置。固定采样率只支持非负延时。起始触发沿、FFT 点数、起点和平均段数在各位置保持一致。记录末端不够时会标明原因，可减小每段点数或多保存几个周期。改变点数后应重新核对相干性。
+- 码字变化率比较相邻延时下相同序号的码字。区间跳变数统计两次取样之间的总线更新或位线过阈值事件，包括在下次取样前恢复的短脉冲。模拟电压仅检查频谱稳定性。软件只能识别导出文件保存的变化。
+- 稳定区间至少含 3 个连续有效点，基波频点相同，SNDR 极差不超过容差，数字信号还要求码字一致且区间内部无跳变。超量程、位线靠近阈值、时钟偏差超过 0.5% 或接近数值精度的点不参与推荐。按区间最低 SNDR 比较，保留与最佳值相差不超过容差的候选，取最宽区间的中点。默认容差为 0.5 dB。
+- 若没有稳定区间，页面保留逐点结果供复核。可点击图中位置或表格行查看、应用单点，或导出扫描 CSV。显示的裕量是与已扫稳定区间边界的距离，实际建立和保持时间仍需结合时序验证。
+
+### PVT 与 Monte Carlo 批量分析
+
+一次拖入多个文件，或使用「PVT 批量分析 → 选择多个文件」。每个文件对应一条瞬态轨迹。文件名如 `SS_1.62V_125C_MC03.csv` 或 `FF_1p98V_-40C.csv`，未识别的工况字段留空。可先试[五组合成工况](examples/PVT/)，默认最低 SNDR 出现在 SS 角，约 60.58 dB。
+
+1. 选择「首个有效文件」自动建立取样和 FFT 模板。若需要手动映射、补码、取样延时、分段平均或非整数倍带宽，先在「频谱分析」调好基准文件，再选择「当前频谱设置」。
+2. 点击「开始批量分析」。按信号名映射各文件，可适应列顺序变化。位宽、判决阈值、采样方式、FFT 点数、窗函数和分析带宽统一。缺列、重名、样本不足或采样率偏差超过 1 ppm 的工况保留错误说明，其余继续计算。
+3. 设置 SNDR、SFDR 和 ENOB 下限。默认值仅供演示。切换统计指标，可查看最低值、平均值、样本标准差和分布。统计只使用该项有数值的记录。点击文件名可复核单个工况，勾选最多 6 个工况可叠加频谱并送入论文绘图。
+4. Excel 和 CSV 导出所有已处理行，包含工况、指标、判定、最低指标、取样配置和诊断。切换页面会停止未完成的任务，保留已完成行。更改采样和频谱设置后需重新运行。门限调整无需重算。
+
+### FFT 智能诊断
+
+在频谱下方打开「智能诊断」。每条提示给出测量依据和复核建议，带 Bin 的条目可直接定位。支持诊断 CSV，HTML 报告与 JSON 也包含诊断。算法在本机按规则计算，给出排查线索，无法仅凭频谱确定电路故障。
+
+- 栅格偏移超过 0.06 bin 或矩形窗相邻频点超过 −50 dBc 时提示核对相干性。矩形窗自动搜索仅检查邻点能量。时钟周期偏差超过 20% 时导入器直接指出异常间隔，避免继续使用不可靠时间轴。
+- 仅对可分离且高于局部积分噪声估算值 10 dB 以上的谐波做突出提示。HD2 需高于 −75 dBc，若 HD3 可测还需高于 HD3 至少约 3 dB。HD3 提示阈值为 −70 dBc。另检查端码连续停留、启动漂移和非谐波杂散。
+- 噪声趋势优先采用带内拟合。必要时在 Fs/32 至 3Fs/8 另做宽带复核，独立标注范围，不修改积分带宽或动态指标。提示要求至少 6 组有效中位数、跨度至少 10 倍、斜率至少 12 dB/dec 且 R² ≥ 0.8。该趋势不能单独判断噪声整形阶数。
+
+### 论文绘图
+
+从「频谱分析」打开「论文绘图」，或由 PVT 结果送入选中曲线。可切换单栏、双栏，调整图幅、字号、线宽、曲线颜色、黑白线型、坐标范围、对数轴与 PSD。打开「带内局部放大」后，右图单列低频区，默认使用 OSR 对应带宽，OSR 为 1 时默认放大到 Fs/20。主图标注首条曲线的基波、可分离的 HD2、HD3 和带内最大杂散。图例支持 9 个可打印 ASCII 字符。
+
+SVG 保留路径与文本，使用 Times New Roman 或系统衬线字体。矢量 PDF 使用标准 Times-Roman。PNG 可选 300 或 600 dpi，按毫米图幅换算像素并写入分辨率。图中按显示列保留频谱极值，导出原始频点请使用频谱 CSV。
 
 ## 先试三个实验
 
@@ -24,11 +59,11 @@
 
 快捷键包括 `Ctrl K` 搜索工具、`Ctrl O` 导入数据、`?` 使用指南和 `Esc` 关闭弹窗或全屏。
 
-## 18 个工具
+## 21 个工具
 
 | 分区 | 主要功能 |
 | --- | --- |
-| 信号分析 | 频谱分析、时域波形、线性度分析、码字直方图 |
+| 信号分析 | 频谱分析、采样延时扫描、PVT 批量分析、论文绘图、时域波形、线性度分析、码字直方图 |
 | 辅助设计 | 相干采样、噪声预算与 SAR 建立时间、CDAC 设计、SAR 转换演示、功耗估算 |
 | NS-SAR 实验室 | NTF 设计器、架构仿真、非理想效应、参数扫描 |
 | 研究工具 | 性能地图、文献库、架构对比、FoM 计算器、导出中心 |
@@ -105,12 +140,15 @@ npm run verify
 
 `verify` 依次执行严格类型检查、数值测试、打包、离线浏览器交互测试及多宽度布局检查。测试使用本机 Chrome 或 Edge，可通过环境变量 `CHROME_PATH` 指定路径。可选的 MAT 兼容性测试需要本机 Python、NumPy 和 SciPy，在运行前设置 `$env:ADC_MAT_TEST='1'`。测试输出位于 `test-results`。完整验证通过后，可以运行 `python tests/verify_exports.py`，用 NumPy 和 Matplotlib 交叉验证输出的频率、功率、幅度、PSD 和 Python 绘图脚本。另可运行 `npm run test:large` 验证 1,048,576 行文件的离线导入、预览与分析。
 
+运行 `npm run verify` 后，还可用 `python tests/verify_v03.py` 独立复核扫描结果、五个工况的 Excel 指标、矢量图和 PNG 分辨率。此项可选检查需要 NumPy、openpyxl 和 Pillow。
+
 - `src/main.tsx` 与 `src/nav.tsx` 管理页面、路由、数据源和工具搜索。
 - `src/cadence.ts`、`src/data.ts`、`src/capture.ts` 分别处理文本与 ViVA 格式、MAT 文件、时间对齐与取样。`src/reader.worker.ts` 和 `src/import.tsx` 连接后台计算与导入界面。
 - `src/dsp.ts` 和 `src/models.ts` 分别负责频谱分析与 ADC 行为模型。
+- `src/measure.ts`、`src/jobs.ts` 负责延时扫描、批量测量和后台任务，`src/diagnostics.ts` 负责诊断。页面位于 `src/delay.tsx`、`src/pvt.tsx` 和 `src/paper.tsx`。图稿和表格的生成逻辑位于 `src/figure.ts`、`src/workbook.ts`。
 - `src/analyzer.tsx`、`src/spectrum.tsx`、`src/charts.tsx` 负责频谱、诊断及绘图。
 - `src/design.tsx`、`src/studio.tsx`、`src/research.tsx`、`src/exports.tsx` 对应辅助设计、NS-SAR、研究和导出。
-- `npm run examples` 可重新生成六份演示文件。`npm run format` 整理源码格式。
+- `npm run examples` 可重新生成十二份演示文件。`npm run format` 整理源码格式。
 - 如需重建研究数据，可下载[原始工作簿](https://raw.githubusercontent.com/bmurmann/ADC-survey/main/xls/ADCsurvey_rev20260801.xlsx)，安装 openpyxl 后运行 `python scripts/survey.py ADCsurvey_rev20260801.xlsx`，再执行 `npm run build`。更新工作簿时请复核列定义、缺失标志和版本标注。
 
 ## 许可证

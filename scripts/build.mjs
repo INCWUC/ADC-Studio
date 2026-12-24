@@ -38,7 +38,7 @@ const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 const font = readFileSync(
   'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
 ).toString('base64')
-const css = ['base', 'spectrum', 'tools', 'capture'].map((x) => read('src/' + x + '.css')).join('\n')
+const css = ['base', 'spectrum', 'tools', 'capture', 'lab'].map((x) => read('src/' + x + '.css')).join('\n')
 const icon = encodeURIComponent(read('src/logo.svg'))
 const html = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">

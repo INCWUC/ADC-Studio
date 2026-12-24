@@ -33,6 +33,10 @@ import { exportResult, ExportPage } from './exports'
 import { SignalTools, DesignTools } from './design'
 import { StudioTools } from './studio'
 import { Research } from './research'
+import { DelayPage } from './delay'
+import { PVTPage } from './pvt'
+import { PaperPage } from './paper'
+import type { Trace } from './figure'
 
 declare const STUDIO_LICENSES: string
 const demos = [makeDemo(), makeDemo(1), makeDemo(2)]
@@ -169,7 +173,7 @@ function Help({ close }: { close: () => void }) {
         </p>
         <h3>版本与数据</h3>
         <p>
-          v0.2 ·
+          v0.3 ·
           本地单文件版。计算器、架构与误差模型用于早期估算和教学，不能替代晶体管级或流片验证。研究工具收录 B.
           Murmann 的{' '}
           <a href="https://github.com/bmurmann/ADC-survey" target="_blank" rel="noreferrer">
@@ -183,6 +187,11 @@ function Help({ close }: { close: () => void }) {
           >
             动态参数参考 <ExternalLink />
           </a>
+        </p>
+        <h3>扫描、批量分析与论文绘图</h3>
+        <p>
+          导入时选择固定采样率或时钟边沿，在「采样延时扫描」比较取样位置。进入「PVT 批量分析」可复用当前取样和
+          FFT 设置，勾选多个工况后送入「论文绘图」。在频谱下方打开「智能诊断」查看依据和复核建议。
         </p>
         <details>
           <summary>项目许可、第三方许可与数据来源</summary>
@@ -202,6 +211,9 @@ function App() {
   const [dialog, show] = useState(''),
     [toast, tell] = useState('')
   const [data, datasets] = useState<Source[]>(demos)
+  const [traces, setTraces] = useState<Trace[]>([])
+  const [pendingFiles, stageFiles] = useState<File[]>()
+  const [useBatch, showBatch] = useState(false)
   const [src, source] = useState(demos[0]),
     [config, setParams] = useState(demos[0].params)
   const applied = useRef(new WeakMap<Source, Params>())
@@ -226,11 +238,12 @@ function App() {
     setParams(applied.current.get(s) ?? s.params)
     setCompare(undefined)
   }
-  const add = (s: Source) => {
+  const add = (s: Source, destination = 'fft') => {
     datasets((list) => [s, ...list.filter((k) => !k.demo).slice(0, 7), ...demos])
     pick(s)
     close()
-    go('fft')
+    showBatch(false)
+    go(destination)
     window.scrollTo(0, 0)
     notify('已加载 ' + s.name + ' · ' + num(s.samples.length) + ' 个样本')
   }
@@ -242,6 +255,7 @@ function App() {
     mq.addEventListener('change', resize)
     const navigate = () => {
       setTab(routeNow())
+      if (location.hash !== '#paper') showBatch(false)
       drawer(false)
       close()
       window.scrollTo(0, 0)
@@ -363,6 +377,11 @@ function App() {
         e.preventDefault()
         const file = e.dataTransfer.files[0]
         if (!file || dialog) return
+        if (e.dataTransfer.files.length > 1 || tab.id === 'pvt') {
+          stageFiles(Array.from(e.dataTransfer.files))
+          go('pvt')
+          return
+        }
         passFile(file)
         show('import')
       }}
@@ -410,7 +429,7 @@ function App() {
           <button aria-label="工作台设置" title="工作台设置" onClick={() => show('settings')}>
             <Settings />
             <span>工作台设置</span>
-            <small>v0.2</small>
+            <small>v0.3</small>
           </button>
         </div>
       </aside>
@@ -542,6 +561,41 @@ function App() {
               compare={compare}
               onCompare={setCompare}
             />
+          ) : tab.id === 'delay' ? (
+            <DelayPage
+              key={revision}
+              a={a}
+              add={add}
+              open={(again) => {
+                passFile(again ? src.localFile : undefined)
+                show('import')
+              }}
+            />
+          ) : tab.id === 'pvt' ? (
+            <PVTPage
+              a={a}
+              add={add}
+              pending={pendingFiles}
+              consumed={() => stageFiles(undefined)}
+              open={() => {
+                passFile(undefined)
+                show('import')
+              }}
+              publish={(lines) => {
+                setTraces(lines)
+                showBatch(true)
+                go('paper')
+              }}
+            />
+          ) : tab.id === 'paper' ? (
+            <PaperPage
+              a={a}
+              sources={data}
+              compare={compare}
+              group={traces}
+              initialBatch={useBatch}
+              notify={notify}
+            />
           ) : tab.id === 'export' ? (
             <ExportPage a={a} notify={notify} />
           ) : tools ? (
@@ -567,7 +621,7 @@ function App() {
       {dialog === 'import' && (
         <ImportDialog
           close={close}
-          add={add}
+          add={(s) => add(s, tab.id === 'delay' || tab.id === 'pvt' ? tab.id : 'fft')}
           current={config}
           file={dropFile}
           previous={dropFile && dropFile === src.localFile ? src : undefined}

@@ -7,7 +7,7 @@ fs.mkdirSync('test-results', { recursive: true })
 await build({
   stdin: {
     contents:
-      "export * from './src/dsp';export * from './src/data';export * from './src/models';export * from './src/cadence';export * from './src/capture';export * from './src/cadenceExamples';",
+      "export * from './src/dsp';export * from './src/data';export * from './src/models';export * from './src/cadence';export * from './src/capture';export * from './src/cadenceExamples';export * from './src/measure';export * from './src/figure';export * from './src/diagnostics';export * from './src/workbook';",
     resolveDir: process.cwd(),
   },
   bundle: true,

@@ -1,14 +1,17 @@
-// Deterministic examples. Every row represents one sample, with no duplicated endpoint.
+// Deterministic sampled records and transient waveforms for the offline examples.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
 const { outputFiles } = await build({
-  entryPoints: ['src/cadenceExamples.ts'],
+  stdin: {
+    contents: "export * from './src/cadenceExamples'; export {delayExample,pvtExamples} from './src/measure'",
+    resolveDir: process.cwd(),
+  },
   write: false,
   bundle: true,
   platform: 'node',
   format: 'esm',
 })
-const { examples, cadenceSample } = await import(
+const { examples, cadenceSample, delayExample, pvtExamples } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 mkdirSync('examples', { recursive: true })
@@ -35,4 +38,7 @@ write(
   },
 )
 for (const { name, fmt } of examples) writeFileSync('examples/' + name, cadenceSample(fmt), 'utf8')
-console.log('Created six synthetic captures in examples/')
+writeFileSync('examples/SAR_EOC_settling.csv', delayExample(), 'utf8')
+mkdirSync('examples/PVT', { recursive: true })
+for (const file of pvtExamples()) writeFileSync('examples/PVT/' + file.name, await file.text(), 'utf8')
+console.log('Created twelve synthetic captures in examples/')

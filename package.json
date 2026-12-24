@@ -1,13 +1,13 @@
 {
   "name": "adc-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "description": "Local ADC analysis and design workbench",
   "scripts": {
-    "test": "node tests/numeric.mjs && node tests/cadence.mjs",
+    "test": "node tests/numeric.mjs && node tests/cadence.mjs && node tests/analysis.mjs",
     "build": "node scripts/build.mjs",
     "check": "tsc -p tsconfig.json",
-    "test:ui": "node tests/ui.mjs && node tests/cadence-ui.mjs",
+    "test:ui": "node tests/ui.mjs && node tests/cadence-ui.mjs && node tests/analysis-ui.mjs",
     "test:large": "node tests/large.mjs",
     "test:layout": "node tests/layout.mjs",
     "examples": "node scripts/examples.mjs",

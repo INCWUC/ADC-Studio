@@ -89,6 +89,8 @@ export type CaptureRecord = {
   warnings: string[]
   axis: string
   maxGap: number
+  near: number
+  timeColumn?: string
 }
 export type InspectResult = {
   meta: CaptureRecord
@@ -425,6 +427,45 @@ function sampleFn(w: Signal, tolerance: number, track?: (gap: number) => void, b
     return w.v[j] + f * (w.v[j + 1] - w.v[j])
   }
 }
+// Count transitions between delay settings even when a pulse returns to
+// the same code before the next sample. Never interpolate a packed word.
+export function transitionCounts(
+  data: Dataset,
+  info: FileInfo,
+  s: CaptureSettings,
+  times: Float64Array,
+  start: number,
+  step: number,
+  n: number,
+) {
+  const hits = new Uint32Array(n)
+  for (const id of useIds(info, s)) {
+    const w = wave(data, info, s, id),
+      t = w.t!
+    let edge = 0
+    for (let i = 1; i < t.length; i++) {
+      const a = w.v[i - 1],
+        b = w.v[i]
+      if (a === b) continue
+      let cross = t[i]
+      if (s.mode === 'bits' && Number.isFinite(a + b)) {
+        if (a >= s.logic === b >= s.logic) continue
+        if (!w.hold) cross = t[i - 1] + ((t[i] - t[i - 1]) * (s.logic - a)) / (b - a)
+      }
+      const when = cross * w.scale
+      while (edge < times.length && times[edge] - s.phaseSec + start + (n - 1) * step < when - step * 1e-7)
+        edge++
+      if (edge === times.length) break
+      for (let j = edge; j < times.length; j++) {
+        const offset = (when - times[j] + s.phaseSec - start) / step
+        if (offset < -1e-7) break
+        const index = Math.ceil(offset - 1e-7)
+        if (index >= 0 && index < n) hits[index]++
+      }
+    }
+  }
+  return hits
+}
 function clockEdges(w: Signal, s: CaptureSettings, from: number, to: number, tol: number) {
   const t = w.t!,
     v = w.v,
@@ -660,12 +701,14 @@ export function extract(
   if (!Number.isFinite(fs) || fs < 1e-3 || fs > 1e14)
     throw Error('无法推算采样率，请核对时间单位与数据顺序。')
   let minPeriod = Infinity,
-    maxPeriod = 0
+    maxPeriod = 0,
+    worstEdge = 1
   for (let j = 1; j < count; j++) {
     const dt = times[j] - times[j - 1]
     if (!(dt > 0)) throw Error('存在重复或倒序的采样时刻。请改用固定采样率，或检查时钟阈值。')
     minPeriod = Math.min(minPeriod, dt)
     maxPeriod = Math.max(maxPeriod, dt)
+    if (Math.abs(dt * fs - 1) > Math.abs((times[worstEdge] - times[worstEdge - 1]) * fs - 1)) worstEdge = j
   }
   const deltaPct = 100 * Math.max(Math.abs(maxPeriod * fs - 1), Math.abs(1 - minPeriod * fs))
   if (s.sampling === 'rows' && deltaPct > 0.5000001)
@@ -673,7 +716,19 @@ export function extract(
   if (clock) {
     if (deltaPct > 20)
       throw Error(
-        '时钟周期的最大偏差达到 ' + short(deltaPct, 2) + '%，可能有漏沿或多沿。请检查时钟、阈值及起止时间。',
+        '时钟周期的最大偏差达到 ' +
+          short(deltaPct, 2) +
+          '%，可能有漏沿或多沿。第 ' +
+          worstEdge +
+          ' 至 ' +
+          (worstEdge + 1) +
+          ' 个采样点（' +
+          timeLabel(times[worstEdge - 1]) +
+          ' 至 ' +
+          timeLabel(times[worstEdge]) +
+          '）间隔为 ' +
+          timeLabel(times[worstEdge] - times[worstEdge - 1]) +
+          '。请检查时钟、阈值及起止时间。',
       )
     if (deltaPct > 0.5)
       warnings.push('时钟周期间隔有波动，按平均采样率标定频率轴。请确认这是预期的时钟抖动。')
@@ -781,6 +836,8 @@ export function extract(
     count,
     warnings,
     maxGap,
+    near,
+    timeColumn: s.time >= 0 ? data.cols[s.time].name : undefined,
   }
   const source: Source = {
     name: data.name,

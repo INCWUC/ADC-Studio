@@ -100,7 +100,7 @@ try {
   await click('恢复默认设置')
   await click('应用并分析')
   assert.equal(await metric('sndr'), 73.57)
-  await click('分析诊断')
+  await click('智能诊断')
   await p.locator('.diagnostics').waitFor()
   console.log('FFT zoom, overlay, OSR and reset OK')
   const csv = await fs.readFile('examples/tone_1MSps_H2_minus80dBc.csv', 'utf8')

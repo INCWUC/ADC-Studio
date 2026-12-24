@@ -425,23 +425,7 @@ export function analyze(s: Source, p: Params) {
   // This is a spectrum slope, not an estimate of the modulator order.
   const stop = Math.min(last, Math.floor(n / 8)),
     first = Math.max(dcBins + 1, 4, Math.ceil(stop / 16))
-  const groups: { f: number; db: number }[] = []
-  for (let j = 0; j < 8; j++) {
-    const left = Math.floor(first * (stop / first) ** (j / 8)),
-      right = Math.floor(first * (stop / first) ** ((j + 1) / 8))
-    const vals: number[] = []
-    for (let k = left; k < right; k++) if (!bins[k] && spectrum[k] > -250) vals.push(spectrum[k])
-    if (vals.length >= 5) {
-      vals.sort((a, b) => a - b)
-      groups.push({ f: Math.sqrt(left * right) * df, db: vals[vals.length >> 1] })
-    }
-  }
-  const xm = groups.reduce((s, v) => s + Math.log10(v.f), 0) / Math.max(1, groups.length)
-  const slope =
-    groups.length < 5
-      ? NaN
-      : groups.reduce((s, v) => s + (Math.log10(v.f) - xm) * v.db, 0) /
-        groups.reduce((s, v) => s + (Math.log10(v.f) - xm) ** 2, 0)
+  const { slope, slopeFit, slopeGroups } = noiseTrend(spectrum, bins, df, first, stop)
   const segmentPower = (start: number, end: number) => {
     let sum = 0
     for (let i = start; i < end; i++) sum += (x[i] - dc) ** 2
@@ -485,6 +469,8 @@ export function analyze(s: Source, p: Params) {
     leakage,
     drift,
     slope,
+    slopeFit,
+    slopeGroups,
     slopeLo: df * first,
     slopeHi: df * stop,
     offsetBins: Math.abs(delta),
@@ -492,6 +478,40 @@ export function analyze(s: Source, p: Params) {
     p,
     source: s,
   }
+}
+export function noiseTrend(
+  spectrum: Float64Array,
+  mask: Int16Array,
+  df: number,
+  first: number,
+  stop: number,
+  maxPerBand = Infinity,
+) {
+  if (first >= stop) return { slope: NaN, slopeFit: NaN, slopeGroups: 0 }
+  const groups: { f: number; db: number }[] = []
+  for (let j = 0; j < 8; j++) {
+    const left = Math.floor(first * (stop / first) ** (j / 8)),
+      right = Math.floor(first * (stop / first) ** ((j + 1) / 8))
+    const vals: number[] = []
+    for (let k = left; k < right; k += Math.max(1, Math.ceil((right - left) / maxPerBand)))
+      if (!mask[k] && spectrum[k] > -250) vals.push(spectrum[k])
+    if (vals.length >= 5) {
+      vals.sort((a, b) => a - b)
+      groups.push({ f: Math.sqrt(left * right) * df, db: vals[vals.length >> 1] })
+    }
+  }
+  const xm = groups.reduce((s, v) => s + Math.log10(v.f), 0) / Math.max(1, groups.length)
+  const slope =
+    groups.length < 5
+      ? NaN
+      : groups.reduce((s, v) => s + (Math.log10(v.f) - xm) * v.db, 0) /
+        groups.reduce((s, v) => s + (Math.log10(v.f) - xm) ** 2, 0)
+  const ym = groups.reduce((s, v) => s + v.db, 0) / Math.max(1, groups.length)
+  const slopeFit =
+    1 -
+    groups.reduce((s, v) => s + (v.db - ym - slope * (Math.log10(v.f) - xm)) ** 2, 0) /
+      groups.reduce((s, v) => s + (v.db - ym) ** 2, 0)
+  return { slope, slopeFit, slopeGroups: groups.length }
 }
 export type Analysis = ReturnType<typeof analyze>
 export const metricInfo = [

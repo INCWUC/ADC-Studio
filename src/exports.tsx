@@ -22,6 +22,7 @@ import {
 } from './dsp'
 import { baseName, saveCSV, save, type Notify } from './ui'
 import { toneRows, issues, captureFields } from './analyzer'
+import { diagnose } from './diagnostics'
 import { Spectrum, exportPlot } from './spectrum'
 import { formatTitle } from './cadence'
 
@@ -80,7 +81,16 @@ export function report(a: Analysis) {
           .join('')}</tbody></table>`
       : ''
   }
-  <p>${[...ds, ...(a.source.capture?.warnings || [])].map(esc).join('<br>')}</p>${Number.isFinite(a.slope) ? '<p>噪声谱斜率约 ' + metric(a.slope, 1) + ' dB/dec，拟合范围 ' + hz(a.slopeLo) + ' 至 ' + hz(a.slopeHi) + '。</p>' : ''}<small>满量程归一化峰值 1，分段去加权均值，基波按${searchNames[a.search]}确定。除 DC 外再排除 ${a.dcBins} 个低频点，谱线积分半宽 ±${a.radius} 个频点。带内噪声与失真按窗能量校正。THD 采用相对基波的 H2 至 H${p.nh} 可分离带内分量。ENOB 未作输入幅度补偿。此报告用于快速分析，需结合真实测试条件复核。</small></html>`
+  <h2>FFT 智能诊断</h2><p>${[
+    ...ds,
+    ...diagnose(a)
+      .filter((d) => d.level === 'info')
+      .map((d) => d.title + ' · ' + d.evidence + ' ' + d.action),
+  ]
+    .map(esc)
+    .join(
+      '<br>',
+    )}</p>${!a.reason && Number.isFinite(a.slope) ? '<p>噪声谱斜率约 ' + metric(a.slope, 1) + ' dB/dec，拟合范围 ' + hz(a.slopeLo) + ' 至 ' + hz(a.slopeHi) + '。</p>' : ''}<small>满量程归一化峰值 1，分段去加权均值，基波按${searchNames[a.search]}确定。除 DC 外再排除 ${a.dcBins} 个低频点，谱线积分半宽 ±${a.radius} 个频点。带内噪声与失真按窗能量校正。THD 采用相对基波的 H2 至 H${p.nh} 可分离带内分量。ENOB 未作输入幅度补偿。此报告用于快速分析，需结合真实测试条件复核。</small></html>`
 }
 function py(a: Analysis) {
   const { n, win, fs, osr } = a.p
@@ -212,6 +222,7 @@ export function exportResult(a: Analysis, kind: Kind) {
             signalHz: a.tones[0].freq,
             windowCoefficients: winCoeff[a.p.win],
             notes: issues(a),
+            diagnostics: diagnose(a),
           },
           null,
           2,

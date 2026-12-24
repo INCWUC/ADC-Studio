@@ -9,7 +9,8 @@ try {
   await ready(page)
   const routes = await page.locator('.side-nav a').evaluateAll((a) => a.map((i) => i.href.split('#')[1]))
   console.log('Checking', routes.length, 'routes')
-  assert.equal(routes.length, 18)
+  assert.equal(routes.length, 21)
+  for (const route of ['delay', 'pvt', 'paper']) assert.ok(routes.includes(route))
   for (const [width, height] of [
     [1440, 900],
     [1366, 768],
