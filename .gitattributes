@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+# Keep the original line endings in generated Cadence and ADC samples.
+examples/*.csv -text
+examples/*.vcsv -text
+*.png binary
+*.zip binary

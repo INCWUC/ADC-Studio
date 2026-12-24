@@ -1,0 +1,172 @@
+import {
+  Activity,
+  AudioLines,
+  Binary,
+  BookOpen,
+  Boxes,
+  ChartColumn,
+  ChartNoAxesCombined,
+  ChartScatter,
+  CircuitBoard,
+  Cpu,
+  Crosshair,
+  FileOutput,
+  GitCompareArrows,
+  Layers3,
+  Orbit,
+  SlidersHorizontal,
+  Waypoints,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react'
+type Item = { id: string; name: string; icon: LucideIcon; keywords: string; sub: string }
+export const groups: { name: string; items: Item[] }[] = [
+  {
+    name: '信号分析',
+    items: [
+      {
+        id: 'fft',
+        name: '频谱分析',
+        icon: AudioLines,
+        keywords: 'fft spectrum sndr enob thd snr sfdr 频域 频谱 fft分析 导入 csv',
+        sub: '单音 FFT 频谱、谐波与动态性能分析',
+      },
+      {
+        id: 'wave',
+        name: '时域波形',
+        icon: Activity,
+        keywords: 'waveform 波形查看器 采样',
+        sub: '逐点检查采样序列、输入幅度与时间间隔',
+      },
+      {
+        id: 'linearity',
+        name: '线性度分析',
+        icon: ChartNoAxesCombined,
+        keywords: 'INL DNL 线性度 静态',
+        sub: '从均匀斜坡码密度估计微分与积分非线性',
+      },
+      {
+        id: 'hist',
+        name: '码字直方图',
+        icon: ChartColumn,
+        keywords: 'histogram 码密度 分布',
+        sub: '查看输出码分布与未命中码字',
+      },
+    ],
+  },
+  {
+    name: '辅助设计',
+    items: [
+      {
+        id: 'sampling',
+        name: '相干采样',
+        icon: Crosshair,
+        keywords: 'coherent sampling 时长 fin fs fft 采样率',
+        sub: '根据目标频率与采样点数寻找互质的输入周期数',
+      },
+      {
+        id: 'budget',
+        name: '噪声预算',
+        icon: SlidersHorizontal,
+        keywords: 'kt/c noise 采样电容 comparator spec 比较器 反推 jitter settling 建立时间',
+        sub: '将带内噪声功率分配到采样、比较器及其他模块',
+      },
+      {
+        id: 'cdac',
+        name: 'CDAC 设计',
+        icon: Layers3,
+        keywords: 'capacitor DAC 电容阵列 失配 dnl inl sar',
+        sub: '探索二进制电容阵列的权重、失配与静态线性度',
+      },
+      {
+        id: 'sar',
+        name: 'SAR 转换演示',
+        icon: Binary,
+        keywords: 'sar 动态 演示 逐次逼近',
+        sub: '逐位查看试探码、DAC 电平与比较器判决',
+      },
+      {
+        id: 'power',
+        name: '功耗估算',
+        icon: Zap,
+        keywords: 'power 功耗预算 energy',
+        sub: '从每次转换的事件能量与静态电流估算模块功耗',
+      },
+    ],
+  },
+  {
+    name: 'NS-SAR 实验室',
+    items: [
+      {
+        id: 'ntf',
+        name: 'NTF 设计器',
+        icon: Orbit,
+        keywords: 'zero pole 零极点 noise transfer function',
+        sub: '拖动零极点，比较传递函数与带内量化噪声',
+      },
+      {
+        id: 'ns',
+        name: '架构仿真',
+        icon: CircuitBoard,
+        keywords: 'playground EF CIFF passive 噪声整形',
+        sub: '用离散时间反馈模型观察残差与输出频谱',
+      },
+      {
+        id: 'error',
+        name: '非理想效应',
+        icon: Waypoints,
+        keywords: 'nonideal error 非理想 噪声 泄漏',
+        sub: '比较有限增益、噪声、失配和环路泄漏带来的变化',
+      },
+      {
+        id: 'sweep',
+        name: '参数扫描',
+        icon: Boxes,
+        keywords: '热力图 parameter sweep',
+        sub: '扫描反馈系数与泄漏，寻找带内 SNDR 的敏感区域',
+      },
+    ],
+  },
+  {
+    name: '研究工具',
+    items: [
+      {
+        id: 'map',
+        name: '性能地图',
+        icon: ChartScatter,
+        keywords: '性能 分布 散点图 pareto survey',
+        sub: '从公开的 ISSCC 和 VLSI 记录观察 ADC 的性能分布',
+      },
+      {
+        id: 'library',
+        name: '文献库',
+        icon: BookOpen,
+        keywords: '论文 检索 DOI 文献 isscc vlsi',
+        sub: '检索 ADC 芯片论文及已收录的公开测量指标',
+      },
+      {
+        id: 'compare',
+        name: '架构对比',
+        icon: GitCompareArrows,
+        keywords: '架构 对比 性能 横向 compare',
+        sub: '并列核对不同论文条目的工作点、功耗与性能',
+      },
+      {
+        id: 'fom',
+        name: 'FoM 计算器',
+        icon: Cpu,
+        keywords: 'walden schreier calculator 优值',
+        sub: '计算能效与动态性能，核对不同 FoM 定义',
+      },
+      {
+        id: 'export',
+        name: '导出中心',
+        icon: FileOutput,
+        keywords: 'export python matlab csv report verilog-a spectre 网表 图片',
+        sub: '下载当前数据、频谱图、分析结果和复现实验脚本',
+      },
+    ],
+  },
+]
+export const routes = groups.flatMap((g) => g.items.map((t) => ({ ...t, group: g.name })))
+export const findTab = (id: string) => routes.find((t) => t.id === id) ?? routes[0]
