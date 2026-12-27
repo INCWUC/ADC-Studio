@@ -9,7 +9,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
-import { type Analysis, clamp, metric, hz, short, dbp } from './dsp'
+import { type Analysis, clamp, metric, hz, num, short, dbp, resolvedTone } from './dsp'
 import { IconBtn, Seg, useSize, save, baseName, type Notify } from './ui'
 
 function trace(
@@ -64,6 +64,7 @@ type Props = {
   a: Analysis
   compare?: Analysis
   reference?: Float64Array
+  multi?: import('./tones').ToneResult
   markers: boolean
   floor: boolean
   band: boolean
@@ -80,6 +81,7 @@ export function Spectrum({
   notify,
   compare,
   reference,
+  multi,
   focus,
   depth = 160,
   id = 'primary',
@@ -107,8 +109,9 @@ export function Spectrum({
   const [holder, { width: width0, height: height0 }] = useSize<HTMLDivElement>()
   const W = width0 || 800,
     H = height0 || 360
-  const limit = band ? a.last : a.half
-  const lo = clamp(area?.[0] ?? 0, log ? 1 : 0, limit - 2),
+  const limit = band ? (multi?.hi ?? a.last) : a.half
+  const startBand = band && multi ? multi.lo : 0
+  const lo = clamp(area?.[0] ?? startBand, Math.max(startBand, log ? 1 : 0), limit - 2),
     hi = clamp(area?.[1] ?? limit, lo + 1, limit)
   const small = W < 540
   const pad = { l: small ? 43 : 56, r: small ? 17 : 28, t: small ? 28 : 31, b: small ? 39 : 44 }
@@ -140,18 +143,36 @@ export function Spectrum({
     : niceTicks((lo * a.df) / div, (hi * a.df) / div, small ? 5 : w > 650 ? 11 : 7).map(
         (v) => (v * div) / a.df,
       )
-  const ystep = spanY / (h < 200 ? 4 : 8)
-  const Yticks = Array.from({ length: h < 200 ? 5 : 9 }, (_, i) => top - i * ystep)
+  // Prefer whole dB steps even for 180 dB plots, and keep the two endpoints.
+  const divisions =
+    (h < 195 ? [4, 5, 3] : h < 230 ? [6, 5, 4] : [8, 9, 7, 6, 5, 4]).find((n) => spanY % (n * 5) === 0) ?? 4
+  const Yticks = Array.from({ length: divisions + 1 }, (_, i) => top - (i * spanY) / divisions)
+  let edge = -Infinity,
+    previous = ''
+  const xLabels = ticks.map((t) => {
+    const v = (t * a.df) / div
+    const label = log || (v !== 0 && Math.abs(v) < 0.00001) ? String(+v.toPrecision(3)) : short(v, 6)
+    const half = label.length * (small ? 3.45 : 3.85)
+    const at = clamp(x(t), half + 2, W - half - 3)
+    if (at - half < edge + 5 || previous === label) return null
+    edge = at + half
+    previous = label
+    return (
+      <text x={at} y={bot + 19} textAnchor="middle">
+        {label}
+      </text>
+    )
+  })
   const cross = cursor != null && cursor >= lo && cursor <= hi ? cursor : null
   const zoom = (factor: number) => {
     const span = hi - lo
-    if (factor > 1 && span * factor >= limit) {
+    if (factor > 1 && span * factor >= limit - startBand) {
       setArea(null)
       return
     }
     const mid = cross ?? (a.peak >= lo && a.peak <= hi ? a.peak : Math.round((lo + hi) / 2))
-    const newSpan = clamp(Math.round(span * factor), Math.min(10, limit), limit)
-    const l = clamp(Math.round(mid - newSpan / 2), 0, limit - newSpan)
+    const newSpan = clamp(Math.round(span * factor), Math.min(10, limit - startBand), limit - startBand)
+    const l = clamp(Math.round(mid - newSpan / 2), startBand, limit - newSpan)
     setArea([l, l + newSpan])
     setCursor(null)
     lock(false)
@@ -163,9 +184,9 @@ export function Spectrum({
     drag.current = null
     setRubber(null)
   }
-  useEffect(reset, [a, band, log])
+  useEffect(reset, [a, band, log, multi])
   useEffect(() => {
-    if (!focus || focus.bin > limit) return
+    if (!focus || focus.bin > limit || focus.bin < startBand) return
     const bin = focus.bin,
       pad = Math.max(18, 4 * a.radius)
     setArea([Math.max(0, bin - pad), Math.min(limit, bin + pad)])
@@ -189,27 +210,63 @@ export function Spectrum({
   const coords = (e: React.PointerEvent<SVGSVGElement>) =>
     binAt(e.clientX - e.currentTarget.getBoundingClientRect().left)
   const f0 = a.tones[0]
+  const primary = !multi && resolvedTone(f0) && a.max - a.min > 1e-14 && a.peak >= lo && a.peak <= hi
+  const peakX = clamp(x(a.peak) + (x(a.peak) > end - 149 ? -146 : 10), pad.l, end - 139)
+  const peakY = clamp(y(tagDb(f0)) - 10, pad.t - 9, bot - 44)
+  const touchesPeak = (cx: number, cy: number) =>
+    primary && w > 140 && cx > peakX - 16 && cx < peakX + 153 && cy > peakY - 12 && cy < peakY + 56
   const tags = a.tones
     .slice(1)
-    .filter((t) => !t.overlap && t.bin >= lo && t.bin <= hi && tagDb(t) + dbOffset > bottom + 8)
+    .filter((t) => resolvedTone(t) && t.bin >= lo && t.bin <= hi && tagDb(t) + dbOffset > bottom + 8)
   const chosen: typeof tags = []
   for (const t of tags.slice().sort((l, r) => r.db - l.db)) {
     if (
       Math.abs(x(t.bin) - x(a.peak)) > 20 &&
+      !touchesPeak(x(t.bin), y(tagDb(t)) - 18) &&
       !chosen.some(
-        (other) => Math.abs(x(t.bin) - x(other.bin)) < 32 && Math.abs(y(other.db) - y(tagDb(t))) < 42,
+        (other) => Math.abs(x(t.bin) - x(other.bin)) < 32 && Math.abs(y(tagDb(other)) - y(tagDb(t))) < 42,
       )
     )
       chosen.push(t)
   }
+  // Dock the bandwidth label next to its line and below any marker that would cover it.
+  const bwX = x(a.last) + (x(a.last) > end - 29 ? -16 : 16)
+  let bwY = pad.t + 15
+  while (
+    bwY < bot - 15 &&
+    (touchesPeak(bwX, bwY - 4) ||
+      (markers && chosen.some((t) => Math.abs(x(t.bin) - bwX) < 30 && Math.abs(y(tagDb(t)) - 14 - bwY) < 20)))
+  )
+    bwY += 18
   const glow = 'fill-' + id,
     clip = 'bound-' + id
+  const tagsMulti: { bin: number; level: number; label: string; tone: boolean; dx: number; dy: number }[] = []
+  if (multi) {
+    const labels = multi.products.filter((v) => v.kind === 'F' || v.kind === 'IM3' || v.kind === 'IM2')
+    for (const v of labels) {
+      if (!Number.isFinite(v.db) || v.bin < lo || v.bin > hi || v.db < bottom + 4) continue
+      const tone = v.kind === 'F'
+      const dx = clamp(x(v.bin), pad.l + 15, end - 15)
+      let dy = clamp(y(v.db) - 22, pad.t - 10, bot - 20)
+      for (
+        let j = 0;
+        j < 4 && tagsMulti.some((t) => Math.abs(t.dx - dx) < 36 && Math.abs(t.dy - dy) < 21);
+        j++
+      )
+        dy += 22
+      if (dy > bot - 10 || (!tone && tagsMulti.length > 12)) continue
+      tagsMulti.push({ bin: v.bin, level: v.db, label: tone ? v.label : v.kind, tone, dx, dy })
+    }
+  }
   return (
     <section className={'scope' + (full ? ' fullscreen' : '')} aria-label="输出频谱图">
       <header className="scope-head">
         <h3>
           <ChartNoAxesCombined />
           输出频谱
+          <span className="scope-meta">
+            {num(a.p.n)} 点 · {a.p.win}
+          </span>
         </h3>
         <div className="scope-toolbar">
           {!reference && (id === 'primary' || id === 'export') && (
@@ -259,10 +316,10 @@ export function Spectrum({
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
           role="img"
-          aria-label={'FFT 频谱，峰值频率 ' + hz(f0.freq)}
+          aria-label={f0.empty ? 'FFT 频谱，未检出基波' : 'FFT 频谱，峰值频率 ' + hz(f0.freq)}
           fontFamily="Inter, Arial, Microsoft YaHei, sans-serif"
-          fontSize={small ? 10 : 11}
-          fill="#9aaec9"
+          fontSize={small ? 10.5 : 11.5}
+          fill="#a4b9d5"
           onDoubleClick={reset}
           onPointerDown={(e) => {
             if (e.button !== 0) return
@@ -300,15 +357,28 @@ export function Spectrum({
         >
           <defs>
             <linearGradient id={glow} x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
-              <stop offset="0" stopColor="#3ab6ff" stopOpacity=".65" />
-              <stop offset=".85" stopColor="#2688ff" stopOpacity=".4" />
-              <stop offset="1" stopColor="#1161df" stopOpacity=".12" />
+              <stop offset="0" stopColor="#55cffd" stopOpacity=".5" />
+              <stop offset=".72" stopColor="#2c90ed" stopOpacity=".32" />
+              <stop offset="1" stopColor="#265cff" stopOpacity=".06" />
+            </linearGradient>
+            <linearGradient
+              id={'stroke-' + id}
+              x1="0"
+              y1={pad.t}
+              x2="0"
+              y2={bot}
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stopColor="#8de9ff" />
+              <stop offset=".65" stopColor="#56ceff" />
+              <stop offset=".86" stopColor="#3f9fff" />
+              <stop offset="1" stopColor="#3974e4" />
             </linearGradient>
             <clipPath id={clip}>
               <rect x={pad.l} y={pad.t - 2} width={w + 0.5} height={h + 2} />
             </clipPath>
           </defs>
-          <rect width={W} height={H} fill="#101e35" />
+          <rect width={W} height={H} fill="#0e1c33" />
           <text x={pad.l} y={14} fontWeight="500" fill="#9eb2ce">
             {unitY}
           </text>
@@ -319,7 +389,7 @@ export function Spectrum({
                 y1={y(v - dbOffset)}
                 x2={end}
                 y2={y(v - dbOffset)}
-                stroke="#2a3951"
+                stroke="#253851"
                 strokeWidth=".85"
                 strokeDasharray={v === top || v === bottom ? '' : '4 4'}
               />
@@ -328,46 +398,65 @@ export function Spectrum({
               </text>
             </g>
           ))}
-          {ticks.map((t) => (
+          {ticks.map((t, i) => (
             <g key={t}>
               <line
                 x1={x(t)}
                 y1={pad.t}
                 x2={x(t)}
                 y2={bot}
-                stroke="#273850"
+                stroke="#233750"
                 strokeWidth=".8"
                 strokeDasharray="4 4"
               />
-              <text x={x(t)} y={bot + 19} textAnchor="middle">
-                {log ? Number(((t * a.df) / div).toPrecision(2)) : short((t * a.df) / div, 6)}
-              </text>
+              {xLabels[i]}
             </g>
           ))}
           <text x={pad.l + w / 2} y={H - 2} textAnchor="middle" fontWeight="500" fill="#afc0d8">
             频率 ({unit})
           </text>
           <g clipPath={'url(#' + clip + ')'}>
-            {a.p.osr > 1 && !band && a.last > lo && a.last < hi && (
+            {multi && !band && multi.hi > lo && multi.lo < hi && (
+              <rect
+                x={x(Math.max(lo, multi.lo))}
+                y={pad.t}
+                width={x(Math.min(hi, multi.hi)) - x(Math.max(lo, multi.lo))}
+                height={h}
+                fill="#2288fe"
+                opacity=".12"
+              />
+            )}
+            {!multi && a.p.osr > 1 && !band && a.last > lo && a.last < hi && (
               <>
                 <rect x={pad.l} y={pad.t} width={x(a.last) - pad.l} height={h} fill="#2288fe" opacity=".12" />
                 <path d={'M' + x(a.last) + ' ' + pad.t + 'V' + bot} stroke="#7e94fa" strokeDasharray="5 4" />
-                <text x={x(a.last) + 5} y={pad.t + 15} fill="#9faeff">
-                  BW
-                </text>
+                {bwY < bot - 15 && (
+                  <text
+                    x={bwX}
+                    y={bwY}
+                    textAnchor="middle"
+                    fill="#afbdff"
+                    stroke="#0e1c33"
+                    strokeWidth={3}
+                    paintOrder="stroke"
+                  >
+                    BW
+                  </text>
+                )}
               </>
             )}
             <path
               d={path + ' L' + x(hi) + ' ' + bot + ' L' + x(lo) + ' ' + bot + 'Z'}
               fill={'url(#' + glow + ')'}
             />
-            <path d={path} fill="none" stroke="#2076ee" strokeOpacity=".35" strokeWidth="2.8" />
+            <path d={path} fill="none" stroke="#2076ee" strokeOpacity=".24" strokeWidth="2.7" />
             <path
               d={path}
               fill="none"
-              stroke="#48abff"
+              data-trace=""
+              stroke={'url(#stroke-' + id + ')'}
               strokeOpacity=".94"
-              strokeWidth=".92"
+              strokeWidth=".9"
               strokeLinejoin="round"
             />
             {overlay && (
@@ -396,7 +485,7 @@ export function Spectrum({
                   fontWeight={600}
                   textAnchor="end"
                   fill="#e1ceff"
-                  stroke="#101e35"
+                  stroke="#0e1c33"
                   strokeWidth="3"
                   paintOrder="stroke"
                 >
@@ -405,7 +494,28 @@ export function Spectrum({
               </g>
             )}
           </g>
-          {a.max - a.min > 1e-14 && a.peak >= lo && a.peak <= hi && (
+          {tagsMulti.map((t) => (
+            <g key={t.bin} fill={t.tone ? '#59ead4' : '#ffc16a'}>
+              <path
+                d={`M${x(t.bin)} ${y(t.level)}L${t.dx} ${t.dy}`}
+                stroke={t.tone ? '#59ead4' : '#ffc16a'}
+                fill="none"
+              />
+              <circle cx={x(t.bin)} cy={y(t.level)} r={3} />
+              <rect
+                x={t.dx - 15}
+                y={t.dy - 9}
+                width="30"
+                height="18"
+                rx="4"
+                fill={t.tone ? '#104547' : '#513628'}
+              />
+              <text x={t.dx} y={t.dy + 3.5} textAnchor="middle" fontWeight={650}>
+                {t.label}
+              </text>
+            </g>
+          ))}
+          {primary && (
             <g>
               <line
                 x1={x(a.peak)}
@@ -425,14 +535,12 @@ export function Spectrum({
                 strokeWidth="1"
               />
               {w > 140 && (
-                <g
-                  transform={`translate(${clamp(x(a.peak) + (x(a.peak) > end - 149 ? -146 : 10), pad.l, end - 139)} ${clamp(y(tagDb(f0)) - 10, pad.t - 9, bot - 44)})`}
-                >
-                  <rect width="137" height="44" rx="6" fill="#123442" stroke="#26625f" />
-                  <text x="10" y="17" fill="#59ead4" fontWeight="600" fontSize="12">
+                <g transform={`translate(${peakX} ${peakY})`}>
+                  <rect width="137" height="44" rx="7" fill="#103442" stroke="#246661" />
+                  <text x="10" y="17" fill="#59ead4" fontWeight="640" fontSize="12">
                     {'F1  ·  ' + hz(f0.freq, 4)}
                   </text>
-                  <text x="10" y="34" fill="#cae7e9" fontSize="11.5">
+                  <text x="10" y="34" fill="#d9efef" fontSize="11.5">
                     {density ? '积分 ' : ''}
                     {metric(f0.db)} dBFS
                   </text>
@@ -450,8 +558,8 @@ export function Spectrum({
                   strokeWidth="1.4"
                 />
                 <circle r="3" fill="#ffc574" stroke="#ffe5b9" />
-                <rect x="-13" y="-27" width="26" height="18" rx="4" fill="#403231" stroke="#634936" />
-                <text y="-14.2" textAnchor="middle" fontWeight="600" fill="#ffc475" fontSize="11">
+                <rect x="-13" y="-27" width="26" height="18" rx="4" fill="#3b3028" stroke="#684a29" />
+                <text y="-14.2" textAnchor="middle" fontWeight="600" fill="#ffce87" fontSize="11">
                   H{t.order}
                 </text>
               </g>
@@ -488,7 +596,9 @@ export function Spectrum({
                 </text>
                 <text x="11" y="58" fill="#526788" fontSize="10.5">
                   Bin {cross}
-                  {a.max > a.min ? ' · ' + metric(a.spectrum[cross] - f0.db, 1) + ' dBc' : ''}
+                  {a.max > a.min && (multi ? Number.isFinite(multi.reference) : !a.reason && resolvedTone(f0))
+                    ? ' · ' + metric(a.spectrum[cross] - (multi?.reference ?? f0.db), 1) + ' dBc'
+                    : ''}
                 </text>
               </g>
             </g>
@@ -503,12 +613,12 @@ export function Spectrum({
           </span>
           <span>
             <i />
-            基波
+            {multi ? '载波' : '基波'}
           </span>
-          {markers && (
+          {(markers || multi) && (
             <span>
               <i />
-              谐波
+              {multi ? '互调' : '谐波'}
             </span>
           )}
           {reference && (
@@ -518,7 +628,7 @@ export function Spectrum({
             </span>
           )}
           {compare && (
-            <span className="overlay-key" title={compare.source.name}>
+            <span className="overlay-key" title={compare.source.alias || compare.source.name}>
               <i />
               对照
             </span>
@@ -558,7 +668,7 @@ export function exportPlot(id: string, a: Analysis, kind: 'png' | 'svg' | 'paper
       el.setAttribute('fill', '#142031')
       el.removeAttribute('stroke')
     })
-    clone.querySelectorAll('path[stroke="#48abff"]').forEach((el) => el.setAttribute('stroke', '#1154a4'))
+    clone.querySelectorAll('path[data-trace]').forEach((el) => el.setAttribute('stroke', '#1154a4'))
     clone.querySelectorAll('line').forEach((el) => {
       if (el.getAttribute('stroke')?.startsWith('#2')) el.setAttribute('stroke', '#cdd7e5')
     })

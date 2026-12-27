@@ -1,0 +1,478 @@
+.sar-lab .lab-actions {
+  margin-top: 10px;
+  gap: 8px;
+}
+.sar-lab .lab-bar .lab-actions,
+.sar-lab .lab-controls .lab-actions {
+  margin: 0;
+}
+.sar-lab .lab-controls .field + .field,
+.sar-lab .lab-controls .button,
+.sar-lab .lab-controls .switchrow,
+.sar-lab .lab-controls .hint {
+  margin: 0;
+}
+.sar-lab .lab-controls .field {
+  min-width: 0;
+}
+.sar-lab .panel:not(.lab-controls) > .lab-note {
+  margin: 12px 0 5px;
+}
+.sar-lab .panel > .seg,
+.sar-lab .panel > .hint,
+.sar-lab .panel > .inline-actions {
+  margin-bottom: 14px;
+}
+.sar-lab .stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sar-lab .stats > div {
+  padding: 15px;
+}
+.sar-lab .stats strong {
+  font-size: clamp(17px, 13.4cqi, 24px);
+}
+.sar-lab .panel > header {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.sar-lab .scroll-table .plain {
+  white-space: nowrap;
+}
+.sar-lab .scroll-table tbody tr.read-active {
+  background: var(--soft);
+}
+.sar-lab .plot {
+  height: clamp(215px, 30vh, 390px);
+}
+.sar-lab .lab-controls .plot-keys {
+  margin-top: -12px;
+}
+.sar-lab b {
+  font-weight: 620;
+}
+.sar-lab .lab-between {
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.sar-lab progress {
+  width: 100%;
+  accent-color: var(--blue);
+}
+.sar-lab .code-read b {
+  color: var(--blue);
+}
+.sar-lab .plot-keys {
+  flex-wrap: wrap;
+}
+.sar-lab .sar-good {
+  color: var(--green);
+  font-weight: 600;
+}
+.sar-lab .sar-bad {
+  color: var(--orange);
+  font-weight: 600;
+}
+.sar-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 14px;
+}
+.sar-settings textarea {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--soft-fade);
+  color: var(--blue2);
+  padding: 12px;
+  line-height: 1.6;
+  font:
+    500 14px/1.6 Consolas,
+    monospace;
+  width: 100%;
+  resize: vertical;
+}
+.sar-settings textarea:focus {
+  outline: 2px solid var(--blue);
+}
+.sar-scroll {
+  background-color: var(--panel);
+  background-image: radial-gradient(var(--border) 0.65px, transparent 0.8px);
+  background-size: 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 16px 12px 6px;
+  margin-bottom: 12px;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 43px 6px;
+}
+.sar-network {
+  min-width: max-content;
+  display: grid;
+  gap: 15px;
+  padding-top: 5px;
+}
+.sar-side {
+  display: flex;
+  align-items: flex-start;
+}
+.sar-side {
+  --wire: var(--blue);
+  --tint: var(--soft);
+  color: var(--wire);
+  padding-top: 6px;
+}
+.sar-side.side-m {
+  --wire: var(--teal);
+  --tint: var(--mint);
+}
+.sar-side > span {
+  font-size: 11px;
+  font-weight: 700;
+  width: 27px;
+  position: sticky;
+
+  left: -12px;
+  background: var(--panel);
+  z-index: 1;
+  border-radius: 4px;
+  padding: 2px 3px;
+  flex: none;
+  margin-top: -8px;
+}
+.sar-wire {
+  display: contents;
+}
+.sar-cap,
+.sar-bridge {
+  position: relative;
+  padding: 0 2px;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  flex-direction: column;
+  font-size: 12px;
+  border-top: 1.5px solid var(--wire);
+  color: var(--wire);
+  min-width: var(--cap-min, 52px);
+}
+.sar-cap:before {
+  content: '';
+  width: 1.5px;
+  height: 13px;
+  background: var(--wire);
+}
+.sar-cap:after {
+  position: absolute;
+  top: -3px;
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--wire);
+}
+.sar-cap i {
+  display: block;
+  width: 21px;
+  height: 7px;
+  border-block: 2px solid var(--wire);
+  position: relative;
+  margin-bottom: 14px;
+}
+.sar-cap i:after {
+  content: '';
+  position: absolute;
+  width: 1.5px;
+  left: calc(50% - 0.75px);
+  top: 5px;
+  height: 11px;
+  background: var(--wire);
+}
+.sar-cap b {
+  letter-spacing: -0.2px;
+}
+.sar-cap small {
+  font-size: 10px;
+  color: var(--muted);
+  margin: 4px 0 7px;
+  white-space: nowrap;
+}
+.sar-cap.chosen,
+.sar-cap:hover {
+  background: var(--tint);
+  border-radius: 0 0 7px 7px;
+}
+.sar-cap.chosen {
+  box-shadow: inset 0 -2px var(--wire);
+}
+.sar-cap.sar-dummy {
+  opacity: 0.76;
+  flex: 0 0 57px;
+}
+.sar-bridge {
+  min-width: 58px;
+  color: var(--violet);
+  padding-top: 14px;
+  flex: 0 0 58px;
+}
+.sar-bridge b {
+  font-size: 10px;
+  position: absolute;
+  top: -23px;
+}
+.sar-bridge i {
+  position: absolute;
+  top: -9px;
+  width: 7px;
+  height: 17px;
+  background: var(--panel);
+  border-inline: 2px solid currentColor;
+}
+.sar-steps,
+.array-panel {
+  container-type: inline-size;
+}
+.sar-register {
+  display: grid;
+  gap: 6px;
+
+  margin-block: 4px 14px;
+  grid-template-columns: repeat(auto-fit, minmax(36px, 1fr));
+}
+.sar-register button {
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  padding: 8px 3px;
+  min-width: 0;
+
+  color: var(--sub);
+}
+.sar-register b {
+  font-size: 19px;
+}
+.sar-register small {
+  font-size: 11px;
+  font-weight: 540;
+}
+.sar-register .past {
+  background: var(--soft);
+  color: var(--blue);
+  border-color: var(--soft-line);
+}
+.sar-register .hot {
+  background: var(--primary-fill);
+  border-color: var(--action);
+  color: white;
+  box-shadow: 0 3px 7px #1e51da22;
+}
+.sar-switches span {
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: var(--panel);
+  font-family: Consolas, monospace;
+}
+.sar-switches .is-mark {
+  background: var(--soft);
+  color: var(--blue);
+}
+.sar-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  min-height: clamp(312px, 36vh, 420px);
+  color: var(--secondary);
+  text-align: center;
+  font-size: 13px;
+  background: radial-gradient(ellipse at 50% 5%, var(--tint-bg), transparent 68%), var(--faint);
+  border: 1px dashed var(--soft-line);
+  border-radius: 12px;
+  padding: 24px;
+  border-color: var(--tone-border);
+  line-height: 1.65;
+}
+.sar-empty strong {
+  font-size: 18px;
+  color: var(--text);
+  letter-spacing: -0.015em;
+}
+.sar-empty .sample-symbol {
+  height: auto;
+  width: 140px;
+  color: var(--tone);
+}
+.sar-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.sar-picker .plain {
+  max-width: 100%;
+  min-width: 0;
+}
+.sar-picker .plain span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 190px;
+}
+.sar-picker .error-text {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+@media (max-width: 1150px) {
+  .sar-lab .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sar-lab .stats > div {
+    padding: 12px 14px;
+  }
+}
+@media (max-width: 750px) {
+  .sar-lab .tool-controls {
+    grid-row: auto;
+  }
+  .sar-lab .stats {
+    gap: 8px;
+  }
+  .sar-lab .lab-bar {
+    padding: 12px;
+  }
+  .sar-lab .lab-bar .lab-actions {
+    gap: 6px;
+  }
+  .sar-lab .lab-actions .button.sm {
+    padding: 0 8px;
+  }
+  .sar-lab .seg {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .sar-lab .seg button {
+    padding: 6px 9px;
+  }
+  .sar-lab .plot {
+    height: 222px;
+  }
+  .sar-lab .sar-register button {
+    padding: 6px 2px;
+  }
+  .sar-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.sar-register button:not(.hot):hover {
+  border-color: var(--focus);
+  color: var(--blue);
+}
+@container (max-width:494px) {
+  .sar-register,
+  .array-locator:has(:nth-child(11)) {
+    grid-template-columns: repeat(var(--half), minmax(0, 1fr));
+    gap: 5px;
+  }
+}
+@container (max-width:335px) {
+  .sar-register:has(:nth-child(15)),
+  .array-locator:has(:nth-child(15)) {
+    grid-template-columns: repeat(var(--third), minmax(0, 1fr));
+  }
+}
+.sar-empty p {
+  max-width: 34em;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.sar-empty .button {
+  margin-top: 8px;
+}
+@media (max-width: 580px) {
+  .sar-empty {
+    padding: 16px;
+  }
+  .sar-empty strong {
+    font-size: 16px;
+  }
+  .sar-empty .sample-symbol {
+    width: 119px;
+  }
+}
+
+.sar-fields .field + .field {
+  margin-top: 0;
+}
+@media (max-width: 750px) {
+  .sar-settings {
+    gap: 14px;
+  }
+  .sar-fields .field:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .sar-settings > .inline-actions:last-child {
+    position: sticky;
+    bottom: -17px;
+    z-index: 2;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    padding-block: 10px 17px;
+    margin-bottom: -17px;
+  }
+  .sar-settings > .inline-actions:last-child .button {
+    padding-inline: 9px;
+  }
+  .sar-settings > .inline-actions:last-child .lab-actions {
+    gap: 7px;
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .sar-settings .hint {
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+}
+.array-locator {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(34px, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.array-locator button {
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11.5px;
+  min-height: 30px;
+  border: 1px solid var(--line);
+  font-weight: 575;
+}
+.array-locator button:hover {
+  border-color: var(--edge-hover);
+}
+.array-locator button[aria-pressed='true'] {
+  border-color: var(--soft-line);
+  background: var(--soft);
+  color: var(--blue);
+}
+.sar-bridge b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sar-cap.chosen::after {
+  box-shadow: 0 0 0 4px var(--tint);
+}
+@container (max-width:355px) {
+  .array-locator:has(:nth-child(8)):not(:has(:nth-child(11))) {
+    grid-template-columns: repeat(var(--half), minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,135 @@
+/* Reusable colors for the workspace. Instrument canvases and printed figures
+   have their own palettes so the measurement contrast stays consistent. */
+:root,
+:where(.scope-box:not(.scope-dark)) {
+  color-scheme: light;
+  --text: #15233d;
+  --ink: #0d1c37;
+  --secondary: #394d68;
+  --muted: #596c88;
+  --sub: #5d708b;
+  --quiet: #8b9bb1;
+  --bg: #f3f6fb;
+  --paper: #ffffff;
+  --rail: #ffffff;
+  --control: #ffffff;
+  --raised: #ffffff;
+  --panel: #f6f8fc;
+  --track: #edf2f8;
+  --faint: #fafbfd;
+  --hover: #f0f4fb;
+  --border: #dfe6f0;
+  --edge: #d1dbea;
+  --edge-hover: #adbed8;
+  --line: #e8edf5;
+  --soft: #ebf2ff;
+  --soft-line: #cfe0ff;
+  --soft-fade: #f3f7ff;
+  --blue: #2255d8;
+  --blue2: #153fad;
+  --blue-text: #365586;
+  --action: #245eef;
+  --action2: #194ed7;
+  --accent: #316dfa;
+  --focus: #578df9;
+  --focus-ring: #275eff20;
+  --teal: #007e73;
+  --green: #09735e;
+  --mint: #e4f8f3;
+  --mint-line: #b4e9db;
+  --orange: #a05a04;
+  --amber: #fff3de;
+  --amber-line: #f9dbac;
+  --red: #bd3a51;
+  --blush: #ffedf2;
+  --red-line: #ffc6d0;
+  --violet: #7147d7;
+  --lilac: #f0ecff;
+  --grid: #dde6f2;
+  --trace-blue: #2365ef;
+  --trace-teal: #00a891;
+  --trace-violet: #875be6;
+  --trace-orange: #ed8e26;
+  --trace-rose: #ec5978;
+  --shadow: 0 2px 4px #23365e04, 0 6px 16px -10px #20335d12;
+  --float: 0 16px 44px -10px #11204424, 0 4px 10px #132a4d0c;
+  --dialog-shadow: 0 24px 90px -20px #091d4a4d, 0 4px 16px #17285512;
+  --glow: #3869eb0c;
+  --wash: #e8effc;
+  --radius: 15px;
+  --primary-fill: linear-gradient(135deg, var(--action), #3453ed);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --text: #ecf1fc;
+  --ink: #f4f7ff;
+  --secondary: #c6d1e5;
+  --muted: #a2b2cb;
+  --sub: #92a4bf;
+  --quiet: #8395b0;
+  --bg: #0e1524;
+  --paper: #192337;
+  --rail: #131d2f;
+  --control: #141e30;
+  --raised: #2c3b53;
+  --panel: #141e30;
+  --track: #101a2b;
+  --faint: #1c283c;
+  --hover: #25324b;
+  --border: #2b3950;
+  --edge: #394a64;
+  --edge-hover: #526887;
+  --line: #29374e;
+  --soft: #20365e;
+  --soft-line: #344f80;
+  --soft-fade: #1b2c4d;
+  --blue: #8fb1ff;
+  --blue2: #b5cdff;
+  --blue-text: #b1cbf9;
+  --action: #316afa;
+  --action2: #275be1;
+  --accent: #79a5ff;
+  --focus: #71a0ff;
+  --focus-ring: #679aff32;
+  --teal: #63dec4;
+  --green: #56d4b8;
+  --mint: #143d3c;
+  --mint-line: #24534f;
+  --orange: #ffc170;
+  --amber: #44331f;
+  --amber-line: #684826;
+  --red: #ff8ca0;
+  --blush: #442838;
+  --red-line: #6b3950;
+  --violet: #b29bff;
+  --lilac: #352c55;
+  --grid: #35465f;
+  --trace-blue: #689eff;
+  --trace-teal: #36d5bb;
+  --trace-violet: #b394ff;
+  --trace-orange: #ffb360;
+  --trace-rose: #ff819a;
+  --shadow: 0 2px 6px #0001, 0 5px 14px -8px #0002;
+  --float: 0 20px 42px #0004, 0 4px 9px #0002;
+  --dialog-shadow: 0 24px 90px #0008;
+  --glow: #4269ef12;
+  --wash: #142341;
+}
+
+/* Small group accents distinguish tools without changing control semantics. */
+main {
+  --tone: var(--blue);
+  --tint-bg: var(--soft);
+  --tone-border: var(--soft-line);
+}
+main[data-group='辅助设计'] {
+  --tone: var(--teal);
+  --tint-bg: var(--mint);
+  --tone-border: var(--mint-line);
+}
+main[data-group='SAR ADC 实验室'],
+main[data-group='研究工具'] {
+  --tone: var(--violet);
+  --tint-bg: var(--lilac);
+  --tone-border: color-mix(in srgb, var(--tone) 18%, var(--paper));
+}

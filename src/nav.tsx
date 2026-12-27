@@ -12,6 +12,7 @@ import {
   Crosshair,
   Timer,
   Files,
+  Filter,
   DraftingCompass,
   FileOutput,
   GitCompareArrows,
@@ -23,7 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 type Item = { id: string; name: string; icon: LucideIcon; keywords: string; sub: string }
-export const groups: { name: string; items: Item[] }[] = [
+export const groups = [
   {
     name: '信号分析',
     items: [
@@ -33,6 +34,20 @@ export const groups: { name: string; items: Item[] }[] = [
         icon: AudioLines,
         keywords: 'fft spectrum sndr enob thd snr sfdr 频域 频谱 fft分析 导入 csv 智能诊断',
         sub: '单音 FFT 频谱、谐波与动态性能分析',
+      },
+      {
+        id: 'tones',
+        name: '多音与互调',
+        icon: ChartNoAxesCombined,
+        keywords: '带通 双音 IMD IM2 IM3 multitone intermodulation',
+        sub: '识别 1–8 个载波，检查折叠谱线与带内互调',
+      },
+      {
+        id: 'decimate',
+        name: '数字抽取',
+        icon: Filter,
+        keywords: 'FIR decimation 半带 NS-SAR 抽取 降采样 滤波 抗混叠',
+        sub: '逐级低通滤波与二倍抽取，比较相同带宽内的信噪失真比',
       },
       {
         id: 'delay',
@@ -59,21 +74,21 @@ export const groups: { name: string; items: Item[] }[] = [
         id: 'wave',
         name: '时域波形',
         icon: Activity,
-        keywords: 'waveform 波形查看器 采样',
+        keywords: 'waveform 波形查看器 采样 多通道 双游标 CLK EOC',
         sub: '逐点检查采样序列、输入幅度与时间间隔',
       },
       {
         id: 'linearity',
         name: '线性度分析',
         icon: ChartNoAxesCombined,
-        keywords: 'INL DNL 线性度 静态',
-        sub: '从均匀斜坡码密度估计微分与积分非线性',
+        keywords: 'INL DNL 线性度 静态 失码 正弦 拟合',
+        sub: '斜坡和正弦码密度、端点和最小二乘拟合',
       },
       {
         id: 'hist',
         name: '码字直方图',
         icon: ChartColumn,
-        keywords: 'histogram 码密度 分布',
+        keywords: 'histogram 码密度 分布 直流 DC 噪声',
         sub: '查看输出码分布与未命中码字',
       },
     ],
@@ -96,25 +111,58 @@ export const groups: { name: string; items: Item[] }[] = [
         sub: '将带内噪声功率分配到采样、比较器及其他模块',
       },
       {
-        id: 'cdac',
-        name: 'CDAC 设计',
-        icon: Layers3,
-        keywords: 'capacitor DAC 电容阵列 失配 dnl inl sar',
-        sub: '探索二进制电容阵列的权重、失配与静态线性度',
-      },
-      {
-        id: 'sar',
-        name: 'SAR 转换演示',
-        icon: Binary,
-        keywords: 'sar 动态 演示 逐次逼近',
-        sub: '逐位查看试探码、DAC 电平与比较器判决',
-      },
-      {
         id: 'power',
         name: '功耗估算',
         icon: Zap,
         keywords: 'power 功耗预算 energy',
         sub: '从每次转换的事件能量与静态电流估算模块功耗',
+      },
+    ],
+  },
+  {
+    name: 'SAR ADC 实验室',
+    items: [
+      {
+        id: 'cdac',
+        name: 'CDAC 设计器',
+        icon: Layers3,
+        keywords: 'capacitor 分裂 桥接 电容阵列 失配 寄生 dnl inl sar',
+        sub: '定义差分阵列、桥接节点和每次试探的实际位权',
+      },
+      {
+        id: 'sar',
+        name: 'SAR 转换演示',
+        icon: Binary,
+        keywords: 'sar 动态 演示 逐次逼近 逐位 残差',
+        sub: '逐拍查看试探电平、建立误差和比较器判决',
+      },
+      {
+        id: 'switching',
+        name: '开关策略分析',
+        icon: Waypoints,
+        keywords: 'MCS VCM 切换 能耗 电荷 共模 Cadence',
+        sub: '对比参考源供能与共模轨迹，按判决时钟对齐仿真波形',
+      },
+      {
+        id: 'redundancy',
+        name: '非二进制与冗余',
+        icon: GitCompareArrows,
+        keywords: 'SAR 残差 冗余 容错 权重 建立时间',
+        sub: '核对逐位覆盖范围、建立裕量和可达码',
+      },
+      {
+        id: 'calibration',
+        name: '数字校准',
+        icon: SlidersHorizontal,
+        keywords: '前台 LMS 最小二乘 失配 校准 权重',
+        sub: '用已知激励拟合数字位权，在独立数据上比较性能',
+      },
+      {
+        id: 'yield',
+        name: 'Monte Carlo 良率',
+        icon: ChartColumn,
+        keywords: '随机 蒙特卡洛 失配 MC 统计',
+        sub: '按相同的阵列与判定门限重复抽样，定位失效样本',
       },
     ],
   },
@@ -132,15 +180,15 @@ export const groups: { name: string; items: Item[] }[] = [
         id: 'ns',
         name: '架构仿真',
         icon: CircuitBoard,
-        keywords: 'playground EF CIFF passive 噪声整形',
-        sub: '用离散时间反馈模型观察残差与输出频谱',
+        keywords: 'playground EF CIFF passive 噪声整形 混合 闭环 逐拍 残差',
+        sub: '逐拍闭环仿真，比较反馈架构、带内性能与残差轨迹',
       },
       {
         id: 'error',
         name: '非理想效应',
         icon: Waypoints,
         keywords: 'nonideal error 非理想 噪声 泄漏',
-        sub: '比较有限增益、噪声、失配和环路泄漏带来的变化',
+        sub: '与架构仿真共享参数，逐项隔离抖动、采样、比较与存储噪声',
       },
       {
         id: 'sweep',
@@ -158,8 +206,9 @@ export const groups: { name: string; items: Item[] }[] = [
         id: 'map',
         name: '性能地图',
         icon: ChartScatter,
-        keywords: '性能 分布 散点图 pareto survey',
-        sub: '从公开的 ISSCC 和 VLSI 记录观察 ADC 的性能分布',
+        keywords:
+          '性能 分布 散点图 pareto survey Murmann ADC 类型 筛选 采样速度 采样率 带宽 SS 单斜率 SAR Pipeline 流水线 ΣΔ ΔΣ SigmaDelta Flash',
+        sub: '按 ADC 类型、采样速度和带宽筛选 Murmann 性能图',
       },
       {
         id: 'library',
@@ -191,6 +240,7 @@ export const groups: { name: string; items: Item[] }[] = [
       },
     ],
   },
-]
+] as const satisfies readonly { name: string; items: readonly Item[] }[]
+export type ToolId = (typeof groups)[number]['items'][number]['id']
 export const routes = groups.flatMap((g) => g.items.map((t) => ({ ...t, group: g.name })))
 export const findTab = (id: string) => routes.find((t) => t.id === id) ?? routes[0]

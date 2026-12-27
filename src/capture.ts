@@ -93,6 +93,8 @@ export type CaptureRecord = {
   timeColumn?: string
 }
 export type InspectResult = {
+  start: number
+  flags: { index: number; title: string }[]
   meta: CaptureRecord
   fs: number
   n: number
@@ -117,7 +119,11 @@ export type InspectResult = {
     approx: boolean
   }
 }
-export type Extraction = { source: Source; preview: InspectResult }
+export type Extraction = {
+  source: Source
+  readonly preview: InspectResult
+  previewAt: (start: number) => InspectResult
+}
 export const timeScales: [number, string][] = [
   [1, 's'],
   [1e-3, 'ms'],
@@ -366,7 +372,7 @@ type Signal = {
   start: number
   end: number
 }
-function wave(data: Dataset, info: FileInfo, s: CaptureSettings, id: number, clock = false): Signal {
+export function wave(data: Dataset, info: FileInfo, s: CaptureSettings, id: number, clock = false): Signal {
   const c = data.cols[id],
     axis = axisId(info, s, id)
   if (clock && !c) throw Error('请选择 CLK 或 EOC 作为取样时钟。若文件没有时钟列，请使用固定采样率。')
@@ -470,7 +476,6 @@ function clockEdges(w: Signal, s: CaptureSettings, from: number, to: number, tol
   const t = w.t!,
     v = w.v,
     level = s.threshold,
-    edges: number[] = [],
     times: number[] = []
   let count = 0
   for (let j = 1; j < v.length; j++) {
@@ -490,11 +495,10 @@ function clockEdges(w: Signal, s: CaptureSettings, from: number, to: number, tol
     if (count++ % s.stride !== 0) continue
     if (Math.floor((count - 1) / s.stride) < s.skip) continue
     times.push(sample)
-    if (edges.length < 20) edges.push(edge)
     if (times.length > maxSamples) throw Error('边沿过多，请限制时间范围或增大边沿间隔。')
   }
   if (!times.length) throw Error('没有检测到可用的时钟边沿。请检查时钟、方向、阈值与时间范围。')
-  return { times: new Float64Array(times), edges }
+  return new Float64Array(times)
 }
 
 function makePreviewTrace(w: Signal, begin: number, end: number) {
@@ -650,7 +654,6 @@ export function extract(
     warnings.push('仅使用所选信号共同覆盖的时间段。')
   let row0 = 0,
     times: Float64Array,
-    edges: number[] = [],
     fs = s.fs,
     method = ''
   if (s.sampling === 'rows') {
@@ -680,9 +683,7 @@ export function extract(
     times = Float64Array.from({ length: count }, (_, j) => start + j / fs)
     method = '固定 ' + hz(fs, 6) + ' · 延时 ' + timeLabel(s.phaseSec)
   } else {
-    const result = clockEdges(clock!, s, from, to, tol)
-    times = result.times
-    edges = result.edges
+    times = clockEdges(clock!, s, from, to, tol)
     tooShort(times.length)
     method =
       clock!.name +
@@ -743,15 +744,22 @@ export function extract(
     clip = 0,
     maxGap = 0,
     near = 0
+  let firstClip = -1,
+    firstNear = -1,
+    maxGapAt = -1,
+    reading = 0
   const track = (d: number) => {
-    maxGap = Math.max(maxGap, d)
+    if (d > maxGap) {
+      maxGap = d
+      maxGapAt = reading
+    }
   }
   const getters = waves.map((w) =>
     s.sampling === 'rows' ? (_time: number, j: number) => w.v[row0 + j] : sampleFn(w, tol, track, t0),
   )
-  const points: InspectResult['points'] = []
   let firstRaw = 0
   for (let j = 0; j < count; j++) {
+    reading = j
     const t = times[j]
     let raw = 0
     for (let k = 0; k < waves.length; k++) {
@@ -768,7 +776,10 @@ export function extract(
       if (s.mode === 'bits') {
         raw = raw * 2 + Number(v >= s.logic)
         const c = info.channels[waves[k].id]
-        if (c.max > c.min && Math.abs(v - s.logic) < 0.05 * (c.max - c.min)) near++
+        if (c.max > c.min && Math.abs(v - s.logic) < 0.05 * (c.max - c.min)) {
+          if (!near) firstNear = j
+          near++
+        }
       } else raw += k === 0 ? v : -v
     }
     if (digital) {
@@ -789,11 +800,13 @@ export function extract(
     const v = samples[j]
     if (!Number.isFinite(v) || Math.abs(v) > 1e10) throw Error('幅度超出范围，请核对满量程与信号单位。')
     if (!j) firstRaw = raw
-    if (j < 13) points.push({ t, v, raw })
     minimum = Math.min(minimum, v)
     maximum = Math.max(maximum, v)
     dc += v
-    if (Math.abs(v) > 1.00000001) clip++
+    if (Math.abs(v) > 1.00000001) {
+      if (!clip) firstClip = j
+      clip++
+    }
   }
   dc /= count
   if (near) warnings.push(num(near) + ' 个位电平靠近判决阈值，请避开切换沿。')
@@ -858,21 +871,59 @@ export function extract(
   if (s.osr > 1) source.params.search = 'band'
   const error = valid(source, source.params)
   if (error) throw Error(error)
-  const left = Math.max(first, t0 - 0.6 / fs),
-    right = Math.min(last, times[points.length - 1] + 0.65 / fs)
-  const rawTrace = previewOutput(waves, s, left, right, points, tol)
-  const clockTrace = clock ? makePreviewTrace(clock, left, right) : { time: [], value: [] }
-  const trace = {
-    ...rawTrace,
-    left,
-    right,
-    clockStep: clock?.hold ?? false,
-    clockTime: clockTrace.time,
-    clockValue: clockTrace.value,
-    events: edges,
-    level: s.threshold,
-    units: digital ? 'code' : 'V',
-    label: main.name,
+  // The parser keeps the channels in the worker. Scrubbing reconstructs only
+  // the displayed interval and never changes sampling or the FFT start.
+  const flags: InspectResult['flags'] = []
+  if (clip) flags.push({ index: firstClip, title: '首次超量程' })
+  if (near) flags.push({ index: firstNear, title: '首次靠近阈值' })
+  if (clock && deltaPct > 0.5) flags.push({ index: worstEdge, title: '最大周期偏差' })
+  if (maxGap * fs > 1.05) flags.push({ index: maxGapAt, title: '最大插值间隔' })
+  const previewAt = (position: number): InspectResult => {
+    const start = clamp(Math.floor(position) || 0, 0, count - 13)
+    const left = Math.max(first, times[start] - 0.6 / fs),
+      right = Math.min(last, times[start + 12] + 0.65 / fs)
+    const analog = digital
+      ? []
+      : waves.map((w) =>
+          s.sampling === 'rows'
+            ? (_: number, j: number) => w.v[row0 + j]
+            : sampleFn(w, tol, undefined, times[start]),
+        )
+    const points = Array.from({ length: 13 }, (_, i) => {
+      const j = start + i,
+        t = times[j],
+        v = samples[j]
+      const raw = digital
+        ? (v + (s.twos || s.mode === 'signed' ? 0 : 1)) * half
+        : analog[0](t, j) - (analog[1]?.(t, j) ?? 0)
+      return { t, v, raw }
+    })
+    const rawTrace = previewOutput(waves, s, left, right, points, tol)
+    const clockTrace = clock ? makePreviewTrace(clock, left, right) : { time: [], value: [] }
+    const events: number[] = []
+    if (clock) {
+      for (let j = lower(times, left + s.phaseSec); j < times.length && times[j] <= right + s.phaseSec; j++)
+        events.push(times[j] - s.phaseSec)
+    }
+    const trace = {
+      ...rawTrace,
+      left,
+      right,
+      clockStep: clock?.hold ?? false,
+      clockTime: clockTrace.time,
+      clockValue: clockTrace.value,
+      events,
+      level: s.threshold,
+      units: digital ? 'code' : 'V',
+      label: main.name,
+    }
+    return { start, flags, meta, fs, n: source.params.n, minimum, maximum, dc, clip, points, trace }
   }
-  return { source, preview: { meta, fs, n: source.params.n, minimum, maximum, dc, clip, points, trace } }
+  return {
+    source,
+    previewAt,
+    get preview() {
+      return previewAt(0)
+    },
+  }
 }

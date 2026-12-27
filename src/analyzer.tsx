@@ -16,6 +16,11 @@ import {
   Play,
   Radio,
   RadioTower,
+  Timer,
+  Filter,
+  Files,
+  DraftingCompass,
+  Layers,
   Signal,
   SlidersHorizontal,
   Waves,
@@ -35,9 +40,13 @@ import {
   windowNames,
   widthFor,
   sampleTime,
+  capturedRate,
+  resolvedTone,
+  toneStatus,
   searchNames,
   type SearchMode,
 } from './dsp'
+import { FramePanel, reviews, chosenFrame } from './frames'
 import { Spectrum } from './spectrum'
 import { basicIssues, issues, diagnose } from './diagnostics'
 import { timeLabel, samplingNames, modeNames } from './capture'
@@ -56,8 +65,20 @@ export function Metrics({ a }: { a: Analysis }) {
                 <Icon />
               </span>
               <span>{label}</span>
+              <span className="metric-name">{help.split('，')[0]}</span>
               <Tip text={help} />
             </div>
+            {i === 0 && (
+              <svg className="metric-emblem" viewBox="0 0 117 100" fill="none" aria-hidden="true">
+                <path d="M2 104C35 104 46 29 87 29S136 100 156 100" stroke="currentColor" strokeWidth="1.6" />
+                <path
+                  d="M15 103h14V89h13V74h13V59h13V44h13V29h13v15h13v15h13v15"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            )}
             <strong data-metric={id}>
               {metric(a[id])}
               <small>{unit}</small>
@@ -75,11 +96,19 @@ export function toneRows(a: Analysis) {
     ['Order', 'Frequency_Hz', 'Bin', 'dBFS', 'dBc', 'Status'],
     ...a.tones.map((t) => [
       t.order,
-      t.freq,
-      t.bin,
-      t.overlap ? '' : t.db,
-      t.overlap ? '' : t.dbc,
-      t.overlap ? 'Overlap' : t.inside ? 'Included' : 'Out of band',
+      t.empty ? '' : t.freq,
+      t.empty ? '' : t.bin,
+      !resolvedTone(t) ? '' : t.db,
+      !resolvedTone(t) || !resolvedTone(a.tones[0]) ? '' : t.dbc,
+      t.empty
+        ? 'No signal'
+        : t.overlap
+          ? 'Overlap'
+          : t.edge
+            ? 'Band edge'
+            : t.inside
+              ? 'Included'
+              : 'Out of band',
     ]),
   ]
 }
@@ -98,7 +127,7 @@ export function captureFields(a: Analysis): [string, string][] {
       '输出格式',
       modeNames[s.mode] + ' · ' + fmt + (s.mode === 'bits' ? ' · 判决阈值 ' + s.logic + ' V' : ''),
     ],
-    ['采样频率', hz(a.source.params.fs, 7) + ' · ' + num(c.count) + ' 点'],
+    ['取样频率', hz(capturedRate(a.source), 7) + ' · ' + num(c.count) + ' 点'],
     ['已取样范围', timeLabel(c.start, 9) + ' 至 ' + timeLabel(c.end, 9)],
     [
       '当前 FFT 区间',
@@ -123,9 +152,17 @@ function CaptureStrip({ a, reimport }: { a: Analysis; reimport: () => void }) {
           <span>{samplingNames[c.settings.sampling]}</span>
           <ChevronDown />
         </button>
-        <button className="plain" onClick={reimport}>
+        <button
+          className="plain"
+          onClick={reimport}
+          title={
+            a.source.localFile
+              ? undefined
+              : '当前工程只保留取样结果。可重新导入原始波形，或在工程中使用「替换波形」。'
+          }
+        >
           <RefreshCw />
-          重新取样
+          {a.source.localFile ? '重新取样' : '导入原始波形'}
         </button>
       </div>
       {open && (
@@ -188,7 +225,7 @@ function SpurList({ a, focus }: { a: Analysis; focus: (bin: number, title: strin
       </p>
     )
   return (
-    <div className="scroll-table">
+    <div className="scroll-table readings bin-list">
       <table>
         <thead>
           <tr>
@@ -206,10 +243,10 @@ function SpurList({ a, focus }: { a: Analysis; focus: (bin: number, title: strin
                 <span className="harm-tag">#{i + 1}</span>
                 {t.order ? 'H' + t.order : '杂散'}
               </td>
-              <td>{hz(t.freq, 5)}</td>
-              <td>{metric(t.db)}</td>
-              <td>{metric(t.dbc)}</td>
-              <td>
+              <td data-label="频率">{hz(t.freq, 5)}</td>
+              <td data-label="幅度 dBFS">{metric(t.db)}</td>
+              <td data-label="相对 dBc">{metric(t.dbc)}</td>
+              <td data-end="">
                 <button
                   className="plain jump-bin"
                   aria-label={'定位杂散 ' + (i + 1)}
@@ -230,7 +267,10 @@ function Details({ a, focus }: { a: Analysis; focus: (bin: number, title: string
   const findings = diagnose(a)
   const [active, choose] = useState('tones')
   return (
-    <section className="card details">
+    <section
+      className="card details"
+      data-manual-view={active === 'diag' ? 'diag' : a.frames > 1 ? 'frames' : undefined}
+    >
       <div className="detail-head">
         <div className="detail-tabs">
           <button className={active === 'tones' ? 'active' : ''} onClick={() => choose('tones')}>
@@ -269,7 +309,7 @@ function Details({ a, focus }: { a: Analysis; focus: (bin: number, title: string
       ) : active === 'noise' ? (
         <NoiseStats a={a} />
       ) : active === 'tones' ? (
-        <div className="scroll-table">
+        <div className="scroll-table readings bin-list">
           <table>
             <thead>
               <tr>
@@ -288,20 +328,26 @@ function Details({ a, focus }: { a: Analysis; focus: (bin: number, title: string
                       {t.order === 1 ? 'F1' : 'H' + t.order}
                     </span>
                     {t.order === 1 ? '基波' : t.order + ' 次谐波'}
-                    {!t.inside ? ' · 带外' : t.overlap ? ' · 重合' : ''}
+                    {toneStatus(t) !== '带内' ? ' · ' + toneStatus(t) : ''}
                   </td>
-                  <td>{hz(t.freq, 5)}</td>
-                  <td>{t.overlap || a.min === a.max ? '—' : metric(t.db)}</td>
-                  <td>{t.overlap || a.min === a.max ? '—' : metric(t.dbc)}</td>
-                  <td>
-                    <button
-                      className="plain jump-bin"
-                      aria-label={'定位' + (t.order === 1 ? '基波' : '谐波 ' + t.order)}
-                      onClick={() => focus(t.bin, t.order === 1 ? 'F1' : 'H' + t.order)}
-                    >
-                      <Crosshair />
-                      {t.bin}
-                    </button>
+                  <td data-label="频率">{t.empty ? '—' : hz(t.freq, 5)}</td>
+                  <td data-label="幅度 dBFS">{!resolvedTone(t) ? '—' : metric(t.db)}</td>
+                  <td data-label="相对 dBc">
+                    {!resolvedTone(t) || !resolvedTone(a.tones[0]) ? '—' : metric(t.dbc)}
+                  </td>
+                  <td data-end="">
+                    {t.empty ? (
+                      '—'
+                    ) : (
+                      <button
+                        className="plain jump-bin"
+                        aria-label={'定位' + (t.order === 1 ? '基波' : '谐波 ' + t.order)}
+                        onClick={() => focus(t.bin, t.order === 1 ? 'F1' : 'H' + t.order)}
+                      >
+                        <Crosshair />
+                        {t.bin}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -389,34 +435,61 @@ function Details({ a, focus }: { a: Analysis; focus: (bin: number, title: string
 type Props = {
   a: Analysis
   setParams: (p: Params) => void
+  draft?: Params
+  edit: (p: Params) => void
   reimport: () => void
   sources: Source[]
   notify: Notify
   onCompare: (s: Source | undefined) => void
   compare?: Source
 }
-export function Analyzer({ a, setParams, sources, notify, onCompare, compare, reimport }: Props) {
+export function Analyzer({
+  a,
+  setParams,
+  draft,
+  edit,
+  sources,
+  notify,
+  onCompare,
+  compare,
+  reimport,
+}: Props) {
   const [focus, locate] = useState<{ bin: number; title: string }>(),
     [depth, setDepth] = useState(160)
+  const p = draft ?? a.p
   const [exactN, useExact] = useState(false)
-  const [customBW, custom] = useState(![1, 2, 4, 8, 16, 32, 64, 128, 256, 512].includes(a.p.osr))
-  const [p, set] = useState(a.p),
-    [marks, toggle] = useState(true),
+  const [customBW, custom] = useState(![1, 2, 4, 8, 16, 32, 64, 128, 256, 512].includes(p.osr))
+  const [marks, toggle] = useState(true),
     [floor, showFloor] = useState(false)
   const [band, zoomBand] = useState(false),
     [expand, more] = useState(false)
   const src = a.source
+  const back = reviews.get(a.p)
+  const atOriginal = back && a.p.start === back.p.start + back.index * back.p.n && a.p.n === back.p.n
+  const inspect = (index: number) => {
+    const avg = back?.p ?? a.p
+    const one = { ...avg, frames: 1, start: avg.start + index * avg.n }
+    reviews.set(one, { p: avg, index })
+    chosenFrame.set(avg, index)
+    setParams(one)
+    window.scrollTo(0, 0)
+  }
+  const available = Math.min(8, Math.floor((src.samples.length - a.p.start) / a.p.n))
+  const apply = (params: Params) => {
+    if (back && (params.frames ?? 1) === 1) reviews.set(params, back)
+    setParams(params)
+  }
   useEffect(() => {
-    set(a.p)
+    if (![1, 2, 4, 8, 16, 32, 64, 128, 256, 512].includes(a.p.osr)) custom(true)
     locate(undefined)
     zoomBand(false)
   }, [a])
-  const setParam = (v: Partial<Params>) => set((x) => ({ ...x, ...v }))
-  const dirty = JSON.stringify(a.p) !== JSON.stringify(p)
+  const setParam = (v: Partial<Params>) => edit({ ...p, ...v })
+  const dirty = !!draft
   const msg = valid(src, p)
   const other = useMemo(
     () =>
-      compare && !valid(compare, a.p) && Math.abs(a.p.fs - compare.params.fs) <= 1e-9 * a.p.fs
+      compare && !valid(compare, a.p) && Math.abs(a.p.fs - capturedRate(compare)) <= 1e-8 * a.p.fs
         ? analyze(compare, a.p)
         : undefined,
     [compare, a.p],
@@ -425,6 +498,35 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
   return (
     <>
       {src.capture && <CaptureStrip a={a} reimport={reimport} />}
+      {back && (
+        <div className="hint frame-return" data-manual-view="frames">
+          <span>
+            {atOriginal
+              ? '正在查看第 ' + (back.index + 1) + ' 段频谱 · 共 ' + back.p.frames + ' 段'
+              : '已调整单段设置'}
+            {dirty ? ' · 请先应用设置' : ''}
+          </span>
+          <div className="frame-nav">
+            <button
+              className="plain"
+              disabled={dirty || back.index === 0}
+              onClick={() => inspect(back.index - 1)}
+            >
+              上一段
+            </button>
+            <button
+              className="plain"
+              disabled={dirty || back.index + 1 >= back.p.frames!}
+              onClick={() => inspect(back.index + 1)}
+            >
+              下一段
+            </button>
+            <button className="button sm" disabled={dirty} onClick={() => setParams(back.p)}>
+              返回分段平均
+            </button>
+          </div>
+        </div>
+      )}
       <Metrics a={a} />
       <div className="monitor">
         <div className="monitor-main">
@@ -439,9 +541,47 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
             notify={notify}
           />
           <div className="lab-links">
-            <a href="#delay">采样延时扫描</a>
-            <a href="#pvt">PVT 批量分析</a>
-            <a href="#paper">论文绘图</a>
+            {available > 1 && a.frames === 1 && !back && (
+              <button
+                className="plain check-frames"
+                disabled={dirty}
+                title={dirty ? '请先应用已修改的设置' : '从当前起点分段平均。可在高级设置修改段数'}
+                onClick={() => setParams({ ...a.p, frames: available })}
+              >
+                <Layers />
+                检查 {available} 段
+              </button>
+            )}
+            {a.frames > 1 && (
+              <button
+                className="plain check-frames"
+                disabled={dirty}
+                onClick={() => setParams({ ...a.p, frames: 1 })}
+              >
+                <Layers />
+                退出分段平均
+              </button>
+            )}
+            <a href="#tones">
+              <AudioLines />
+              多音与互调
+            </a>
+            <a href="#decimate">
+              <Filter />
+              数字抽取
+            </a>
+            <a href="#delay">
+              <Timer />
+              采样延时扫描
+            </a>
+            <a href="#pvt">
+              <Files />
+              PVT 批量分析
+            </a>
+            <a href="#paper">
+              <DraftingCompass />
+              论文绘图
+            </a>
           </div>
           {a.reason && (
             <div className="hint warning">
@@ -460,7 +600,7 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
                 <span>主峰可能存在频谱泄漏，建议核对相干采样，或使用七项窗。</span>
                 <button
                   onClick={() => {
-                    setParams({ ...a.p, win: 'BH7', radius: undefined })
+                    apply({ ...a.p, win: 'BH7', radius: undefined })
                     notify('已切换至七项 Blackman-Harris 并重新计算')
                   }}
                 >
@@ -468,6 +608,7 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
                 </button>
               </div>
             )}
+          {a.frames > 1 && <FramePanel a={a} disabled={dirty} inspect={inspect} />}
           <Details
             a={a}
             focus={(bin, title) => {
@@ -479,12 +620,12 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
         <div className="monitor-side">
           <Panel
             cls={'params' + (expand ? ' advanced-open' : '')}
-            title="分析设置"
+            title={dirty ? '分析设置 · 未应用' : '分析设置'}
             icon={<SlidersHorizontal />}
             reset={() => {
-              set(src.params)
+              edit(src.params)
               setDepth(160)
-              custom(false)
+              custom(![1, 2, 4, 8, 16, 32, 64, 128, 256, 512].includes(src.params.osr))
               useExact(false)
               toggle(true)
               showFloor(false)
@@ -497,7 +638,7 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
               onSubmit={(e) => {
                 e.preventDefault()
                 if (!msg) {
-                  setParams({ ...p })
+                  apply({ ...p })
                   notify(
                     '已完成 ' +
                       num(p.n) +
@@ -641,14 +782,21 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
                   </div>
                   <Field
                     label="功率平均段数"
-                    tip="将连续数据切分为多个等长且不重叠的区间，按频点平均线性功率。"
+                    tip="将连续数据切分为多个等长且不重叠的区间，按频点平均线性功率。可选 1 至 128 段，受当前点数与起点限制。"
                   >
                     <Select
                       label="功率平均段数"
                       value={p.frames ?? 1}
-                      items={[1, 2, 4, 8, 16, 32, 64, 128].map(
-                        (k) => [k, k + ' 段 · ' + num(k * p.n) + ' 点'] as [number, string],
-                      )}
+                      items={Array.from(
+                        {
+                          length: Math.max(
+                            p.frames ?? 1,
+                            1,
+                            Math.min(128, Math.floor((src.samples.length - p.start) / p.n)),
+                          ),
+                        },
+                        (_, i) => i + 1,
+                      ).map((k) => [k, k + ' 段 · ' + num(k * p.n) + ' 点'] as [number, string])}
                       change={(frames) => setParam({ frames })}
                     />
                   </Field>
@@ -714,8 +862,8 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
                       items={[
                         [0, '不叠加'],
                         ...sources.flatMap((s, i) =>
-                          s !== src && Math.abs(a.p.fs - s.params.fs) <= 1e-9 * a.p.fs && !valid(s, a.p)
-                            ? [[i + 1, s.name] as [number, string]]
+                          s !== src && Math.abs(a.p.fs - capturedRate(s)) <= 1e-8 * a.p.fs && !valid(s, a.p)
+                            ? [[i + 1, s.alias || s.name] as [number, string]]
                             : [],
                         ),
                       ]}
@@ -741,6 +889,21 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
                 <Toggle name="显示噪声底" checked={floor} change={showFloor} />
                 {a.p.osr > 1 && <Toggle name="仅显示带内" checked={band} change={zoomBand} />}
               </div>
+              {dirty && (
+                <div className="pending-fft">
+                  <span>图表与导出仍用上次结果</span>
+                  <button
+                    className="plain"
+                    type="button"
+                    onClick={() => {
+                      edit(a.p)
+                      custom(![1, 2, 4, 8, 16, 32, 64, 128, 256, 512].includes(a.p.osr))
+                    }}
+                  >
+                    撤销修改
+                  </button>
+                </div>
+              )}
               {msg && (
                 <div role="alert" className="error-text">
                   {msg}
@@ -755,7 +918,7 @@ export function Analyzer({ a, setParams, sources, notify, onCompare, compare, re
           <Panel cls="reading" title="采样信息" icon={<Activity />}>
             <dl>
               {[
-                ['基波频率', hz(a.tones[0].freq, 5)],
+                ['基波频率', hz(a.signalHz, 5)],
                 ['分析带宽', hz(a.p.fs / a.p.osr / 2)],
                 ['频率分辨率', hz(a.df, 3)],
                 ['噪声谱斜率', Number.isFinite(a.slope) ? metric(a.slope, 1) + ' dB/dec' : '—'],

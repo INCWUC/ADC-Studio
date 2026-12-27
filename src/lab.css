@@ -8,8 +8,8 @@
   gap: var(--gap);
 }
 .lab {
-  --lab-green: #067c6b;
-  --lab-warn: #ab5309;
+  --lab-green: var(--green);
+  --lab-warn: var(--orange);
 }
 .lab-grid,
 .batch-viz {
@@ -57,23 +57,25 @@
 .lab-bar {
   padding: 16px 20px;
   gap: 14px;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--tint-bg) 44%, var(--paper)), var(--paper) 55%);
 }
 .lab-icon {
-  border-radius: 11px;
-  background: var(--soft);
+  border-radius: 12px;
+  background: var(--tint-bg);
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   flex-shrink: 0;
-  color: var(--blue);
+  color: var(--tone);
+  border: 1px solid var(--tone-border);
 }
 .lab-icon svg.lucide {
   height: 21px;
   width: 21px;
 }
 .lab-source {
-  gap: 13px;
+  gap: 14px;
   flex: 1 1 250px;
 }
 .lab-source > div,
@@ -189,7 +191,7 @@ a.button {
   place-items: center;
   padding: 40px 18px;
   text-align: center;
-  background: #f8faff;
+  background: var(--soft-fade);
   min-height: 135px;
   color: var(--muted);
   font-size: 13px;
@@ -207,7 +209,7 @@ a.button {
   display: block;
   width: 100%;
   font-size: 11px;
-  fill: #687993;
+  fill: var(--sub);
   cursor: crosshair;
 }
 .lab-key {
@@ -227,22 +229,22 @@ a.button {
   flex: none;
 }
 .lab-key span:nth-child(2):before {
-  background: #ed8925;
+  background: var(--trace-orange);
 }
 .lab-key span:last-child:before {
-  background: #0c957c;
+  background: var(--teal);
 }
 .verdict.good,
 .lab-tag.pass {
-  background: #edf9f6;
+  background: var(--mint);
   color: var(--lab-green);
-  border-color: #c5ece2;
+  border-color: var(--mint-line);
 }
 .verdict.caution,
 .lab-tag.fail,
 .worst-mark {
-  background: #fff5e9;
-  border-color: #f6dbbf;
+  background: var(--amber);
+  border-color: var(--amber-line);
   color: var(--lab-warn);
 }
 .verdict .lab-source > svg {
@@ -278,12 +280,12 @@ a.button {
   color: var(--blue);
 }
 .lab-table tr.plateau {
-  background: #f1fbf8;
+  background: var(--mint);
 }
 .lab-table tr.picked {
-  background: #eaf2ff;
+  background: var(--soft);
 }
-.lab-table:not(.batch-table) tbody tr {
+.lab-table .delay-list tbody tr {
   cursor: pointer;
 }
 .lab-table .lab-wrap {
@@ -294,13 +296,13 @@ a.button {
   line-height: 1.55;
 }
 .lab-table tr.worst {
-  background: #fffaf3;
+  background: var(--amber);
 }
 .worst-mark {
   margin-left: 5px;
 }
 .lab-table td.below {
-  color: #bd421c;
+  color: var(--red);
   font-weight: 620;
 }
 .batch-config .lab-fields {
@@ -324,8 +326,8 @@ a.button {
   align-self: end;
   padding: 10px 14px;
   border-radius: 8px;
-  background: #f6f9fd;
-  color: #405273;
+  background: var(--panel);
+  color: var(--secondary);
   font-size: 12px;
   overflow-wrap: anywhere;
   line-height: 1.5;
@@ -339,14 +341,15 @@ a.button {
   padding: 15px 18px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--paper);
+  box-shadow: var(--shadow);
 }
 .lab-summary strong {
   display: block;
   font-size: clamp(19px, 2vw, 27px);
-  font-weight: 640;
+  font-weight: 660;
   margin: 4px 0;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.035em;
 }
 .lab-summary > div:first-child strong {
   color: var(--blue);
@@ -399,7 +402,7 @@ a.button {
   flex: 1;
   min-height: 120px;
   margin: 25px 0 9px;
-  border-bottom: 1px solid #cbd7ed;
+  border-bottom: 1px solid var(--edge);
   background: repeating-linear-gradient(
     0deg,
     transparent,
@@ -425,7 +428,7 @@ a.button {
 }
 .pvt-hist span {
   font-size: 11px;
-  color: #364c78;
+  color: var(--secondary);
   position: absolute;
   bottom: calc(100% + 4px);
   left: 50%;
@@ -436,14 +439,20 @@ a.button {
 }
 .paper-sheet {
   padding: 18px;
-  background: #eff2f7;
+  background:
+    radial-gradient(var(--edge) 0.7px, transparent 0.9px) 0 0/13px 13px,
+    var(--track);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 12px;
   margin-bottom: 13px;
 }
 .paper-sheet svg {
   background: white;
-  box-shadow: 0 2px 9px #18315212;
+  box-shadow:
+    0 3px 12px #142b5b16,
+    0 1px 3px #0d23481a;
+  max-width: calc(560px * var(--page-ratio));
+  margin: auto;
 }
 .trace-key {
   font-size: 13px;
@@ -488,30 +497,66 @@ a.button {
   overflow-wrap: anywhere;
 }
 .lab-links {
-  margin: calc(-0.38 * var(--gap)) 0;
-  gap: 0;
+  margin: calc(-0.5 * var(--gap)) 0;
+  gap: 4px;
   justify-content: flex-end;
+  container-type: inline-size;
+}
+.lab-links :is(button.check-frames, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 530;
+  white-space: nowrap;
 }
 .lab-links a {
-  font-size: 12px;
-  font-weight: 540;
-  padding: 1px 12px;
-  border-right: 1px solid #d9e0ec;
+  color: var(--muted);
 }
-.lab-links a:last-child {
-  padding-right: 0;
-  border: none;
+.lab-links :is(button.check-frames, a) svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+}
+.lab-links button.check-frames {
+  background: var(--soft);
+  border: 1px solid var(--soft-line);
+}
+.lab-links button.check-frames:hover,
+.lab-links a:hover {
+  background: var(--paper);
+  color: var(--blue);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+}
+@container (max-width:750px) {
+  .lab-links :is(button.check-frames, a) {
+    padding-inline: 6px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+}
+@container (max-width:633px) {
+  .lab-links :is(button.check-frames, a) {
+    flex: 1;
+    min-width: 30%;
+    margin: 0;
+  }
 }
 .diag-head {
   margin-bottom: 2px;
 }
 .finding {
-  background: #f5f9ff;
+  background: var(--panel);
   border-radius: 10px;
   display: flex;
   gap: 11px;
   padding: 13px;
-  color: #435d83;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.7;
   align-items: start;
@@ -523,11 +568,11 @@ a.button {
   width: 16px;
 }
 .finding.warn {
-  background: #fff7ed;
-  color: #8b4a16;
+  background: var(--amber);
+  color: var(--orange);
 }
 .finding.warn > svg {
-  color: #da8112;
+  color: var(--trace-orange);
 }
 .finding .plain {
   margin-left: auto;
@@ -627,5 +672,205 @@ a.button {
   }
   .lab .lab-controls > header {
     margin: 0;
+  }
+}
+.lab-source strong {
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.lab-source strong + small {
+  margin-top: 3px;
+}
+.lab-bar .lab-actions {
+  gap: 8px;
+}
+@media (max-width: 580px) {
+  .lab-source strong {
+    font-size: 13px;
+  }
+  .lab-source {
+    gap: 10px;
+  }
+  .lab-source .lab-icon {
+    height: 36px;
+    width: 36px;
+    border-radius: 10px;
+  }
+  .lab-icon svg.lucide {
+    height: 18px;
+    width: 18px;
+  }
+  .lab-bar > .lab-actions {
+    width: 100%;
+    gap: 6px;
+  }
+  .lab-bar > .lab-actions > .button {
+    flex: 1 0 auto;
+    min-height: 34px;
+  }
+}
+.paper-size {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.figure-grid .jump-paper {
+  display: none;
+}
+@media (max-width: 740px) {
+  .figure-grid > .lab-stack {
+    display: contents;
+  }
+  .figure-grid .figure-preview {
+    grid-row: 1;
+  }
+  .figure-grid .figure-preview,
+  .figure-grid .lab-controls {
+    scroll-margin-top: calc(var(--bar) + 12px);
+  }
+  .figure-grid .jump-paper {
+    display: inline-flex;
+  }
+  .paper-size .jump-paper {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .figure-preview .lab-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .figure-preview .lab-actions .button,
+  .figure-preview .select select {
+    height: 36px;
+  }
+  .figure-grid .lab-controls .lab-actions .button {
+    flex: 1;
+  }
+  .batch-config .lab-fields:not(.limits) > .field:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 355px) {
+  .paper-size {
+    gap: 8px;
+  }
+  .paper-size .jump-paper svg {
+    display: none;
+  }
+}
+
+.batch-table {
+  container-type: inline-size;
+}
+@container (max-width:850px) {
+  .batch-table .scroll-table {
+    max-height: clamp(320px, 57dvh, 640px);
+    border-radius: 12px;
+  }
+  .batch-table table,
+  .batch-table tbody {
+    display: block;
+  }
+  .batch-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .batch-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+    align-items: center;
+    padding: 14px;
+    row-gap: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .batch-table tbody tr:last-child {
+    border-bottom: none;
+  }
+  .batch-table tbody td {
+    border: none;
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .batch-table tbody td:first-child {
+    grid-area: 1/1/2/3;
+  }
+  .batch-table tbody td:nth-child(2) {
+    grid-area: 1/3/2/17;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .batch-table .worst-mark {
+    margin-left: 0;
+  }
+  .batch-table .filename {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .batch-table tbody td:nth-child(12) {
+    grid-area: 1/17/2/21;
+    text-align: right;
+  }
+  .batch-table td[data-label] {
+    font-size: clamp(11.5px, 3.4cqw, 14px);
+    font-weight: 590;
+    grid-column: span 4;
+  }
+  .batch-table td[data-label]:nth-child(-n + 6) {
+    grid-column: span 5;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .batch-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 500;
+    margin-bottom: 3px;
+  }
+  .batch-table td.lab-wrap[data-empty='true'] {
+    display: none;
+  }
+  .batch-table td.lab-wrap {
+    grid-column: 1/-1;
+    max-width: none;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+  .batch-table .lab-filter {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .batch-table .lab-filter select {
+    max-width: 100%;
+    width: 100%;
+  }
+  .batch-table .lab-filter .plain {
+    min-height: 32px;
+  }
+}
+@container (max-width:350px) {
+  .batch-table tbody tr {
+    padding: 12px 9px;
+    row-gap: 10px;
+  }
+  .batch-table .filename {
+    font-size: 12px;
+  }
+  .batch-table .lab-tag,
+  .batch-table .worst-mark {
+    font-size: 10.5px;
+    padding: 4px 6px;
+  }
+  .batch-table td[data-label]::before {
+    font-size: 10.5px;
   }
 }

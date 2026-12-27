@@ -21,6 +21,7 @@ export type Params = {
 }
 export type Source = {
   name: string
+  alias?: string
   samples: Float64Array
   demo?: boolean
   example?: boolean
@@ -56,6 +57,17 @@ export function widthFor(w: WindowName) {
 export function sampleTime(s: Source, i: number, fs: number) {
   return s.times?.[i] ?? i / fs
 }
+// Both code-edge and code-centre normalization map to the same half-open
+// interval. Rounding shifts a centre-normalized record up by one whole code.
+export function offsetCode(v: number, bits: number) {
+  const n = 2 ** bits
+  return clamp(Math.floor((v + 1) * n * 0.5), 0, n - 1)
+}
+export function capturedRate(s: Source) {
+  const t = s.times
+  if (t && t.length > 1 && t[t.length - 1] > t[0]) return (t.length - 1) / (t[t.length - 1] - t[0])
+  return s.params.fs
+}
 export const clamp = (n: number, l: number, h: number) => Math.min(h, Math.max(l, n))
 export const pow2floor = (n: number) => 2 ** Math.floor(Math.log2(n))
 export const dbp = (v: number) => 10 * Math.log10(Math.max(1e-30, v))
@@ -72,26 +84,29 @@ export function normal(seed = 3141592) {
   return () => Math.sqrt(-2 * Math.log(u())) * Math.cos(tau * u())
 }
 export function metric(x: number, d = 2) {
-  return Number.isFinite(x) ? x.toFixed(d) : '—'
+  if (!Number.isFinite(x)) return '—'
+  const value = x.toFixed(d)
+  return value[0] === '-' && Number(value) === 0 ? value.slice(1) : value
 }
 export function short(x: number, d = 3) {
   return Number.isFinite(x) ? String(+x.toFixed(d)) : '—'
 }
 export const num = (n: number) => n.toLocaleString('en-US')
 export function hz(f: number, d = 3) {
-  return Math.abs(f) >= 1e9
+  if (!Number.isFinite(f)) return '—'
+  const magnitude = Math.abs(f) * (1 + 1e-12)
+  return magnitude >= 1e9
     ? short(f / 1e9, d) + ' GHz'
-    : Math.abs(f) >= 1e6
+    : magnitude >= 1e6
       ? short(f / 1e6, d) + ' MHz'
-      : Math.abs(f) >= 1e3
+      : magnitude >= 1e3
         ? short(f / 1e3, d) + ' kHz'
         : short(f, d) + ' Hz'
 }
-export function makeDemo(mode = 0): Source {
+function demoValues(mode: number) {
   const samples = new Float64Array(262144),
     rng = normal(71 + mode)
-  const fs = mode === 1 ? 32e6 : 10e6,
-    bin = mode === 1 ? 603 : mode === 2 ? 10513 : 5711
+  const bin = mode === 1 ? 603 : mode === 2 ? 10513 : 5711
   let prev = 0,
     older = 0
   for (let i = 0; i < samples.length; i++) {
@@ -110,9 +125,16 @@ export function makeDemo(mode = 0): Source {
     older = prev
     prev = r
   }
+  return samples
+}
+export function makeDemo(mode = 0): Source {
+  const fs = mode === 1 ? 32e6 : 10e6
+  let samples: Float64Array | undefined
   return {
     name: ['SAR_ADC_10MSps.csv', 'NS_SAR_OSR16.csv', 'SAR_ADC_SS_85C.csv'][mode],
-    samples,
+    get samples() {
+      return (samples ??= demoValues(mode))
+    },
     demo: true,
     params: { ...defaults, fs, osr: mode === 1 ? 16 : 1 },
     note: '本机生成的相干正弦、谐波与有色噪声，供界面和算法演示。',
@@ -210,7 +232,7 @@ function windowVal(win: WindowName, x: number) {
 }
 // The DTFT of a periodic cosine-sum window is a sum of shifted Dirichlet kernels.
 // Fit a symmetrical pair of adjacent bins for sub-bin frequency estimation.
-function peakOffset(win: WindowName, power: Float64Array, k: number, n: number) {
+export function peakOffset(win: WindowName, power: Float64Array, k: number, n: number) {
   if (k <= 1 || k >= power.length - 1 || win === 'Rectangular' || !power[k]) return 0
   const observed = (power[k + 1] - power[k - 1]) / (power[k] + power[k - 1] + power[k + 1])
   if (Math.abs(observed) < 1e-12) return 0
@@ -266,11 +288,131 @@ export type Tone = {
   dbc: number
   inside: boolean
   overlap: boolean
+  edge: boolean
+  empty: boolean
+}
+export const toneStatus = (t: Tone) =>
+  t.empty ? '未检出' : t.overlap ? '重合' : t.edge ? '跨带宽边界' : t.inside ? '带内' : '带外'
+export const resolvedTone = (t: Tone) => !t.empty && !t.overlap && !t.edge
+// Measure the averaged spectrum and individual records with exactly the same
+// masks. A single mask array is reused, even for 128-frame averages.
+function integrate(power: Float64Array, p: Params, min: number, max: number, bins: Int16Array) {
+  const { fs, n, win, osr, nh, search = 'all', dcBins = 0, radius = widthFor(win) } = p
+  const half = Math.floor(n / 2),
+    last = Math.floor(n / 2 / osr + 1e-9),
+    df = fs / n
+  const searchEnd = search === 'band' ? last : half
+  let peak = dcBins + 1,
+    globalPeak = peak
+  for (let i = 0; i <= half; i++) {
+    if (i > dcBins && power[i] > power[globalPeak]) globalPeak = i
+    if (i > dcBins && i <= searchEnd && power[i] > power[peak]) peak = i
+  }
+  if (search === 'manual') peak = Math.round(p.fin! / df)
+  const delta = search === 'manual' ? p.fin! / df - peak : peakOffset(win, power, peak, n)
+  const center = peak + delta
+  bins.fill(0)
+  const tones: Tone[] = []
+  let harm = 0,
+    sig = 0,
+    noise = 0
+  const magnitude = (lo: number, hi: number) => {
+    let a = 0
+    for (let j = Math.max(dcBins + 1, lo); j <= Math.min(half, hi); j++) a += power[j]
+    return a
+  }
+  for (let k = 1; k <= nh; k++) {
+    const raw = (center * k) % n,
+      folded = Math.min(raw, n - raw),
+      i = Math.min(half, Math.round(folded))
+    const lo = Math.max(dcBins + 1, i - radius),
+      hi = Math.min(half, i + radius)
+    let overlap = i - radius <= dcBins
+    // Flag both members, including multi-way collisions, even if an earlier
+    // unresolved product did not claim bins in the integration mask.
+    for (const previous of tones)
+      if (Math.abs(previous.bin - i) <= 2 * radius) {
+        previous.overlap = true
+        overlap = true
+      }
+    const inside = folded <= n / (2 * osr) + 1e-6
+    const edge =
+      (last < half && lo <= last && (hi > last || !inside)) ||
+      (k === 1 && inside && (i + radius > last || i === n / 2))
+    const a = magnitude(lo, inside ? Math.min(hi, last) : hi)
+    if (!overlap && inside) {
+      for (let j = lo; j <= Math.min(last, hi); j++) bins[j] = k
+      if (k === 1) sig = a
+      else harm += a
+    }
+    tones.push({
+      order: k,
+      bin: i,
+      freq: folded * df,
+      db: dbp(a),
+      dbc: k === 1 ? 0 : dbp(a) - tones[0].db,
+      inside,
+      overlap,
+      edge,
+      empty: k === 1 ? max - min < 1e-14 || a <= 1e-28 : tones[0].empty,
+    })
+  }
+  let count = 0
+  for (let i = dcBins + 1; i <= last; i++)
+    if (!bins[i]) {
+      noise += power[i]
+      count++
+    }
+  const reason =
+    max - min < 1e-14
+      ? '数据没有交流分量'
+      : !tones[0].inside
+        ? '基波超出分析带宽'
+        : peak - radius <= dcBins || tones[0].edge
+          ? '基波过于接近直流或带宽边界'
+          : sig <= 1e-28
+            ? '选定的基波没有足够能量'
+            : count < 3
+              ? '有效噪声频点不足'
+              : tones[0].overlap
+                ? '基波与折叠谐波无法分离'
+                : ''
+  const sndr = !reason && sig > 1e-28 && noise + harm > 1e-28 ? dbp(sig) - dbp(noise + harm) : NaN
+  return { peak, globalPeak, delta, tones, sig, harm, noise, count, reason, sndr }
+}
+export type FrameResult = {
+  index: number
+  start: number
+  time: number
+  endTime: number
+  dc: number
+  clip: number
+  peak: number
+  freq: number
+  level: number
+  sndr: number
+  reason: string
+}
+export function frameStats(rows: FrameResult[], df: number) {
+  const good = rows.filter((v) => !v.reason && Number.isFinite(v.sndr))
+  const span = (key: 'level' | 'sndr' | 'freq') =>
+    good.length > 1 ? Math.max(...good.map((v) => v[key])) - Math.min(...good.map((v) => v[key])) : NaN
+  const freq = span('freq') / df,
+    level = span('level'),
+    sndr = span('sndr')
+  const incomplete = rows.length - good.length
+  const warnings: string[] = []
+  if (incomplete) warnings.push(incomplete + ' 段无法单独测量')
+  if (freq > 0.5) warnings.push('主峰相差 ' + short(freq, 3) + ' 个频点')
+  if (level > 1) warnings.push('基波电平极差 ' + metric(level) + ' dB')
+  if (sndr > 3) warnings.push('SNDR 极差 ' + metric(sndr) + ' dB')
+  const worst = good.reduce<FrameResult | undefined>((a, b) => (!a || a.sndr > b.sndr ? b : a), undefined)
+  return { incomplete, level, sndr, freq, worst: worst?.index, warnings }
 }
 export function analyze(s: Source, p: Params) {
   const msg = valid(s, p)
   if (msg) throw new Error(msg)
-  const { fs, n, win, osr, nh, start, frames = 1, search = 'all', dcBins = 0, radius = widthFor(win) } = p
+  const { fs, n, win, osr, start, frames = 1, search = 'all', dcBins = 0, radius = widthFor(win) } = p
   const half = Math.floor(n / 2),
     last = Math.floor(n / 2 / osr + 1e-9),
     df = fs / n
@@ -279,14 +421,8 @@ export function analyze(s: Source, p: Params) {
     min = Infinity,
     max = -Infinity,
     clip = 0
-  for (const v of x) {
-    if (!Number.isFinite(v)) throw Error('采样段存在空值或非数值。')
-    dc += v
-    min = Math.min(min, v)
-    max = Math.max(max, v)
-    if (Math.abs(v) > 1.00000001) clip++
-  }
-  dc /= x.length
+  const segments: FrameResult[] = []
+  const bins = new Int16Array(half + 1)
   const re = new Float64Array(n),
     im = new Float64Array(n),
     taper = new Float64Array(n)
@@ -307,79 +443,61 @@ export function analyze(s: Source, p: Params) {
   const transform = transformFor(n)
   for (let j = 0; j < frames; j++) {
     const offset = j * n
-    let mean = 0
-    for (let i = 0; i < n; i++) mean += x[i + offset] * taper[i]
+    let mean = 0,
+      sumRaw = 0,
+      low = Infinity,
+      high = -Infinity,
+      over = 0
+    for (let i = 0; i < n; i++) {
+      const v = x[offset + i]
+      if (!Number.isFinite(v)) throw Error('采样段存在空值或非数值。')
+      mean += v * taper[i]
+      sumRaw += v
+      low = Math.min(low, v)
+      high = Math.max(high, v)
+      if (Math.abs(v) > 1.00000001) over++
+    }
+    dc += sumRaw
+    clip += over
+    min = Math.min(min, low)
+    max = Math.max(max, high)
     mean /= sum
     for (let i = 0; i < n; i++) re[i] = (x[offset + i] - mean) * taper[i]
     im.fill(0)
     transform(re, im)
-    for (let i = 0; i <= half; i++)
-      power[i] += ((re[i] ** 2 + im[i] ** 2) * (i === 0 || i === n / 2 ? 2 : 4)) / (n * sum2 * frames)
-  }
-  const searchEnd = search === 'band' ? last : half
-  let peak = dcBins + 1,
-    globalPeak = peak
-  for (let i = 0; i <= half; i++) {
-    spectrum[i] = dbp(power[i] * enbw)
-    if (i > dcBins && power[i] > power[globalPeak]) globalPeak = i
-    if (i > dcBins && i <= searchEnd && power[i] > power[peak]) peak = i
-  }
-  if (search === 'manual') peak = Math.round(p.fin! / df)
-  const delta = search === 'manual' ? p.fin! / df - peak : peakOffset(win, power, peak, n)
-  const center = peak + delta
-  const bins = new Int16Array(half + 1)
-  const tones: Tone[] = []
-  let harm = 0,
-    sig = 0,
-    noise = 0
-  const magnitude = (lo: number, hi: number) => {
-    let a = 0
-    for (let j = Math.max(dcBins + 1, lo); j <= Math.min(half, hi); j++) a += power[j]
-    return a
-  }
-  for (let k = 1; k <= nh; k++) {
-    const raw = (center * k) % n,
-      folded = Math.min(raw, n - raw),
-      i = Math.min(half, Math.round(folded))
-    const lo = Math.max(dcBins + 1, i - radius),
-      hi = Math.min(half, i + radius)
-    let overlap = i - radius <= dcBins
-    for (let j = lo; j <= hi; j++) if (bins[j]) overlap = true
-    const inside = folded <= n / (2 * osr) + 1e-6
-    const a = magnitude(lo, inside ? Math.min(hi, last) : hi)
-    if (!overlap && inside) {
-      for (let j = lo; j <= Math.min(last, hi); j++) bins[j] = k
-      if (k === 1) sig = a
-      else harm += a
+    for (let i = 0; i <= half; i++) {
+      const energy = ((re[i] ** 2 + im[i] ** 2) * (i === 0 || i === n / 2 ? 2 : 4)) / (n * sum2)
+      power[i] += energy / frames
+      if (frames > 1) re[i] = energy
     }
-    tones.push({
-      order: k,
-      bin: i,
-      freq: folded * df,
-      db: dbp(a),
-      dbc: k === 1 ? 0 : dbp(a) - tones[0].db,
-      inside,
-      overlap,
-    })
-  }
-  let count = 0
-  for (let i = dcBins + 1; i <= last; i++)
-    if (!bins[i]) {
-      noise += power[i]
-      count++
+    if (frames > 1) {
+      const one = integrate(re.subarray(0, half + 1), p, low, high, bins)
+      const first = start + offset
+      segments.push({
+        index: j,
+        start: first,
+        time: sampleTime(s, first, fs),
+        endTime: sampleTime(s, first + n - 1, fs),
+        dc: sumRaw / n,
+        clip: over,
+        peak: one.peak,
+        freq: one.reason ? NaN : one.tones[0].freq,
+        level: one.reason ? NaN : one.tones[0].db,
+        sndr: one.sndr,
+        reason: one.reason || (!Number.isFinite(one.sndr) ? '无可分辨噪声或失真' : ''),
+      })
     }
-  const reason =
-    max - min < 1e-14
-      ? '数据没有交流分量'
-      : !tones[0].inside
-        ? '基波超出分析带宽'
-        : peak - radius <= dcBins || peak + radius > last
-          ? '基波过于接近直流或带宽边界'
-          : sig < 1e-28
-            ? '选定的基波没有足够能量'
-            : count < 3
-              ? '有效噪声频点不足'
-              : ''
+  }
+  dc /= x.length
+  for (let k = 0; k <= half; k++) spectrum[k] = dbp(power[k] * enbw)
+  const { peak, globalPeak, delta, tones, sig, harm, noise, count, reason, sndr } = integrate(
+    power,
+    p,
+    min,
+    max,
+    bins,
+  )
+  const stability = frameStats(segments, df)
   // Pick local maxima other than F1 and integrate them using the same mask
   // used for the fundamental. Adjacent overlapping candidates share a rank.
   const candidates: { bin: number; power: number }[] = []
@@ -408,24 +526,25 @@ export function analyze(s: Source, p: Params) {
     db: dbp(v.power),
     dbc: dbp(v.power) - dbp(sig),
     freq: v.bin * df,
-    order: bins[v.bin],
+    order: tones[bins[v.bin] - 1] && resolvedTone(tones[bins[v.bin] - 1]) ? bins[v.bin] : 0,
   }))
   const ratio = (a: number, b: number) => (!reason && a > 1e-28 && b > 1e-28 ? dbp(a) - dbp(b) : NaN)
-  const unresolved = tones.some((t) => t.inside && t.overlap)
-  const sndr = ratio(sig, noise + harm),
-    snr = unresolved ? NaN : ratio(sig, noise),
+  const unresolved = tones.some((t) => (t.inside && t.overlap) || t.edge)
+  const snr = unresolved ? NaN : ratio(sig, noise),
     sfdr = ratio(sig, spur),
     thd = unresolved ? NaN : ratio(harm, sig)
   const enob = (sndr - 1.76) / 6.02
   const floor = !reason && !unresolved && noise > 1e-28 && count > 0 ? dbp((noise * enbw) / count) : NaN
   const density = floor - dbp(df * enbw)
   const noiseDb = !reason && !unresolved && noise > 1e-28 ? dbp(noise) : NaN
-  const integratedRms = Math.sqrt(noise / 2)
+  const integratedRms = Number.isFinite(noiseDb) ? Math.sqrt(noise / 2) : NaN
   // Fit median dBFS/bin in logarithmic bands, discarding strong tones.
   // This is a spectrum slope, not an estimate of the modulator order.
   const stop = Math.min(last, Math.floor(n / 8)),
     first = Math.max(dcBins + 1, 4, Math.ceil(stop / 16))
-  const { slope, slopeFit, slopeGroups } = noiseTrend(spectrum, bins, df, first, stop)
+  const { slope, slopeFit, slopeGroups } = reason
+    ? { slope: NaN, slopeFit: NaN, slopeGroups: 0 }
+    : noiseTrend(spectrum, bins, df, first, stop)
   const segmentPower = (start: number, end: number) => {
     let sum = 0
     for (let i = start; i < end; i++) sum += (x[i] - dc) ** 2
@@ -439,6 +558,9 @@ export function analyze(s: Source, p: Params) {
   return {
     spectrum,
     power,
+    segments,
+    stability,
+    signalHz: tones[0].empty ? NaN : tones[0].freq,
     spurs,
     density,
     noiseDb,

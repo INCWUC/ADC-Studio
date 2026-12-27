@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAppearance, AppearanceButton, AppearancePicker } from './appearance'
+import { version } from '../package.json'
 import { createRoot } from 'react-dom/client'
 import {
   Activity,
@@ -8,7 +10,6 @@ import {
   ChevronRight,
   CircleHelp,
   Download,
-  ExternalLink,
   FileChartColumn,
   FileCode,
   FileSpreadsheet,
@@ -25,12 +26,22 @@ import {
 } from 'lucide-react'
 import { type Source, type Params, makeDemo, analyze, num } from './dsp'
 import { groups, findTab, routes } from './nav'
-import { IconBtn, Modal, Pop, Toggle } from './ui'
+import { IconBtn, Modal, Pop, Toggle, UsageButton, save, baseName, savedTools, loadTools } from './ui'
 import { Analyzer } from './analyzer'
+import { FilterPage } from './filterPage'
+import { TonesPage } from './tonesPage'
 import { exportPlot } from './spectrum'
+import { Help } from './guide'
 import { ImportDialog } from './import'
 import { exportResult, ExportPage } from './exports'
-import { SignalTools, DesignTools } from './design'
+import { ProjectDialog } from './projectDialog'
+import { encodeProject, recordLimit, type Snapshot } from './project'
+import { RecordsDialog, renamed } from './records'
+import { StaticPage } from './static'
+import { ScopePage } from './scopeView'
+import { defaultDensity } from './density'
+import { DesignTools } from './design'
+import { SarLab } from './sarLab'
 import { StudioTools } from './studio'
 import { Research } from './research'
 import { DelayPage } from './delay'
@@ -38,7 +49,6 @@ import { PVTPage } from './pvt'
 import { PaperPage } from './paper'
 import type { Trace } from './figure'
 
-declare const STUDIO_LICENSES: string
 const demos = [makeDemo(), makeDemo(1), makeDemo(2)]
 const routeNow = () => findTab(location.hash.slice(1))
 export function go(id: string) {
@@ -64,9 +74,9 @@ function usePref(name: string, initial = false): [boolean, (v: boolean) => void]
     },
   ]
 }
-function Brand() {
+function Brand({ onHome }: { onHome?: () => void }) {
   return (
-    <a className="brand" href="#fft" aria-label="ADC Studio 首页">
+    <a className="brand" href="#fft" onClick={onHome} aria-label="ADC Studio 首页">
       <img
         width={34}
         height={34}
@@ -91,15 +101,17 @@ function SearchBox({ close }: { close: () => void }) {
     document.getElementById('search-' + pos)?.scrollIntoView({ block: 'nearest' })
   }, [pos])
   return (
-    <Modal title="搜索工具" close={close}>
+    <Modal title="搜索工具" usage="search" close={close}>
       <div
         className="search-dialog"
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.target !== ref.current) return
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
             move((pos + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % Math.max(1, list.length))
           }
           if (e.key === 'Enter' && list[pos]) {
+            e.preventDefault()
             go(list[pos].id)
             close()
           }
@@ -109,20 +121,30 @@ function SearchBox({ close }: { close: () => void }) {
           <Search />
           <input
             ref={ref}
+            aria-label="输入工具名称或关键词"
             placeholder="输入工具名称或关键词，如 NTF、噪声、FFT"
             value={q}
+            autoComplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={true}
+            aria-controls="tool-results"
+            aria-activedescendant={list[pos] ? 'search-' + pos : undefined}
             onChange={(e) => {
               query(e.target.value)
               move(0)
             }}
           />
         </label>
-        <div className="results">
+        <div id="tool-results" className="results" role="listbox" aria-label="搜索结果">
           {list.map((t, i) => (
             <button
               className={pos === i ? 'current' : ''}
               key={t.id}
               id={'search-' + i}
+              tabIndex={-1}
+              role="option"
+              aria-selected={pos === i}
               onMouseMove={() => move(i)}
               onClick={() => {
                 go(t.id)
@@ -130,79 +152,27 @@ function SearchBox({ close }: { close: () => void }) {
               }}
             >
               <t.icon />
-              {t.name}
+              <div>
+                <b>{t.name}</b>
+                <small>{t.sub}</small>
+              </div>
               <span>{t.group}</span>
               <ArrowRight />
             </button>
           ))}
           {!list.length && <p>未匹配到工具，请尝试其他关键词。</p>}
         </div>
+        <footer className="search-keys">
+          <span>{list.length} 个工具</span>
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> 选择 <kbd>Enter</kbd> 打开 <kbd>Esc</kbd> 关闭
+        </footer>
       </div>
     </Modal>
   )
 }
-function Help({ close }: { close: () => void }) {
-  return (
-    <Modal title="使用指南" close={close} wide>
-      <div className="help">
-        <h3>从一段码流开始</h3>
-        <p>
-          工作台自带三组合成码流。点击标题旁的文件名切换数据，或直接拖入
-          CSV、VCSV、TXT、TSV、MAT。文件格式可自动识别或手动选择。ViVA 窗口中选定信号后使用 Trace →
-          Export，部分版本为 Trace → Save。保留完整的时间轴。每条独立 X/Y 波形会按自己的时间列计算。
-        </p>
-        <h3>从 Cadence 瞬态波形取样</h3>
-        <p>
-          已按转换时钟保存的数据选择逐行取样。自适应步长波形请设定转换采样率，或选 CLK / EOC
-          的触发边沿并设置延时。检查预览中的采样点是否位于稳定区间。逻辑总线码字采用前值保持。在源文件名称下方点击「重新取样」可修改设置。
-        </p>
-        <h3>查看频谱</h3>
-        <p>
-          悬停读取频点，单击锁定，横向拖动放大，双击重置。点击 PSD 切换为功率谱密度。修改窗函数、点数和 OSR
-          后点击「应用并分析」。在「高级设置」可指定基波、设定带宽、跳过启动段、分段平均或叠加其他数据。点击谐波或杂散的频点可在图中定位。
-        </p>
-        <h3>动态指标的计算口径</h3>
-        <p>
-          适用于低通单音测试。每段扣除加权均值，取各段的线性功率平均。频谱按窗的相干增益修正，功率按窗能量修正。基波可选全谱最强峰、带内最强峰或指定频率。默认积分区间为矩形窗中心点，Hann
-          和 Hamming 窗 ±2 点，四项和七项 Blackman-Harris 窗分别为 ±4 和 ±7 点。OSR 限定积分带宽，不执行抽取。
-        </p>
-        <p>
-          SNDR 包含所有带内非基波失真与噪声。SNR 排除指定阶数以内可分离的谐波。THD
-          按折叠到带内的指定谐波相对于基波计算。ENOB
-          未做输入幅度补偿。多音、信号过弱、非相干或谐波重叠时仅供初筛。
-        </p>
-        <h3>版本与数据</h3>
-        <p>
-          v0.3 ·
-          本地单文件版。计算器、架构与误差模型用于早期估算和教学，不能替代晶体管级或流片验证。研究工具收录 B.
-          Murmann 的{' '}
-          <a href="https://github.com/bmurmann/ADC-survey" target="_blank" rel="noreferrer">
-            ADC Performance Survey 1997–2026 <ExternalLink />
-          </a>{' '}
-          公开数据。
-          <a
-            href="https://www.analog.com/en/resources/app-notes/an-1393.html"
-            target="_blank"
-            rel="noreferrer"
-          >
-            动态参数参考 <ExternalLink />
-          </a>
-        </p>
-        <h3>扫描、批量分析与论文绘图</h3>
-        <p>
-          导入时选择固定采样率或时钟边沿，在「采样延时扫描」比较取样位置。进入「PVT 批量分析」可复用当前取样和
-          FFT 设置，勾选多个工况后送入「论文绘图」。在频谱下方打开「智能诊断」查看依据和复核建议。
-        </p>
-        <details>
-          <summary>项目许可、第三方许可与数据来源</summary>
-          <pre>{STUDIO_LICENSES}</pre>
-        </details>
-      </div>
-    </Modal>
-  )
-}
-
 function App() {
+  const appearance = useAppearance()
   const [tab, setTab] = useState(routeNow)
   const [compact, collapse] = usePref('compact'),
     [tight, condense] = usePref('dense')
@@ -210,13 +180,30 @@ function App() {
     [fold, foldGroup] = useState<string[]>([])
   const [dialog, show] = useState(''),
     [toast, tell] = useState('')
+  const [options, setOptions] = useState(defaultDensity)
+  const [region, setRegion] = useState<[number, number]>()
   const [data, datasets] = useState<Source[]>(demos)
+  const records = data.filter((s) => !s.demo)
+  const [incoming, hold] = useState<{ s: Source; destination: string }>()
   const [traces, setTraces] = useState<Trace[]>([])
   const [pendingFiles, stageFiles] = useState<File[]>()
   const [useBatch, showBatch] = useState(false)
   const [src, source] = useState(demos[0]),
     [config, setParams] = useState(demos[0].params)
   const applied = useRef(new WeakMap<Source, Params>())
+  const drafts = useRef(new WeakMap<Source, Params>())
+  const [draft, holdDraft] = useState<Params>()
+  const edit = (p?: Params) => {
+    const next = p && JSON.stringify(p) !== JSON.stringify(config) ? p : undefined
+    if (next) drafts.current.set(src, next)
+    else drafts.current.delete(src)
+    holdDraft(next)
+  }
+  const apply = (p: Params) => {
+    edit()
+    applied.current.set(src, p)
+    setParams(p)
+  }
   const [compare, setCompare] = useState<Source>(),
     [dropFile, passFile] = useState<File>()
   const [revision, setRevision] = useState(0)
@@ -230,22 +217,42 @@ function App() {
   const a = useMemo(() => analyze(src, config), [src, config])
   const close = () => {
     show('')
+    hold(undefined)
     passFile(undefined)
   }
   const pick = (s: Source) => {
     source(s)
+    setRegion(undefined)
+    setOptions((o) => ({ ...o, bits: Math.max(2, Math.min(16, s.bits ?? o.bits)), known: false }))
     setRevision((v) => v + 1)
     setParams(applied.current.get(s) ?? s.params)
+    holdDraft(drafts.current.get(s))
     setCompare(undefined)
   }
-  const add = (s: Source, destination = 'fft') => {
-    datasets((list) => [s, ...list.filter((k) => !k.demo).slice(0, 7), ...demos])
+  const add = (s: Source, destination = 'fft', replace?: Source) => {
+    const other = data.filter((item) => item !== s && item !== replace)
+    if (!replace && !records.includes(s) && records.length >= recordLimit) {
+      hold({ s, destination })
+      passFile(undefined)
+      show('records')
+      return
+    }
+    const names = new Set(other.map((item) => item.alias || item.name))
+    const label = s.alias || s.name
+    if (names.has(label)) {
+      let i = 2
+      while (names.has(label.slice(0, 58) + ' · ' + i)) i++
+      const copy = { ...s, alias: label.slice(0, 58) + ' · ' + i }
+      applied.current.set(copy, applied.current.get(s) ?? s.params)
+      s = copy
+    }
+    datasets([s, ...other])
     pick(s)
     close()
     showBatch(false)
     go(destination)
     window.scrollTo(0, 0)
-    notify('已加载 ' + s.name + ' · ' + num(s.samples.length) + ' 个样本')
+    notify('已加载 ' + (s.alias || s.name) + ' · ' + num(s.samples.length) + ' 个样本')
   }
   useEffect(() => {
     const mq = matchMedia('(min-width:901px)')
@@ -267,12 +274,23 @@ function App() {
     }
   }, [])
   useEffect(() => {
+    if (!mobile) return
+    const trigger = document.querySelector<HTMLElement>('.top .hide-desktop')
+    document.querySelector<HTMLElement>('.brand-wrap .hide-desktop')?.focus({ preventScroll: true })
+    return () => trigger?.focus({ preventScroll: true })
+  }, [mobile])
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.isComposing) return
       if (e.key === 'Escape' && !dialog) drawer(false)
-      if (dialog || document.querySelector('.fullscreen')) return
+      if (dialog || document.querySelector('.fullscreen, dialog[open]')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         show('search')
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        show('project')
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
         e.preventDefault()
@@ -288,11 +306,76 @@ function App() {
   useEffect(() => {
     document.title = tab.name + ' · ADC Studio'
     foldGroup((old) => old.filter((g) => g !== tab.group))
-    document.querySelector('.side-nav .current')?.scrollIntoView({ block: 'nearest' })
   }, [tab])
-  const tools = tab.id === 'fft' || tab.id === 'wave' || tab.id === 'linearity' || tab.id === 'hist'
+  useEffect(() => {
+    document.querySelector('.side-nav .current')?.scrollIntoView({ block: 'nearest' })
+  }, [tab, compact, mobile, fold])
+  const tools = ['fft', 'wave', 'linearity', 'hist', 'decimate', 'tones'].includes(tab.id)
+  const [session, reload] = useState(0)
+  const snapshot = (template: boolean, compact = false): Snapshot => {
+    const files = template ? [] : compact ? [src] : data.filter((s) => s === src || !s.demo)
+    return {
+      page: tab.id,
+      active: files.indexOf(src),
+      range: template ? undefined : region,
+      options,
+      tools: savedTools(template || compact),
+      compact: compact ? true : undefined,
+      sources: files.map((s) => {
+        const params = s === src ? config : (applied.current.get(s) ?? s.params)
+        return {
+          ...s,
+          localFile: compact ? undefined : s.localFile,
+          params,
+          initialParams: JSON.stringify(params) === JSON.stringify(s.params) ? undefined : s.params,
+        }
+      }),
+      template:
+        template && src.capture
+          ? {
+              capture: {
+                ...src.capture,
+                warnings: [],
+                start: 0,
+                end: 0,
+                minPeriod: 0,
+                maxPeriod: 0,
+                deltaPct: 0,
+                near: 0,
+                count: 0,
+                rawCount: 0,
+                maxGap: 0,
+              },
+              params: config,
+            }
+          : undefined,
+    }
+  }
+  const restore = (next: Snapshot) => {
+    loadTools(next.tools)
+    applied.current = new WeakMap()
+    drafts.current = new WeakMap()
+    const files = next.sources.map(({ initialParams, ...saved }) => {
+      const s = initialParams ? { ...saved, params: initialParams } : saved
+      applied.current.set(s, saved.params)
+      return s
+    })
+    datasets([...files, ...demos.filter((d) => !files.some((s) => s.demo && s.name === d.name))])
+    const active = files[next.active]
+    pick(active)
+    setRegion(next.range)
+    setOptions(next.options)
+    setTraces([])
+    showBatch(false)
+    stageFiles(undefined)
+    reload((v) => v + 1)
+    close()
+    go(findTab(next.page).id)
+    notify('已加载 ' + (active.alias || active.name) + ' · ' + num(active.samples.length) + ' 个样本')
+  }
   const exportMenu = (done: () => void) => (
     <>
+      {draft && <strong>导出使用上次已应用的设置</strong>}
       <button
         onClick={() => {
           exportResult(a, 'report')
@@ -376,7 +459,12 @@ function App() {
       onDrop={(e) => {
         e.preventDefault()
         const file = e.dataTransfer.files[0]
-        if (!file || dialog) return
+        if (!file || dialog || document.querySelector('dialog[open]')) return
+        if (file.name.toLowerCase().endsWith('.adcproj')) {
+          passFile(file)
+          show('project')
+          return
+        }
         if (e.dataTransfer.files.length > 1 || tab.id === 'pvt') {
           stageFiles(Array.from(e.dataTransfer.files))
           go('pvt')
@@ -386,15 +474,23 @@ function App() {
         show('import')
       }}
     >
-      {mobile && <button className="backdrop" aria-label="关闭导航" onClick={() => drawer(false)} />}
-      <aside aria-label="ADC Studio 导航">
+      {mobile && (
+        <button className="backdrop" tabIndex={-1} aria-label="关闭导航" onClick={() => drawer(false)} />
+      )}
+      <aside aria-label="ADC Studio 导航" inert={mobile && !!dialog}>
         <div className="brand-wrap">
-          <Brand />
+          <Brand onHome={() => drawer(false)} />
           <IconBtn label="关闭菜单" action={() => drawer(false)} cls="hide-desktop">
             <X />
           </IconBtn>
         </div>
-        <nav className="side-nav" aria-label="工具导航">
+        <nav
+          className="side-nav"
+          aria-label="工具导航"
+          onScroll={(e) =>
+            e.currentTarget.style.setProperty('--nav-shift', -e.currentTarget.scrollTop + 'px')
+          }
+        >
           {groups.map((g) => (
             <div className={'nav-group' + (fold.includes(g.name) ? ' folded' : '')} key={g.name}>
               <button
@@ -416,7 +512,8 @@ function App() {
                   aria-current={tab.id === t.id ? 'page' : undefined}
                   href={'#' + t.id}
                   onClick={() => drawer(false)}
-                  title={t.name}
+                  aria-label={t.name}
+                  title={compact ? undefined : t.name}
                 >
                   <t.icon />
                   <span>{t.name}</span>
@@ -429,11 +526,11 @@ function App() {
           <button aria-label="工作台设置" title="工作台设置" onClick={() => show('settings')}>
             <Settings />
             <span>工作台设置</span>
-            <small>v0.3</small>
+            <small>v{version}</small>
           </button>
         </div>
       </aside>
-      <main inert={mobile}>
+      <main inert={mobile} data-page={tab.id} data-group={tab.group}>
         <header className="top">
           <IconBtn label="切换侧栏" cls="hide-phone" action={() => collapse(!compact)}>
             <PanelLeft />
@@ -442,6 +539,9 @@ function App() {
             <Menu />
           </IconBtn>
           <i className="separator" />
+          <div className="mobile-brand">
+            <Brand />
+          </div>
           <div className="crumb">
             {tab.group}
             <ChevronRight />
@@ -453,19 +553,30 @@ function App() {
             <span>搜索工具</span>
             <kbd>Ctrl K</kbd>
           </button>
+          <button
+            className="project-button"
+            aria-label="工程与模板"
+            title="工程与模板"
+            onClick={() => show('project')}
+          >
+            <FolderOpen />
+            <span>工程</span>
+          </button>
           <span className="local" title="数据仅在当前浏览器处理">
             <i />
             本地运行
           </span>
           <i className="separator" />
+          <AppearanceButton {...appearance} />
           <IconBtn label="使用指南" action={() => show('help')}>
             <CircleHelp />
           </IconBtn>
         </header>
-        <div className="content">
+        <div className="content" key={session}>
           <div className="title-row">
             <div className="page-name">
               <h1>{tab.name}</h1>
+              <UsageButton key={tab.id} topic={tab.id} title={tab.name} />
               {tools ? (
                 <Pop
                   id="datasets"
@@ -473,7 +584,7 @@ function App() {
                   button={(open) => (
                     <button aria-expanded={open} className="source-name" title={src.note || src.name}>
                       <FileSpreadsheet />
-                      <span>{src.name}</span>
+                      <span>{src.alias || src.name}</span>
                       {(src.demo || src.example) && <em>示例</em>}
                       <ChevronDown />
                     </button>
@@ -481,7 +592,19 @@ function App() {
                 >
                   {(done) => (
                     <>
-                      <strong>当前会话的数据</strong>
+                      <button
+                        onClick={() => {
+                          done()
+                          show('records')
+                        }}
+                      >
+                        <FolderOpen />
+                        管理会话数据{' '}
+                        <span>
+                          {records.length} / {recordLimit}
+                        </span>
+                      </button>
+                      <hr />
                       {data.map((s, i) => (
                         <button
                           key={i}
@@ -494,7 +617,7 @@ function App() {
                         >
                           <FileSpreadsheet />
                           <span>
-                            {s.name}
+                            {s.alias || s.name}
                             {s.capture && ' · ' + s.capture.signal}
                           </span>
                           {s === src && <Check />}
@@ -520,17 +643,19 @@ function App() {
             </div>
             {tools && (
               <div className="actions">
-                <Pop
-                  button={(open) => (
-                    <button className="button" aria-expanded={open}>
-                      <Download />
-                      导出
-                      <ChevronDown className="down" />
-                    </button>
-                  )}
-                >
-                  {exportMenu}
-                </Pop>
+                {tab.id === 'fft' && (
+                  <Pop
+                    button={(open) => (
+                      <button className="button" aria-expanded={open}>
+                        <Download />
+                        导出
+                        <ChevronDown className="down" />
+                      </button>
+                    )}
+                  >
+                    {exportMenu}
+                  </Pop>
+                )}
                 <button
                   className="button primary"
                   onClick={() => {
@@ -544,6 +669,13 @@ function App() {
               </div>
             )}
           </div>
+          {draft &&
+            tab.id !== 'fft' &&
+            ['export', 'decimate', 'tones', 'paper', 'pvt', 'wave', 'delay'].includes(tab.id) && (
+              <div className="hint pending-tool">
+                有未应用的 FFT 设置，分析和导出沿用上次结果。<a href="#fft">返回频谱</a>
+              </div>
+            )}
           {tab.id === 'fft' ? (
             <Analyzer
               key={revision}
@@ -554,13 +686,16 @@ function App() {
               a={a}
               sources={data}
               notify={notify}
-              setParams={(p) => {
-                applied.current.set(src, p)
-                setParams(p)
-              }}
+              draft={draft}
+              edit={edit}
+              setParams={apply}
               compare={compare}
               onCompare={setCompare}
             />
+          ) : tab.id === 'tones' ? (
+            <TonesPage key={revision} a={a} add={add} notify={notify} />
+          ) : tab.id === 'decimate' ? (
+            <FilterPage key={revision} a={a} add={add} notify={notify} />
           ) : tab.id === 'delay' ? (
             <DelayPage
               key={revision}
@@ -598,12 +733,40 @@ function App() {
             />
           ) : tab.id === 'export' ? (
             <ExportPage a={a} notify={notify} />
+          ) : tab.id === 'wave' ? (
+            <ScopePage
+              key={revision}
+              a={a}
+              add={(s) => add(s, 'wave')}
+              apply={(start, end, page) => {
+                if (page === 'fft') {
+                  const next = { ...config, start, n: end - start, frames: 1 }
+                  apply(next)
+                } else {
+                  setRegion([start, end])
+                  setOptions((o) => ({ ...o, mode: o.mode === 'dc' ? 'ramp' : o.mode }))
+                }
+                go(page)
+              }}
+            />
           ) : tools ? (
-            <SignalTools key={tab.id + data.indexOf(src)} id={tab.id} a={a} notify={notify} />
+            <StaticPage
+              key={tab.id + revision}
+              linear={tab.id === 'linearity'}
+              a={a}
+              sources={data}
+              notify={notify}
+              opts={options}
+              change={setOptions}
+              range={region}
+              clear={() => setRegion(undefined)}
+            />
+          ) : tab.group === 'SAR ADC 实验室' ? (
+            <SarLab key={tab.id} id={tab.id} add={add} notify={notify} analysis={a} />
           ) : tab.group === '辅助设计' ? (
             <DesignTools key={tab.id} id={tab.id} a={a} notify={notify} add={add} />
           ) : tab.group === 'NS-SAR 实验室' ? (
-            <StudioTools key={tab.id} id={tab.id} notify={notify} add={add} />
+            <StudioTools key={tab.id} id={tab.id} notify={notify} add={add} current={a} />
           ) : (
             <Research
               key={tab.id}
@@ -617,29 +780,82 @@ function App() {
         </div>
       </main>
       {dialog === 'search' && <SearchBox close={close} />}
+      {dialog === 'records' && (
+        <RecordsDialog
+          records={records}
+          active={src}
+          pending={incoming?.s}
+          close={close}
+          pick={(s) => {
+            pick(s)
+            close()
+            if (!tools) go('fft')
+          }}
+          rename={(s, alias) => {
+            const updated = renamed(s, alias)
+            applied.current.set(updated, applied.current.get(s) ?? s.params)
+            const pending = drafts.current.get(s)
+            if (pending) drafts.current.set(updated, pending)
+            datasets(data.map((item) => (item === s ? updated : item)))
+            if (src === s) source(updated)
+            if (compare === s) setCompare(updated)
+          }}
+          remove={(s) => {
+            if (incoming) {
+              if (s) add(incoming.s, incoming.destination, s)
+              return
+            }
+            const remaining = data.filter((item) => item.demo || (s && item !== s))
+            datasets(remaining)
+            if (!remaining.includes(src)) pick(remaining[0])
+            else if (compare && !remaining.includes(compare)) setCompare(undefined)
+          }}
+          backup={() => save(baseName(src.name) + '.adcproj', encodeProject(snapshot(false)))}
+        />
+      )}
+      {dialog === 'project' && (
+        <ProjectDialog
+          a={a}
+          uncommitted={data.filter((item) => drafts.current.has(item)).length}
+          build={snapshot}
+          add={(s) => add(s, tab.id)}
+          manage={() => {
+            passFile(undefined)
+            show('records')
+          }}
+          restore={restore}
+          notify={notify}
+          close={close}
+          file={dropFile}
+        />
+      )}
       {dialog === 'help' && <Help close={close} />}
       {dialog === 'import' && (
         <ImportDialog
           close={close}
-          add={(s) => add(s, tab.id === 'delay' || tab.id === 'pvt' ? tab.id : 'fft')}
+          add={(s) => add(s, tools || tab.id === 'delay' || tab.id === 'pvt' ? tab.id : 'fft')}
           current={config}
           file={dropFile}
           previous={dropFile && dropFile === src.localFile ? src : undefined}
         />
       )}
       {dialog === 'settings' && (
-        <Modal title="工作台设置" close={close}>
+        <Modal title="工作台设置" usage="settings" close={close} icon={<Settings />}>
           <div className="settings">
+            <h4>工作台外观</h4>
+            <AppearancePicker {...appearance} />
+            <h4>布局</h4>
             <Toggle name="收起桌面侧栏" checked={compact} change={collapse} />
             <Toggle name="紧凑布局" checked={tight} change={condense} />
             <div className="hint">
               <ShieldCheck />
-              计算在本地完成。仅保存布局偏好，刷新页面会清除本次导入的样本和实验参数。
+              计算在本地完成。仅保存外观和布局偏好，刷新前请通过「工程」保存本次数据和分析设置。
             </div>
             <h4>键盘快捷键</h4>
             {[
               ['搜索工具', 'Ctrl K'],
               ['导入数据', 'Ctrl O'],
+              ['工程与模板', 'Ctrl S'],
               ['使用指南', '?'],
               ['关闭弹窗或全屏', 'Esc'],
             ].map(([name, key]) => (

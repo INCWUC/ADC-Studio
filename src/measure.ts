@@ -1,3 +1,4 @@
+import { scopeChannels, type Lane } from './scope'
 import { type Source, type Params, analyze, type Analysis, normal, tau, hz, valid } from './dsp'
 import {
   describe,
@@ -10,6 +11,18 @@ import {
 import { type Dataset, readWave } from './cadence'
 import { issues } from './diagnostics'
 import { type Trace, traceOf } from './figure'
+import {
+  measureLoop,
+  runExperiment,
+  scanPoints,
+  type Baseline,
+  type Experiment,
+  type LoopConfig,
+  type ScanMode,
+  type ScanRow,
+} from './nsLoop'
+import type { SarConfig } from './sarCore'
+import { filterRecord, type FirInput, type FirResult } from './fir'
 
 export type Plan = { capture: CaptureRecord; params: Params }
 export type Input = { file: File; plan: Plan; example?: boolean }
@@ -121,6 +134,7 @@ export function sweepDelay(
       if (a.clip) row.reason = '超出满量程'
       else if (c.deltaPct > 0.5) row.reason = '时钟间隔波动超过 0.5%'
       else if (c.near) row.reason = '位线靠近阈值'
+      else if (a.stability.warnings.length) row.reason = a.stability.warnings.join('，')
       else if (a.sndr > 200) row.reason = '接近数值精度'
       if (previous && src.bits) {
         let changes = 0
@@ -243,6 +257,7 @@ export function summarize(a: Analysis) {
     level: a.tones[0].db,
     notes: issues(a).join(' / '),
     clip: a.clip,
+    unstable: !!a.stability.warnings.length,
     fs: a.source.capture
       ? (a.source.capture.count - 1) / (a.source.capture.end - a.source.capture.start)
       : a.p.fs,
@@ -261,9 +276,9 @@ export type Kpi = keyof Limits
 export function grade(row: BatchRow, limits: Limits) {
   const v = row.result
   if (!v) return '失败'
-  if (v.clip || v.sndr > 200) return '需复核'
+  if (v.clip || v.unstable || v.sndr > 200) return '需复核'
   if ((Object.keys(limits) as Kpi[]).some((k) => v[k] < limits[k])) return '未达标'
-  if (!Number.isFinite(v.sfdr)) return '需复核'
+  if (![v.sndr, v.sfdr, v.enob].every(Number.isFinite)) return '需复核'
   return '达标'
 }
 export function statistics(rows: BatchRow[], key: Kpi) {
@@ -346,11 +361,20 @@ export function batchTable(rows: BatchRow[], limits: Limits, plan?: Plan) {
   ]
 }
 export type Job =
+  | { type: 'fir'; input: FirInput }
+  | { type: 'loop'; p: LoopConfig; sar: SarConfig; compare: Baseline }
+  | { type: 'loop-scan'; p: LoopConfig; sar: SarConfig; mode: ScanMode }
+  | { type: 'scope'; file: File; plan: Plan }
+  | { type: 'replace'; file: File; plan: Plan }
   | { type: 'sweep'; input: Input; opts: DelayOptions }
   | { type: 'apply'; input: Input; phase: number }
   | { type: 'batch'; files: File[]; options: BatchOptions }
   | { type: 'read'; file: File; plan: Plan; label?: string }
 export type EventData =
+  | { type: 'filtered'; result: FirResult }
+  | { type: 'experiment'; result: Experiment }
+  | { type: 'scan-row'; row: ScanRow }
+  | { type: 'lanes'; lanes: Lane[] }
   | { type: 'row'; row: BatchRow; plan?: Plan }
   | { type: 'progress'; done: number }
   | { type: 'swept'; result: DelayResult }
@@ -358,7 +382,36 @@ export type EventData =
   | { type: 'trace'; trace: Trace }
   | { type: 'done' }
 export async function runJob(job: Job, send: (m: EventData) => void) {
-  if (job.type === 'batch') {
+  if (job.type === 'fir') {
+    send({ type: 'filtered', result: filterRecord(job.input) })
+  } else if (job.type === 'loop') {
+    send({ type: 'experiment', result: runExperiment(job.p, job.sar, job.compare) })
+  } else if (job.type === 'loop-scan') {
+    for (const point of scanPoints(job.p, job.mode))
+      send({ type: 'scan-row', row: measureLoop(point, job.sar) })
+    send({ type: 'done' })
+  } else if (job.type === 'scope' || job.type === 'replace') {
+    const { file, plan } = job
+    const data = await readWave(file, plan.capture.requested, () => {})
+    const info = describe(data, plan.params)
+    if (job.type === 'scope') send({ type: 'lanes', lanes: scopeChannels(data, info, plan.capture.settings) })
+    else {
+      const settings = remap(info, plan.capture)
+      const { source } = extract(
+        data,
+        info,
+        { ...settings, n: plan.params.n, win: plan.params.win, osr: plan.params.osr },
+        plan.params,
+        plan.capture.requested,
+      )
+      if (Math.abs(source.params.fs / plan.params.fs - 1) > 1e-6)
+        throw Error('新文件采样率变化，请重新导入并检查时标。')
+      source.params = { ...plan.params }
+      const problem = valid(source, source.params)
+      if (problem) throw Error(problem)
+      send({ type: 'loaded', source })
+    }
+  } else if (job.type === 'batch') {
     let template = job.options.template
     for (const [index, file] of job.files.entries()) {
       const row: BatchRow = { name: file.name, index, ...corner(file.name) }

@@ -1,9 +1,9 @@
-import { type Analysis, clamp, dbp } from './dsp'
+import { type Analysis, clamp, dbp, resolvedTone } from './dsp'
 
 export function traceOf(a: Analysis, label: string) {
   return {
     label,
-    name: a.source.name,
+    name: a.source.alias || a.source.name,
     df: a.df,
     fs: a.p.fs,
     n: a.p.n,
@@ -102,7 +102,7 @@ function ticks(l: number, h: number, n: number) {
   return result
 }
 const fmt = (v: number) => String(+v.toPrecision(6))
-export function compose(traces: Trace[], o: Style) {
+export function compose(traces: Trace[], o: Style, screen = false) {
   const a = traces[0],
     W = o.width * mm,
     H = o.height * mm,
@@ -131,7 +131,7 @@ export function compose(traces: Trace[], o: Style) {
   const rows = count > 1 ? Math.ceil(count / columns) : 0
   const top = F * (rows * 1.36 + (o.marks ? 2.15 : 1.05)),
     bottom = H - F * 2.95
-  const left = F * 3.8,
+  const left = F * (screen ? 4.85 : 3.8),
     right = W - F * 1.25
   if (bottom - top < F * 4 || right - left < (o.zoom ? 15 : 9) * F)
     throw Error('当前图幅容纳不下标注，请增大图幅或减小字号。')
@@ -261,7 +261,7 @@ export function compose(traces: Trace[], o: Style) {
     if (!o.marks) return
     const labels = new Map<number, string>()
     for (const t of a.tones.slice(0, 3))
-      if (!t.overlap) labels.set(t.bin, t.order === 1 ? 'F1' : 'HD' + t.order)
+      if (resolvedTone(t)) labels.set(t.bin, t.order === 1 ? 'F1' : 'HD' + t.order)
     if (a.spur) labels.set(a.spur, labels.has(a.spur) ? labels.get(a.spur) + '/Spur' : 'Spur')
     const targets = [...labels]
       .filter(
@@ -296,21 +296,43 @@ export function compose(traces: Trace[], o: Style) {
   return { items, W, H }
 }
 export type Drawing = ReturnType<typeof compose>
-export function vectorSVG({ items, W, H }: Drawing) {
+// On-screen figures inherit the live palette. File exports always use the print colors.
+export const screenPalette = [
+  'var(--trace-blue)',
+  'var(--trace-rose)',
+  'var(--trace-teal)',
+  'var(--trace-violet)',
+  'var(--trace-orange)',
+  'var(--muted)',
+]
+const screenColors: Record<string, string> = {
+  ...Object.fromEntries(palette.map((color, i) => [color, screenPalette[i]])),
+  [ink]: 'var(--muted)',
+  '#233654': 'var(--muted)',
+  '#243852': 'var(--edge-hover)',
+  '#d8dfeb': 'var(--grid)',
+  '#c9cdd4': 'var(--grid)',
+  '#99abc6': 'var(--edge-hover)',
+  '#3979ed': screenPalette[0],
+  '#e58716': screenPalette[4],
+}
+
+export function vectorSVG({ items, W, H }: Drawing, screen = false) {
+  const color = (c: string) => (screen ? screenColors[c] || c : c)
   const text = items
     .map((m) =>
       m.kind === 'path'
         ? '<path fill="none" stroke="' +
-          m.color +
+          color(m.color) +
           '" stroke-width="' +
-          f(m.weight) +
+          f(screen && m.color === '#3979ed' ? Math.max(0.57, m.weight) : m.weight) +
           '" ' +
           (m.dash ? 'stroke-dasharray="' + m.dash + '" ' : '') +
           'd="M' +
           m.pts.map(([x, y]) => f(x) + ' ' + f(y)).join('L') +
           '"/>'
         : '<text fill="' +
-          m.color +
+          color(m.color) +
           '" text-anchor="' +
           m.align +
           '" font-size="' +
@@ -335,7 +357,11 @@ export function vectorSVG({ items, W, H }: Drawing) {
     f(W) +
     ' ' +
     f(H) +
-    '" font-family="Times New Roman, Liberation Serif, serif" stroke-linejoin="round"><rect width="100%" height="100%" fill="white"/>' +
+    '" font-family="' +
+    (screen ? 'Inter, Microsoft YaHei, sans-serif' : 'Times New Roman, Liberation Serif, serif') +
+    '" stroke-linejoin="round"><rect width="100%" height="100%" fill="' +
+    (screen ? 'var(--paper)' : 'white') +
+    '"/>' +
     text +
     '</svg>'
   )

@@ -51,9 +51,9 @@ dialog:has(.capture) .dialog-title {
 .capture .filedrop {
   min-height: 174px;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 18px;
-  padding-block: 25px;
+  padding-block: 17px 22px;
 }
 .capture .filedrop:not(.loaded) strong {
   overflow-wrap: anywhere;
@@ -76,16 +76,16 @@ dialog:has(.capture) .dialog-title {
 .format-example {
   position: relative;
   min-width: 0;
-  --tone: #2564fe;
-  --tint: #e9f1ff;
+  --tone: var(--blue);
+  --tint: var(--soft);
 }
 .format-example.example-1 {
-  --tone: #00997b;
-  --tint: #e0f8f3;
+  --tone: var(--teal);
+  --tint: var(--mint);
 }
 .format-example.example-2 {
-  --tone: #8151e6;
-  --tint: #f2ecff;
+  --tone: var(--violet);
+  --tint: var(--lilac);
 }
 .format-example button:first-child {
   width: 100%;
@@ -97,18 +97,20 @@ dialog:has(.capture) .dialog-title {
   text-align: left;
   padding: 13px 14px 15px;
   gap: 6px;
+  justify-content: stretch;
+  background: var(--faint);
 }
 .format-example button:first-child:hover {
   border-color: var(--tone);
-  background: color-mix(in srgb, var(--tint) 34%, white);
+  background: color-mix(in srgb, var(--tint) 55%, var(--paper));
 }
 .format-example button:first-child svg:first-child {
   background: var(--tint);
   color: var(--tone);
-  padding: 6px;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  padding: 7px;
+  width: 33px;
+  height: 33px;
+  border-radius: 10px;
   margin-bottom: 5px;
 }
 .format-example strong {
@@ -120,7 +122,7 @@ dialog:has(.capture) .dialog-title {
 }
 .format-example span {
   font-size: 12px;
-  color: #6a7d99;
+  color: var(--muted);
 }
 .format-example .icon-btn {
   position: absolute;
@@ -134,7 +136,7 @@ dialog:has(.capture) .dialog-title {
   margin-top: 20px;
   font-size: 13px;
   line-height: 1.68;
-  color: #546781;
+  color: var(--muted);
 }
 .capture-intro summary {
   cursor: pointer;
@@ -161,7 +163,7 @@ dialog:has(.capture) .dialog-title {
 }
 .capture .dialog-foot {
   border-top: 1px solid var(--line);
-  background: #fff;
+  background: var(--paper);
   padding-top: 16px;
   margin-top: 19px;
 }
@@ -169,10 +171,10 @@ dialog:has(.capture) .dialog-title {
   margin-right: auto;
   font-size: 12px;
   gap: 6px;
-  color: #71839f;
+  color: var(--sub);
 }
 .capture .privacy-note svg {
-  color: #1ca586;
+  color: var(--teal);
 }
 dialog:has(.has-data) .dialog-inside {
   padding: 22px 0 0;
@@ -205,9 +207,11 @@ dialog:has(.has-data) .dialog-title,
   text-align: left;
   gap: 10px;
   padding: 8px 11px;
-  border: 1px solid #dce6fb;
+  border: 1px solid var(--border);
   border-radius: 9px;
   margin: 0;
+  background: var(--soft-fade);
+  border-color: var(--soft-line);
 }
 .capture .filedrop.loaded > span:first-of-type {
   min-width: 0;
@@ -229,11 +233,11 @@ dialog:has(.has-data) .dialog-title,
 }
 .capture .filedrop.loaded strong {
   font-size: 13px;
-  color: #1e3359;
+  color: var(--text);
 }
 .capture .filedrop.loaded small {
   font-size: 11px;
-  color: #677a9a;
+  color: var(--muted);
 }
 .capture .filedrop.loaded span:last-of-type {
   font-size: 12px;
@@ -256,7 +260,7 @@ dialog:has(.has-data) .dialog-title,
   scrollbar-gutter: stable;
 }
 .capture-inspect {
-  background: #f6f8fd;
+  background: var(--panel);
   border-left: 1px solid var(--border);
   transition: opacity 0.15s;
 }
@@ -287,8 +291,12 @@ dialog:has(.has-data) .dialog-title,
 }
 .capture .status-ready {
   font-size: 12px;
-  color: #038969;
+  color: var(--green);
   gap: 4px;
+  background: var(--mint);
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-weight: 560;
 }
 .capture .status-ready svg {
   width: 14px;
@@ -336,14 +344,14 @@ dialog:has(.has-data) .dialog-title,
 }
 .time-status {
   font-size: 11.5px;
-  color: #71839d;
+  color: var(--sub);
 }
 .capture-note,
 .capture-explain,
 .map-bits p {
   line-height: 1.65;
   font-size: 12px;
-  color: #617496;
+  color: var(--muted);
   margin-top: 11px;
 }
 .capture-note {
@@ -355,7 +363,7 @@ dialog:has(.has-data) .dialog-title,
   margin-top: 2px;
 }
 .capture-note.warn {
-  color: #996312;
+  color: var(--orange);
 }
 .capture-more.plain,
 .map-bits .plain {
@@ -381,7 +389,7 @@ dialog:has(.has-data) .dialog-title,
 .capture-unit {
   grid-column: 1/-1;
   justify-content: space-between;
-  color: #546888;
+  color: var(--muted);
   font-size: 13px;
 }
 .capture-unit .select {
@@ -392,15 +400,15 @@ dialog:has(.has-data) .dialog-title,
 }
 .map-bits {
   border-radius: 9px;
-  border: 1px solid #e4ebf8;
-  background: #f7faff;
+  border: 1px solid var(--line);
+  background: var(--soft-fade);
   margin-top: 12px;
   padding: 10px 12px;
 }
 .map-bits .plain {
   margin: 0;
   width: 100%;
-  color: #37547b;
+  color: var(--secondary);
   flex-wrap: wrap;
 }
 .map-bits .plain span {
@@ -421,10 +429,10 @@ dialog:has(.has-data) .dialog-title,
 }
 .bus-choice button {
   font-size: 11.5px;
-  background: #ebf1ff;
+  background: var(--soft);
   padding: 4px 9px;
   border-radius: 6px;
-  color: #275cf2;
+  color: var(--blue);
 }
 .bit-assign {
   display: grid;
@@ -437,7 +445,7 @@ dialog:has(.has-data) .dialog-title,
   align-items: center;
   grid-template-columns: 26px minmax(0, 1fr);
   font-size: 11.5px;
-  color: #4c6083;
+  color: var(--muted);
 }
 .bit-assign select {
   height: 29px;
@@ -451,17 +459,17 @@ dialog:has(.has-data) .dialog-title,
 }
 .capture-kpis > div {
   min-width: 0;
-  background: white;
+  background: var(--paper);
   border: 1px solid var(--border);
   padding: 11px 12px;
-  border-radius: 9px;
+  border-radius: 11px;
   display: grid;
   gap: 6px;
 }
 .capture-kpis span,
 .capture-rows span {
   font-size: 12px;
-  color: #677c9a;
+  color: var(--muted);
 }
 .capture-kpis b {
   font-size: 17px;
@@ -475,11 +483,12 @@ dialog:has(.has-data) .dialog-title,
 }
 .capture-plot {
   border-radius: 12px;
-  background: #112139;
+  background: #0e1c33;
   color: #a8bfdc;
   margin: 14px 0 12px;
   font-size: 11.5px;
   overflow: hidden;
+  box-shadow: 0 3px 9px #05163514;
 }
 .capture-plot > div {
   padding: 14px 15px 3px;
@@ -506,7 +515,7 @@ dialog:has(.has-data) .dialog-title,
 .capture-plot svg {
   font-size: 10px;
   font-family: inherit;
-  fill: #9eafc9;
+  fill: #b3c4dd;
   width: 100%;
   height: auto;
   display: block;
@@ -516,7 +525,7 @@ dialog:has(.has-data) .dialog-title,
 }
 .capture-plot footer {
   justify-content: space-between;
-  background: #1a2d47;
+  background: #182c48;
   gap: 6px;
   padding: 10px 15px;
   color: #c4d7ef;
@@ -538,13 +547,13 @@ dialog:has(.has-data) .dialog-title,
 .capture-rows b {
   font-size: 12.5px;
   text-align: right;
-  color: #263e5c;
+  color: var(--secondary);
   font-weight: 535;
   overflow-wrap: anywhere;
 }
 .capture-result .tabular {
   margin: 10px 0;
-  background: white;
+  background: var(--paper);
 }
 .capture-result td,
 .capture-result th {
@@ -561,13 +570,13 @@ dialog:has(.has-data) .dialog-title,
   line-height: 1.8;
 }
 .capture-error > svg {
-  color: #e29c3f;
+  color: var(--trace-orange);
   width: 35px;
   height: 35px;
 }
 .capture-error [role='alert'] {
   font-size: 13px;
-  color: #536580;
+  color: var(--muted);
   max-width: 330px;
   overflow-wrap: anywhere;
 }
@@ -655,10 +664,11 @@ dialog:has(.has-data) .dialog-title,
     gap: 7px;
   }
   .format-example button:first-child {
-    grid-template-columns: 32px 1fr;
+    grid-template-columns: 34px minmax(0, 1fr);
     align-items: center;
     gap: 2px 12px;
     padding: 10px 12px;
+    padding-right: 39px;
   }
   .format-example button:first-child svg:first-child {
     grid-row: 1/3;
@@ -704,5 +714,147 @@ dialog:has(.has-data) .dialog-title,
   }
   .capture .filedrop span {
     font-size: 11px;
+  }
+}
+.capture-seek {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 2px 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.capture-seek > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.capture-seek button {
+  font-size: 12px;
+  color: var(--blue);
+  padding: 5px 6px;
+  background: var(--soft);
+  border-radius: 6px;
+}
+.capture-seek button:hover:not(:disabled) {
+  background: var(--soft);
+}
+.capture-seek div:last-child button {
+  color: var(--orange);
+  background: var(--amber);
+}
+.capture-seek input[type='range'] {
+  width: 100%;
+  display: block;
+  margin: 4px 0;
+  height: 18px;
+  accent-color: var(--blue);
+}
+.capture-seek .numberbox {
+  width: 88px;
+  height: 30px;
+  margin-right: auto;
+}
+.capture-seek .numberbox input {
+  font-size: 12px;
+  padding: 0 6px;
+}
+.capture-plot > div span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 440px) {
+  .capture-seek > div {
+    gap: 4px;
+  }
+  .capture-seek button {
+    font-size: 11px;
+    padding: 6px 4px;
+  }
+  .capture-seek .numberbox {
+    width: 72px;
+  }
+  .capture-seek > div > span {
+    font-size: 11px;
+  }
+}
+.capture .filedrop:not(.loaded) {
+  background-color: var(--soft-fade);
+  background-image:
+    radial-gradient(ellipse at center, var(--soft-fade) 19%, transparent 78%),
+    radial-gradient(var(--soft-line) 0.8px, transparent 0.9px);
+  background-size:
+    100% 100%,
+    14px 14px;
+  border-color: color-mix(in srgb, var(--focus) 61%, var(--soft-line));
+  border-radius: 14px;
+}
+.capture .filedrop:not(.loaded) strong {
+  color: var(--blue2);
+  font-weight: 640;
+}
+.capture .filedrop:not(.loaded) span {
+  color: var(--muted);
+  text-wrap: balance;
+}
+.capture .filedrop:not(.loaded) .wave-folder {
+  width: 110px;
+  height: 72px;
+  margin: 0 0 2px;
+  stroke-width: 1;
+}
+.capture .filedrop:is(:hover, .over) {
+  border-color: var(--blue);
+  background-color: var(--soft);
+}
+.capture .filedrop.over {
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+.format-example .icon-btn:hover {
+  color: var(--tone);
+  background: var(--tint);
+}
+.capture-kpis > div:first-child {
+  background: var(--soft-fade);
+  border-color: var(--soft-line);
+}
+.capture-heading h3 {
+  font-weight: 650;
+}
+.capture.has-data .dialog-foot {
+  box-shadow: 0 -3px 14px #0b265007;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wave-folder {
+    transition: transform 0.18s ease-out;
+  }
+  .filedrop:is(:hover, .over) .wave-folder {
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 580px), (max-height: 735px) {
+  .capture .filedrop:not(.loaded) .wave-folder {
+    width: 85px;
+    height: 56px;
+  }
+  .capture .filedrop:not(.loaded) {
+    min-height: 150px;
+    padding: 12px 9px 16px;
+    margin-bottom: 15px;
+  }
+  .capture-intro details {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 355px) {
+  .capture .dialog-foot {
+    gap: 7px;
+  }
+  .capture .dialog-foot .button {
+    padding-inline: 9px;
+  }
+  .capture .privacy-note {
+    line-height: 1.4;
   }
 }

@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { type Analysis, metric, hz, short, clamp } from './dsp'
+import { type Analysis, metric, hz, short } from './dsp'
 import { adcFom } from './models'
 import { Plot } from './charts'
 import {
@@ -29,29 +29,25 @@ import {
   Select,
   Stats,
   saveCSV,
-  useSize,
   type Notify,
 } from './ui'
 import data from '../data/survey.json'
-const cats = ['SAR', 'NS-SAR', 'Pipeline', 'ΔΣ', '其他']
-const palette = ['#2164f6', '#e85278', '#06aa8b', '#8953db', '#a3aec4']
-function group(arch: string, title: string) {
-  if (/SAR/i.test(arch + ' ' + title) && /noise[\s-]*shap|ns[\s-]*sar|sar[\s-]*ns/i.test(title)) return 1
-  if (/pipe/i.test(arch)) return 2
-  if (/SDCT|SDSC/i.test(arch)) return 3
-  if (/SAR/i.test(arch)) return 0
-  return 4
-}
-const papers = data.map((p, index) => ({ ...p, index, cat: group(p.arch, p.title) }))
-type Paper = (typeof papers)[number]
+import { ArticleDialog, Bibliography } from './bibliography'
+import { matcher, publications, type Publication } from './literature'
+import {
+  papers,
+  families,
+  color,
+  displayFamily,
+  emptyRanges,
+  interval,
+  rate,
+  type Family,
+  type Paper,
+} from './survey'
+import { FamilyFilters, RangeFilters, Scatter } from './surveyMap'
+
 type Props = { id: string; selected: number[]; choose: (x: number[]) => void; a: Analysis; notify: Notify }
-type Axis = 'sndr' | 'power' | 'walden' | 'schreier'
-const axisLabels: Record<Axis, string> = {
-  sndr: 'SNDR HF (dB)',
-  power: '功耗 (mW)',
-  walden: 'Walden (fJ/step)',
-  schreier: 'Schreier (dB)',
-}
 const mw = (x: number | null) =>
   x === null
     ? '—'
@@ -66,7 +62,7 @@ const fields: [string, (p: Paper) => string][] = [
   ['会议与年份', (p) => p.venue + ' ' + p.year + ' · ' + p.id],
   ['架构标签', (p) => p.arch || '—'],
   ['带宽 (fsnyq/2)', (p) => (p.bw ? hz(p.bw) : '—')],
-  ['采样频率', (p) => (p.fs ? hz(p.fs) : '—')],
+  ['采样速度', (p) => (p.fs ? rate(p.fs) : '—')],
   ['OSR', (p) => (p.osr ? short(p.osr, 3) : '—')],
   ['SNDR HF', (p) => (p.sndr != null ? metric(p.sndr) + ' dB' : '—')],
   ['SNDR LF', (p) => (p.lf != null ? metric(p.lf) + ' dB' : '—')],
@@ -90,13 +86,14 @@ function Credit() {
         fsnyq / 2，HF、LF 分列。FoM 沿用原表 HF 字段，部分使用替代性能值。空值为未收录或无有效值。
       </p>
       <p>
-        NS-SAR 为标题关键词与 SAR 标签辅助筛选的候选，可能漏收或误收。其余依次按 Pipe、SDCT / SDSC、SAR
-        标签分组，混合架构请核查论文。原始标题与 DOI 未逐篇复核。
+        架构按原表标签筛选，混合架构可对应多个类型，每个工作点只计一次。SS 指单斜率，ΣΔ 包含 SDCT、SDSC 和
+        SDDT。 NS-SAR 由标题与架构字段辅助识别，可能包含使用此类量化器的设计。引用前请核对论文。
       </p>
     </div>
   )
 }
 function download(p: Paper[]) {
+  const corrected = p.some((k) => data[k.index].doi !== k.doi)
   saveCSV('ADC_Survey_selection.csv', [
     [
       'Reference',
@@ -115,6 +112,7 @@ function download(p: Paper[]) {
       'Walden_fJ_per_step',
       'Schreier_dB',
       'Data source',
+      ...(corrected ? ['Original DOI (when different)'] : []),
     ],
     ...p.map((k) => [
       k.venue,
@@ -133,150 +131,9 @@ function download(p: Paper[]) {
       k.walden,
       k.schreier,
       'B. Murmann, ADC Performance Survey 1997-2026, ' + archive,
+      ...(corrected ? [data[k.index].doi !== k.doi ? data[k.index].doi : ''] : []),
     ]),
   ])
-}
-function Scatter({ list, show }: { list: Paper[]; show: (v: Paper) => void }) {
-  const [axis, change] = useState<Axis>('sndr')
-  const [holder, { width, height }] = useSize<HTMLDivElement>()
-  const [hover, point] = useState<Paper | null>(null)
-  const W = width || 850,
-    H = height || 380,
-    L = W < 470 ? 44 : 64,
-    R = W - 22,
-    T = 30,
-    B = H - 45,
-    log = axis === 'power' || axis === 'walden'
-  const rows = list.filter((p) => p[axis] !== null && p.bw && (!log || p[axis]! > 0))
-  const val = (p: Paper) => p[axis]! * (axis === 'power' ? 1e3 : 1)
-  const ys = rows.map((p) => (log ? Math.log10(val(p)) : val(p)))
-  const floor = Math.min(...ys),
-    ceil = Math.max(...ys)
-  const unit = log ? 1 : Math.max(1, Math.ceil((ceil - floor) / 6 / 5) * 5)
-  const lo = rows.length ? Math.floor(floor / unit) * unit : 0,
-    hi = rows.length ? Math.max(lo + unit, Math.ceil(ceil / unit) * unit) : 5
-  const step = log && hi - lo > 7 ? 2 : unit
-  const screen = (p: Paper) => ({
-    x: L + ((Math.log10(p.bw!) - 1) / 10) * (R - L),
-    y: B - (((log ? Math.log10(val(p)) : val(p)) - lo) / (hi - lo)) * (B - T),
-  })
-  const ticks = Array.from({ length: 11 }, (_, j) => 10 ** (j + 1))
-  return (
-    <Panel
-      title={'带宽与 ' + axisLabels[axis].split(' (')[0]}
-      action={
-        <Select
-          label="纵轴"
-          value={axis}
-          change={change}
-          items={(Object.keys(axisLabels) as Axis[]).map((k) => [k, axisLabels[k]] as [Axis, string])}
-        />
-      }
-    >
-      <div className="scatter" ref={holder}>
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          fontSize="11"
-          fill="#6d819f"
-          onMouseLeave={() => point(null)}
-          aria-label="ADC 性能散点图"
-          role="img"
-        >
-          <text x={L} y="11">
-            {axisLabels[axis]}
-          </text>
-          {ticks.map((t, j) => {
-            const x = L + ((R - L) * j) / 10
-            return (
-              <g key={t}>
-                <path d={`M${x} ${T}V${B}`} stroke="#e8eef6" strokeDasharray="4 4" />
-                {(W >= 650 || j % 2 === 0) && (
-                  <text x={x} y={B + 20} textAnchor={j === 10 ? 'end' : j === 0 ? 'start' : 'middle'}>
-                    {hz(t).replace('Hz', '').trim()}
-                  </text>
-                )}
-              </g>
-            )
-          })}
-          {Array.from({ length: Math.floor((hi - lo) / step) + 1 }, (_, j) => {
-            const y = B - ((B - T) * j * step) / (hi - lo),
-              v = lo + j * step
-            return (
-              <g key={j}>
-                <path d={`M${L} ${y}H${R}`} stroke="#dce5f1" strokeDasharray="4 4" />
-                <text textAnchor="end" x={L - 9} y={y + 4}>
-                  {log ? '1e' + v : v}
-                </text>
-              </g>
-            )
-          })}
-          <text textAnchor="middle" x={(R + L) / 2} y={H - 2}>
-            带宽 (Hz · 对数)
-          </text>
-          {rows.map((p) => {
-            const { x, y } = screen(p)
-            return (
-              <circle
-                key={p.index}
-                cx={x}
-                cy={y}
-                r={p.cat === 1 ? 5 : 4}
-                stroke="white"
-                strokeWidth=".7"
-                fill={palette[p.cat]}
-                opacity={p.cat === 1 || rows.length < 120 ? 0.96 : 0.72}
-                onMouseEnter={() => point(p)}
-                onClick={() => {
-                  show(p)
-                  point(null)
-                }}
-              />
-            )
-          })}
-          {hover && rows.includes(hover) && (
-            <circle
-              cx={screen(hover).x}
-              cy={screen(hover).y}
-              r="7"
-              stroke="#1e386a"
-              strokeWidth="1.5"
-              fill="none"
-              pointerEvents="none"
-            />
-          )}
-        </svg>
-        {!rows.length && <div className="scatter-empty">当前条件下没有可绘制的记录</div>}
-        {hover && rows.includes(hover) && (
-          <div
-            className="scatter-tip"
-            style={{
-              left: clamp(screen(hover).x - 125, 0, Math.max(W - 260, 0)),
-              ...(screen(hover).y < H / 2
-                ? { top: screen(hover).y + 12 }
-                : { bottom: H - screen(hover).y + 12 }),
-            }}
-          >
-            <strong>
-              {hover.year} {hover.venue} · {hover.arch}
-            </strong>
-            <span>{hover.title}</span>
-            <b>
-              {hz(hover.bw!)}　·　{axisLabels[axis]}　{short(val(hover))}
-            </b>
-          </div>
-        )}
-      </div>
-      <div className="plot-keys">
-        {cats.map((n, i) => (
-          <span key={n}>
-            <i style={{ background: palette[i] }} />
-            {n}
-          </span>
-        ))}
-        <span>{rows.length} 条可绘制 · 点击数据点查看</span>
-      </div>
-    </Panel>
-  )
 }
 function FoM({ a }: { a: Analysis }) {
   const init = { sndr: 78, bw: 100, power: 85 }
@@ -378,32 +235,60 @@ function FoM({ a }: { a: Analysis }) {
 
 function Collection({ id, selected, choose, notify }: Props) {
   const [q, search] = useToolState(id + '-query', ''),
-    [cat, filter] = useToolState(id + '-cat', -1),
+    [types, filter] = useToolState<Family[]>(id + '-types', []),
+    [all, setAll] = useToolState(id + '-all-types', false),
+    [ranges, setRanges] = useToolState(id + '-ranges', emptyRanges),
     [venue, meeting] = useToolState(id + '-venue', 'all'),
     [since, year] = useToolState(id + '-year', 1997)
   const [focus, detail] = useState<Paper | null>(null),
     [page, flip] = useToolState(id + '-page', 1),
     [sort, by] = useToolState(id + '-sort', 'year')
+  const library = id === 'library'
+  const map = id === 'map'
+  const [source, setSource] = useToolState('library-source', 'topic')
+  const topic = library && source === 'topic'
+  const [article, openArticle] = useState<Publication | null>(null)
+  const [articlePage, turn] = useToolState('library-topic-page', 1)
+  const openPoint = (index: number) => {
+    openArticle(null)
+    detail(papers[index])
+  }
+  const query = (value: string) => {
+    search(value)
+    flip(1)
+    if (library) turn(1)
+  }
+  const { records, entries } = useMemo(() => {
+    const match = matcher(q)
+    return {
+      records: papers.filter((p) => match(p.text)),
+      entries: library ? publications.filter((d) => match(d.text)) : [],
+    }
+  }, [q, library])
   const list = useMemo(() => {
-    const keywords = q.trim().toLowerCase().split(/\s+/)
-    const filtered = papers.filter(
+    const speed = interval(ranges.fs),
+      bandwidth = interval(ranges.bw)
+    const filtered = records.filter(
       (p) =>
         p.year >= since &&
         (venue === 'all' || p.venue === venue) &&
-        (cat === -1 || cat === p.cat) &&
-        keywords.every((k) =>
-          [p.authors, p.title, p.year, p.doi, p.venue, p.arch, cats[p.cat]]
-            .join(' ')
-            .toLowerCase()
-            .includes(k),
-        ),
+        (!types.length ||
+          (all ? types.every((tag) => p.tags.includes(tag)) : types.some((tag) => p.tags.includes(tag)))) &&
+        speed.includes(p.fs) &&
+        bandwidth.includes(p.bw),
     )
     if (sort === 'sndr') filtered.sort((a, b) => (b.sndr ?? -1) - (a.sndr ?? -1))
     if (sort === 'power') filtered.sort((a, b) => (a.power ?? Infinity) - (b.power ?? Infinity))
+    if (sort === 'fs') filtered.sort((a, b) => (b.fs ?? 0) - (a.fs ?? 0))
     if (sort === 'bw') filtered.sort((a, b) => (b.bw ?? 0) - (a.bw ?? 0))
     if (sort === 'schreier') filtered.sort((a, b) => (b.schreier ?? 0) - (a.schreier ?? 0))
     return filtered
-  }, [q, cat, venue, since, sort])
+  }, [records, types, all, ranges, venue, since, sort])
+  const selectTypes = (v: Family[]) => {
+    filter(v)
+    if (v.length < 2) setAll(false)
+    flip(1)
+  }
   const toggle = (idx: number) => {
     if (selected.includes(idx)) {
       choose(selected.filter((v) => v !== idx))
@@ -437,13 +322,15 @@ function Collection({ id, selected, choose, notify }: Props) {
   const reset = () => {
     search('')
     meeting('all')
-    filter(-1)
+    filter([])
+    setAll(false)
+    setRanges(emptyRanges)
     year(1997)
     flip(1)
     by('year')
   }
   return (
-    <div className="stack">
+    <div className="stack" data-manual-view={library ? source : undefined}>
       {compare && (
         <Panel
           title={'已选 ' + selected.length + ' / 4'}
@@ -477,7 +364,9 @@ function Collection({ id, selected, choose, notify }: Props) {
                             <X />
                           </IconBtn>
                         </div>
-                        <button onClick={() => detail(p)}>{p.title}</button>
+                        <button title={p.title} onClick={() => detail(p)}>
+                          {p.title}
+                        </button>
                       </th>
                     ))}
                   </tr>
@@ -495,170 +384,257 @@ function Collection({ id, selected, choose, notify }: Props) {
               </table>
             </div>
           ) : (
-            <div className="hint">
-              <Info />
-              从下方表格添加 2 至 4 条记录，查看频率、功耗、分辨性能和能效差异。
+            <div className="compare-empty">
+              <svg viewBox="0 0 114 62" aria-hidden="true" fill="none">
+                {[0, 1].map((i) => (
+                  <g
+                    key={i}
+                    transform={`translate(${i ? 68 : 4} 6) rotate(${i ? 6 : -6} 21 25)`}
+                    stroke={i ? 'var(--violet)' : 'var(--blue)'}
+                  >
+                    <rect width="42" height="50" rx="7" fill="var(--paper)" strokeOpacity=".5" />
+                    <path
+                      d="M10 12H21M10 21H32M10 29H32M10 37H25"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      opacity=".32"
+                    />
+                  </g>
+                ))}
+                <circle cx="57" cy="31" r="14" fill="var(--action)" />
+                <path
+                  d="M50 28H64L60 24M64 34H50L54 38"
+                  stroke="white"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <div>
+                <strong>添加文献进行对比</strong>
+                <p>在下方选择 2 至 4 条记录，比较带宽、信噪失真比、功耗和能效。</p>
+              </div>
             </div>
           )}
         </Panel>
       )}
-      <div className="card research-filter">
+      <div className={'card research-filter' + (library ? ' library-filter' : map ? ' map-filter' : '')}>
+        {library && (
+          <Seg
+            active={source}
+            set={setSource}
+            items={[
+              ['topic', 'NS-SAR 专题 · ' + entries.length + ' 篇'],
+              ['survey', 'ADC 性能表 · ' + records.length + ' 条'],
+            ]}
+          />
+        )}
         <label className="search-input">
           <Search />
           <input
             aria-label="搜索文献"
-            placeholder="搜索标题、作者、DOI…"
+            placeholder={library ? '标题、作者、DOI、技术词…' : '搜索标题、作者、DOI…'}
             value={q}
             onChange={(e) => {
-              search(e.target.value)
-              flip(1)
+              query(e.target.value)
             }}
           />
           {q && (
             <IconBtn
               label="清空搜索"
               action={() => {
-                search('')
-                flip(1)
+                query('')
               }}
             >
               <X />
             </IconBtn>
           )}
         </label>
-        <Select
-          label="筛选架构"
-          value={cat}
-          items={[[-1, '全部架构'], ...cats.map((n, i) => [i, n] as [number, string])]}
-          change={(v) => {
-            filter(v)
-            flip(1)
-          }}
-        />
-        <Select
-          label="筛选会议"
-          value={venue}
-          items={[['all', '全部会议'], 'ISSCC', 'VLSI']}
-          change={(v) => {
-            meeting(v)
-            flip(1)
-          }}
-        />
-        <Select
-          label="筛选年份"
-          value={since}
-          items={[
-            [1997, '全部年份'],
-            ...Array.from({ length: 29 }, (_, i) => [2026 - i, 2026 - i + ' 年起'] as [number, string]),
-          ]}
-          change={(v) => {
-            year(v)
-            flip(1)
-          }}
-        />
-        <button className="plain" onClick={reset}>
-          重置
-        </button>
+        {!topic && (
+          <div className="survey-options">
+            <Select
+              label="筛选架构"
+              value={types.length > 1 ? -2 : families.indexOf(types[0])}
+              items={[
+                [-1, '全部架构'],
+                ...(types.length > 1 ? [[-2, '已选 ' + types.length + ' 类'] as [number, string]] : []),
+                ...families.map((n, i) => [i, n] as [number, string]),
+              ]}
+              change={(i) => selectTypes(i < 0 ? [] : [families[i]])}
+            />
+            <Select
+              label="筛选会议"
+              value={venue}
+              items={[['all', '全部会议'], 'ISSCC', 'VLSI']}
+              change={(v) => {
+                meeting(v)
+                flip(1)
+              }}
+            />
+            <Select
+              label="筛选年份"
+              value={since}
+              items={[
+                [1997, '全部年份'],
+                ...Array.from({ length: 29 }, (_, i) => [2026 - i, 2026 - i + ' 年起'] as [number, string]),
+              ]}
+              change={(v) => {
+                year(v)
+                flip(1)
+              }}
+            />
+            <button className="plain" onClick={reset}>
+              重置
+            </button>
+          </div>
+        )}
         {!compare && (
           <a href="#compare" className="button sm primary">
             <GitCompareArrows />
             对比 ({selected.length})
           </a>
         )}
-      </div>
-      {id === 'map' && <Scatter list={list} show={detail} />}
-      <section className="card paper-list">
-        <div className="inline-actions">
-          <h3>
-            <BookOpen />
-            文献记录 <span>{list.length}</span>
-          </h3>
-          <div className="inline-actions">
-            <Select
-              label="排序"
-              items={[
-                ['year', '年份从新到旧'],
-                ['sndr', 'SNDR 从高到低'],
-                ['power', '功耗从低到高'],
-                ['bw', '带宽从高到低'],
-                ['schreier', 'Schreier 从高到低'],
-              ]}
-              value={sort}
-              change={(v) => {
-                by(v)
+        {map && (
+          <>
+            <RangeFilters
+              ranges={ranges}
+              update={(v) => {
+                setRanges(v)
                 flip(1)
               }}
             />
-            <button className="plain" disabled={!list.length} onClick={() => download(list)}>
-              <Download />
-              导出 CSV
-            </button>
-          </div>
-        </div>
-        <div className="scroll-table">
-          <table>
-            <thead>
-              <tr>
-                <th>文献 / 会议</th>
-                <th>架构</th>
-                <th>带宽</th>
-                <th>SNDR HF</th>
-                <th>功耗</th>
-                <th>对比</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.slice(start, start + rows).map((p) => (
-                <tr key={p.index}>
-                  <td>
-                    <button className="paper-title" onClick={() => detail(p)}>
-                      {p.title}
-                    </button>
-                    <span>
-                      {p.venue} {p.year}　·　{p.id}　·　{p.authors.split(',')[0]}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="arch-tag">
-                      <i style={{ background: palette[p.cat] }} />
-                      {cats[p.cat]}
-                    </div>
-                  </td>
-                  <td>{fields[2][1](p)}</td>
-                  <td>{fields[5][1](p)}</td>
-                  <td>{mw(p.power)}</td>
-                  <td>{action(p)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!list.length && (
-          <div className="no-results">
-            没有匹配的文献。
-            <button className="plain" onClick={reset}>
-              清除筛选条件
-            </button>
-          </div>
+            <FamilyFilters
+              active={types}
+              select={selectTypes}
+              all={all}
+              match={(v) => {
+                setAll(v)
+                flip(1)
+              }}
+            />
+          </>
         )}
-        <div className="page-nav">
-          <span>
-            {list.length ? start + 1 : 0} – {Math.min(start + rows, list.length)} / {list.length}
-          </span>
-          <span>
-            <IconBtn label="上一页" action={() => flip(page - 1)} disabled={page <= 1}>
-              <ChevronLeft />
-            </IconBtn>
-            {page} / {max}
-            <IconBtn label="下一页" action={() => flip(page + 1)} disabled={page >= max}>
-              <ChevronRight />
-            </IconBtn>
-          </span>
-        </div>
-      </section>
-      <Credit />
+      </div>
+      {topic ? (
+        <Bibliography
+          results={entries}
+          show={openArticle}
+          openPoint={openPoint}
+          page={articlePage}
+          flip={turn}
+          clear={() => query('')}
+        />
+      ) : (
+        <>
+          {map && <Scatter list={list} show={detail} active={types} ranges={ranges} />}
+          <section className="card paper-list">
+            <div className="inline-actions">
+              <h3>
+                <BookOpen />
+                文献记录 <span>{list.length}</span>
+              </h3>
+              <div className="inline-actions">
+                <Select
+                  label="排序"
+                  items={[
+                    ['year', '年份从新到旧'],
+                    ['sndr', 'SNDR 从高到低'],
+                    ['power', '功耗从低到高'],
+                    ['fs', '采样速度从高到低'],
+                    ['bw', '带宽从高到低'],
+                    ['schreier', 'Schreier 从高到低'],
+                  ]}
+                  value={sort}
+                  change={(v) => {
+                    by(v)
+                    flip(1)
+                  }}
+                />
+                <button className="plain" disabled={!list.length} onClick={() => download(list)}>
+                  <Download />
+                  导出 CSV
+                </button>
+              </div>
+            </div>
+            <div className="scroll-table">
+              <table className="survey-table">
+                <thead>
+                  <tr>
+                    <th>文献 / 会议</th>
+                    <th>架构</th>
+                    <th>采样速度</th>
+                    <th>带宽</th>
+                    <th>SNDR HF</th>
+                    <th>功耗</th>
+                    <th>对比</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.slice(start, start + rows).map((p) => {
+                    const family = displayFamily(p, types)
+                    const others = p.tags.filter((tag) => tag !== family)
+                    return (
+                      <tr key={p.index} className={selected.includes(p.index) ? 'is-picked' : ''}>
+                        <td>
+                          <button className="paper-title" onClick={() => detail(p)}>
+                            {p.title}
+                          </button>
+                          <span>
+                            {p.venue} {p.year}　·　{p.id}　·　{p.authors.split(',')[0]}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="arch-tag" title={p.arch}>
+                            <i style={{ background: color(family) }} />
+                            {family}
+                          </div>
+                          {!!others.length && <small className="arch-more">{others.join(' · ')}</small>}
+                        </td>
+                        <td data-label="采样速度">{fields[3][1](p)}</td>
+                        <td data-label="带宽">{fields[2][1](p)}</td>
+                        <td data-label="SNDR HF">{fields[5][1](p)}</td>
+                        <td data-label="功耗">{mw(p.power)}</td>
+                        <td>{action(p)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {!list.length && (
+              <div className="no-results">
+                没有匹配的文献。
+                <button className="plain" onClick={reset}>
+                  清除筛选条件
+                </button>
+              </div>
+            )}
+            <div className="page-nav">
+              <span>
+                {list.length ? start + 1 : 0} – {Math.min(start + rows, list.length)} / {list.length}
+              </span>
+              <span>
+                <IconBtn label="上一页" action={() => flip(page - 1)} disabled={page <= 1}>
+                  <ChevronLeft />
+                </IconBtn>
+                {page} / {max}
+                <IconBtn label="下一页" action={() => flip(page + 1)} disabled={page >= max}>
+                  <ChevronRight />
+                </IconBtn>
+              </span>
+            </div>
+          </section>
+          <Credit />
+        </>
+      )}
+      {article && <ArticleDialog doc={article} close={() => openArticle(null)} openPoint={openPoint} />}
       {focus && (
-        <Modal title={focus.venue + ' ' + focus.year + '　·　' + focus.id} close={() => detail(null)} wide>
+        <Modal
+          title={focus.venue + ' ' + focus.year + '　·　' + focus.id}
+          usage="measurement"
+          close={() => detail(null)}
+          wide
+        >
           <div className="paper-detail">
             <h2>{focus.title}</h2>
             <p>{focus.authors}</p>
@@ -676,6 +652,26 @@ function Collection({ id, selected, choose, notify }: Props) {
               </a>
             ) : (
               <span className="small-note">此条记录没有 DOI，可用完整标题检索。</span>
+            )}
+            {focus.doi !== data[focus.index].doi && (
+              <p className="doi-notice">
+                原表 DOI {data[focus.index].doi} 指向 ISSCC 2023 第 10.3 篇。此处按第 10.7
+                篇的题名与作者校正，导出时附原值。
+              </p>
+            )}
+            {focus.article && (
+              <div className="article-points">
+                <button
+                  className="add-paper"
+                  onClick={() => {
+                    openArticle(focus.article!)
+                    detail(null)
+                  }}
+                >
+                  <BookOpen />
+                  查看专题文献 · {focus.article.id}
+                </button>
+              </div>
             )}
             <div className="dialog-foot">
               {action(focus)}

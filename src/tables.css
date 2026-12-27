@@ -1,0 +1,291 @@
+/* Respond to the space left by the inspector, channel list and sidebar. */
+.numeric {
+  container: numeric / inline-size;
+}
+@container numeric (max-width:540px) {
+  .numeric table :is(th, td) {
+    padding: 10px clamp(3px, 1.45cqw, 9px);
+    font-size: clamp(11px, 3.6cqw, 12.5px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .numeric table th {
+    font-size: clamp(11px, 3.4cqw, 12px);
+    line-height: 1.4;
+  }
+  .numeric .check-pill {
+    white-space: nowrap;
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+}
+.readings {
+  container: readings / inline-size;
+}
+@container readings (max-width:750px) {
+  .readings table :is(td, th) {
+    padding-inline: 10px;
+  }
+}
+@container readings (max-width:685px) {
+  .readings table,
+  .readings tbody {
+    display: block;
+  }
+  .readings thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .readings tbody tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px 7px;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding: 12px clamp(8px, 3.5cqw, 18px);
+  }
+  .readings:not(.bin-list) table {
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    overflow: hidden;
+  }
+  .lab-table .readings table {
+    border: 0;
+  }
+
+  .readings tbody tr:last-child {
+    border: 0;
+  }
+  .readings tbody tr:is(.read-active, .picked) {
+    box-shadow: inset 3px 0 var(--action);
+  }
+  .scroll-table.readings tbody tr td {
+    grid-column: span 2;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: clamp(11.5px, 3.65cqw, 13px);
+    line-height: 1.42;
+    font-weight: 580;
+  }
+  .readings tbody td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: clamp(10.5px, 3.3cqw, 11.5px);
+    margin-bottom: 3px;
+    font-weight: 500;
+  }
+  .scroll-table.readings tbody tr td:first-child {
+    grid-area: 1/1/2/5;
+    font-weight: 650;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .scroll-table.readings tbody tr td[data-end] {
+    grid-area: 1/5/2/-1;
+    text-align: right;
+    color: var(--blue);
+  }
+  .readings td[data-end]:not([data-end=''])::before {
+    content: attr(data-end);
+    font-size: 11px;
+    color: var(--muted);
+    margin-right: 5px;
+  }
+  .scroll-table.readings tbody tr td.sar-bad {
+    color: var(--red);
+  }
+  .scroll-table.readings tbody tr td.sar-good {
+    color: var(--green);
+  }
+  .readings tbody .plain {
+    font-size: 12px;
+    min-height: 23px;
+    color: var(--blue);
+  }
+  .bin-list .harm-tag {
+    margin-right: 7px;
+  }
+  .bin-list .jump-bin::before {
+    content: 'Bin';
+    font-weight: 510;
+  }
+  .bin-list .jump-bin svg {
+    display: none;
+  }
+  .readings.bin-list tbody tr {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .readings.bin-list tbody tr td[data-label] {
+    grid-column: span 1;
+  }
+  .readings.bin-list tbody tr td:first-child {
+    grid-column: 1/3;
+  }
+  .readings.bin-list tbody tr td[data-end] {
+    grid-column: 3;
+  }
+  .readings.delay-list tbody tr td:nth-child(n + 5)[data-label] {
+    grid-column: span 3;
+  }
+  .readings.delay-list td:first-child button::after {
+    content: 'ns';
+    font-size: 11px;
+  }
+
+  .readings.delay-list tr.picked td[data-end] {
+    font-weight: 700;
+  }
+  .readings.code-list td:first-child::before {
+    content: '码字 ';
+    font-weight: 550;
+  }
+  .readings.yield-list td:first-child::before {
+    content: '种子 ';
+    font-weight: 550;
+  }
+  .readings.pairs tbody tr {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .readings.pairs tbody tr td[data-label] {
+    grid-column: span 1;
+  }
+  .readings.pairs tbody tr td:first-child {
+    grid-column: 1/3;
+  }
+  .readings.pairs tbody tr td[data-end] {
+    grid-column: 3/-1;
+  }
+  .readings.margin-list tbody tr td:last-child {
+    grid-area: 1/4/2/-1;
+    text-align: right;
+  }
+  .readings.margin-list tbody tr td:first-child {
+    grid-column: 1/4;
+  }
+  .readings.margin-list tbody tr td:last-child::before {
+    display: inline;
+    margin-right: 6px;
+  }
+  .readings.trial-list tbody tr td:nth-child(n + 5)[data-label] {
+    grid-column: span 3;
+  }
+  .readings.yield-list tbody tr {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .readings.yield-list tbody tr td[data-label] {
+    grid-column: span 1;
+  }
+  .readings.yield-list tbody tr td:first-child {
+    grid-column: 1/3;
+  }
+  .readings.yield-list tbody tr td[data-grade] {
+    grid-area: 1/3/2/4;
+  }
+  .readings.yield-list tbody tr td[data-end] {
+    grid-column: 4;
+  }
+  .readings.scan-list tbody tr td[data-grade] {
+    grid-column: 1/-1;
+    font-size: 11px;
+  }
+  .readings.delay-list tbody tr td[data-end] {
+    color: var(--muted);
+  }
+  .readings.delay-list tbody tr.plateau td[data-end] {
+    color: var(--green);
+  }
+  .readings.delay-list tbody tr.picked td[data-end] {
+    color: var(--blue);
+  }
+  .readings.scan-list .ns-score {
+    min-width: 0;
+    text-align: left;
+    padding: 2px 4px;
+  }
+  .readings.code-list tbody tr td:first-child,
+  .readings.pairs tbody tr:not(:has([data-end])) td:first-child {
+    grid-column: 1/-1;
+  }
+  .readings.scan-list td .lab-note {
+    margin: 4px 0 0;
+  }
+}
+@container readings (max-width:435px) {
+  .readings.pairs tbody tr td[data-label] {
+    grid-column: span 2;
+  }
+}
+@container readings (max-width:335px) {
+  .readings.bin-list tbody tr {
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 4px;
+  }
+  .readings.yield-list tbody td .plain {
+    font-size: 11px;
+  }
+}
+/* Switch states are a matrix. Keep the trial and decision in view as the bits scroll. */
+.sar-switches {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.sar-switches :is(th, td) {
+  text-align: center;
+  padding: 10px 6px;
+}
+.sar-switches :is(th, td):nth-child(-n + 2) {
+  position: sticky;
+  left: 0;
+  width: 38px;
+  min-width: 38px;
+  z-index: 1;
+}
+.sar-switches :is(th, td):nth-child(2) {
+  left: 38px;
+  width: 50px;
+  min-width: 50px;
+  box-shadow: 4px 0 6px -5px var(--edge-hover);
+  border-right: 1px solid var(--line);
+}
+.sar-switches td:nth-child(-n + 2) {
+  background: var(--paper);
+}
+.sar-switches tr:hover td:nth-child(-n + 2) {
+  background: var(--soft-fade);
+}
+.sar-switches td {
+  font-size: 12px;
+}
+.sar-switches span {
+  display: inline-block;
+  min-width: 31px;
+  padding: 4px;
+}
+.sar-switches span.is-mark {
+  font-weight: 700;
+  background: var(--action);
+  color: white;
+}
+
+@container numeric (max-width:325px) {
+  .module-power table :is(td:first-child, td:last-child) {
+    white-space: nowrap;
+  }
+  .module-power th span {
+    display: block;
+  }
+  .module-power .color-dot {
+    margin-right: 4px;
+    width: 7px;
+    height: 7px;
+  }
+}

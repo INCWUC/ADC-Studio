@@ -1,12 +1,70 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, CircleHelp, Info, RotateCcw, X } from 'lucide-react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { BookOpen, Check, ChevronDown, CircleHelp, Info, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
+import { ManualBody, type ManualId, type WindowId } from './manuals'
 import { clamp, metric } from './dsp'
 
+export const projectKeys = [
+  'ns-design',
+  'roots',
+  'root-osr',
+  'root-bits',
+  'ntf-level',
+  'search-max',
+  'fir-plan',
+  'tone-plan',
+  'sar-lab',
+  'sar-training',
+  'sar-validation',
+  'sar-alignment',
+  'sar-align-options',
+  'pvt-data',
+  'pvt-limits',
+  'pvt-traces',
+  'pvt-mode',
+  'pvt-params',
+  'pvt-auto',
+  'paper-style',
+  'paper-colors',
+  'paper-dpi',
+  'scope-dark',
+  'scope-base',
+  'scope-marks',
+]
+export function savedTools(template = false) {
+  return Object.fromEntries(
+    projectKeys
+      .filter(
+        (k) =>
+          workspace.has(k) &&
+          (!template ||
+            ![
+              'pvt-data',
+              'pvt-traces',
+              'sar-training',
+              'sar-validation',
+              'sar-alignment',
+              'sar-align-options',
+            ].includes(k)),
+      )
+      .map((k) => [k, workspace.get(k)]),
+  )
+}
+export function loadTools(snapshot: Record<string, unknown>) {
+  for (const k of projectKeys) {
+    workspace.delete(k)
+    if (Object.hasOwn(snapshot, k)) workspace.set(k, snapshot[k])
+  }
+}
 type Child = React.ReactNode
 export type Notify = (s: string) => void
 
 // Persist small tool settings across in-app navigation, never raw samples to disk.
 const workspace = new Map<string, unknown>()
+// Pass a new setting to a different tool immediately before navigation.
+export function prepareTool<T>(key: string, init: () => T, change: (v: T) => T) {
+  workspace.set(key, change(workspace.has(key) ? (workspace.get(key) as T) : init()))
+}
 export function useToolState<T>(
   key: string,
   initial: T | (() => T),
@@ -52,6 +110,22 @@ export function IconBtn({
 }
 export function Tip({ text, help = false }: { text: string; help?: boolean }) {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const open = !!pos
+  useEffect(() => {
+    if (!open) return
+    const dismiss = () => setPos(null)
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') dismiss()
+    }
+    window.addEventListener('scroll', dismiss, true)
+    window.addEventListener('resize', dismiss)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('scroll', dismiss, true)
+      window.removeEventListener('resize', dismiss)
+      window.removeEventListener('keydown', key)
+    }
+  }, [open])
   const show = (e: React.SyntheticEvent) => {
     const b = e.currentTarget.getBoundingClientRect()
     setPos({
@@ -68,6 +142,7 @@ export function Tip({ text, help = false }: { text: string; help?: boolean }) {
       onMouseEnter={show}
       onMouseLeave={() => setPos(null)}
       onFocus={show}
+      onClick={show}
       onBlur={() => setPos(null)}
     >
       {help ? <CircleHelp /> : <Info />}
@@ -79,8 +154,41 @@ export function Tip({ text, help = false }: { text: string; help?: boolean }) {
     </span>
   )
 }
+export function UsageButton({ topic, title }: { topic: ManualId; title: string }) {
+  const [view, setView] = useState<string>()
+  const name = topic === 'citation' ? '专题文献' : topic === 'measurement' ? '性能记录' : title
+  const label = name + ' · 使用说明'
+  return (
+    <>
+      <button
+        type="button"
+        className="usage-button"
+        aria-haspopup="dialog"
+        title={label}
+        onClick={(e) => {
+          // Read the active subview just once. Guide navigation never changes the tool.
+          const scope = e.currentTarget.closest('dialog, .content')
+          setView(scope?.querySelector<HTMLElement>('[data-manual-view]')?.dataset.manualView ?? '')
+        }}
+      >
+        <BookOpen aria-hidden="true" />
+        使用说明
+      </button>
+      {view !== undefined &&
+        createPortal(
+          <Modal title={label} icon={<BookOpen />} close={() => setView(undefined)} wide>
+            <ManualBody topic={topic} view={view} />
+          </Modal>,
+          document.body,
+        )}
+    </>
+  )
+}
+
 export function Modal({
   title,
+  icon,
+  usage,
   close,
   children,
   wide = false,
@@ -89,17 +197,15 @@ export function Modal({
   children: Child
   close: () => void
   wide?: boolean
+  icon?: Child
+  usage?: WindowId
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current!
     d.showModal()
-    const old = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      d.close()
-      document.body.style.overflow = old
-    }
+    // Close while still mounted so the browser can restore focus to the opener.
+    return () => d.close()
   }, [])
   return (
     <dialog
@@ -111,12 +217,17 @@ export function Modal({
       }}
       onCancel={(e) => {
         e.preventDefault()
+        e.stopPropagation()
         close()
       }}
     >
       <div className="dialog-inside">
         <div className="dialog-title">
-          <h2>{title}</h2>
+          <h2>
+            {icon}
+            {title}
+          </h2>
+          {usage && <UsageButton topic={usage} title={title} />}
           <IconBtn label="关闭" action={close}>
             <X />
           </IconBtn>
@@ -221,6 +332,7 @@ export function NumberBox({
   max = 1e12,
   step = 'any',
   immediate = false,
+  normalize,
 }: {
   label: string
   value: number
@@ -230,10 +342,11 @@ export function NumberBox({
   max?: number
   step?: number | 'any'
   immediate?: boolean
+  normalize?: (value: number) => number
 }) {
   const [input, set] = useState(String(value)),
     f = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!f.current) set(String(value))
   }, [value])
   return (
@@ -251,7 +364,7 @@ export function NumberBox({
         onBlur={() => {
           f.current = false
           const v = !input || !Number.isFinite(+input) ? value : clamp(+input, min, max)
-          const n = step === 1 ? Math.round(v) : v
+          const n = normalize ? normalize(v) : step === 1 ? Math.round(v) : v
           set(String(n))
           if (n !== value) change(n)
         }}
@@ -380,7 +493,7 @@ export function Panel({
     <section className={'card panel ' + cls}>
       <header>
         <h3>
-          {icon}
+          {icon ?? (reset && <SlidersHorizontal />)}
           {title}
         </h3>
         {reset ? (
@@ -427,7 +540,7 @@ export function toCSV(rows: unknown[][]) {
       .map((line) =>
         line
           .map((v) => {
-            const s = String(v ?? '')
+            const s = typeof v === 'number' && !Number.isFinite(v) ? '' : String(v ?? '')
             return (
               '"' +
               (typeof v === 'string' && /^[\s]*[=+@-]/.test(s) ? "'" : '') +
@@ -440,9 +553,22 @@ export function toCSV(rows: unknown[][]) {
       .join('\r\n')
   )
 }
+export const bytes = (size: number) =>
+  size >= 1e6 ? (size / 1e6).toFixed(2) + ' MB' : size >= 1e3 ? (size / 1e3).toFixed(2) + ' kB' : size + ' B'
 export const baseName = (s: string) => s.replace(/\.[^/.]+$/, '').replace(/[^\w\u4e00-\u9fa5.-]+/g, '_')
 export function saveCSV(name: string, rows: unknown[][]) {
   save(name, toCSV(rows), 'text/csv;charset=utf-8')
+}
+// Only for fixed headers and numeric columns. A million-row export must not
+// keep a million separate strings and a second concatenated copy alive.
+export function numericCSV(name: string, header: string, n: number, line: (i: number) => string) {
+  const parts: BlobPart[] = [header]
+  for (let k = 0; k < n; k += 4096) {
+    const lines: string[] = []
+    for (let j = k; j < Math.min(k + 4096, n); j++) lines.push(line(j))
+    parts.push('\r\n' + lines.join('\r\n'))
+  }
+  save(name, new Blob(parts, { type: 'text/csv;charset=utf-8' }))
 }
 export function useSize<T extends Element>() {
   const ref = useRef<T>(null),

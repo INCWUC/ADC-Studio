@@ -1,9 +1,21 @@
-import { type Analysis, hz, metric, num, searchNames, widthFor, noiseTrend } from './dsp'
+import {
+  type Analysis,
+  hz,
+  metric,
+  num,
+  searchNames,
+  widthFor,
+  noiseTrend,
+  offsetCode,
+  capturedRate,
+} from './dsp'
 import { timeLabel } from './capture'
 function basicIssues(a: Analysis) {
   const warn: string[] = []
   if (a.reason) warn.push(a.reason + '，请检查采样率、OSR 与数据列。')
-  if (a.source.capture && Math.abs(a.p.fs / a.source.params.fs - 1) > 1e-8)
+  if (a.stability.warnings.length)
+    warn.push('分段检查发现' + a.stability.warnings.join('，') + '。请确认各段稳态一致，再使用平均频谱。')
+  if (a.source.times && Math.abs(a.p.fs / capturedRate(a.source) - 1) > 1e-6)
     warn.push('频率轴已手动修改，取样数据与绝对时间未变。如需重新取样，请使用上方的重新取样按钮。')
   if (a.search !== 'all' && a.peak !== a.globalPeak)
     warn.push(
@@ -27,7 +39,9 @@ function basicIssues(a: Analysis) {
     warn.push(
       '带内谐波与直流或其他谱线的积分区间重叠，无法单独分离 SNR 与 THD。请增加点数、调整输入频率或缩小积分半宽。',
     )
-  if (a.tones.slice(1).every((t) => !t.inside)) warn.push('指定谐波均在带外，带内 THD 不可用。')
+  if (a.tones.slice(1).some((t) => t.edge))
+    warn.push('谐波积分区间跨越带宽边界，已隐藏 SNR 与 THD。请调整带宽或增加点数。')
+  else if (a.tones.slice(1).every((t) => !t.inside)) warn.push('指定谐波均在带外，带内 THD 不可用。')
   if (Math.abs(a.dc) > 0.1) warn.push('直流偏置超过满量程的 10%，FFT 前已扣除各段的加权均值。')
   return warn
 }
@@ -41,7 +55,13 @@ export type Finding = {
 }
 const cache = new WeakMap<Analysis, Finding[]>()
 function shapeEvidence(a: Analysis) {
-  if (a.tones.some((t) => t.inside && t.overlap) || a.leakage || a.clip) return ''
+  if (
+    a.tones.some((t) => (t.inside && t.overlap) || t.edge) ||
+    a.leakage ||
+    a.clip ||
+    a.stability.warnings.length
+  )
+    return ''
   const describe = (
     scope: string,
     lo: number,
@@ -106,7 +126,7 @@ export function diagnose(a: Analysis) {
         num(c.near) + ' 个位电平与判决阈值的距离小于摆幅的 5%。',
         '打开延时扫描，选择远离跳变的稳定区间。',
       )
-    if (c.maxGap * a.source.params.fs > 1.05)
+    if (c.maxGap * capturedRate(a.source) > 1.05)
       add(
         '插值跨度过大',
         '最长插值区间为 ' + timeLabel(c.maxGap) + '，超过一个采样周期。',
@@ -186,13 +206,14 @@ export function diagnose(a: Analysis) {
         'info',
       )
     if (a.source.bits) {
-      const top = 1 - 2 ** (1 - a.source.bits)
+      const top = 2 ** a.source.bits - 1
       let rails = 0,
         run = 0,
         longest = 0,
         prev = 0
-      for (const v of a.x) {
-        if (v === -1 || v === top) {
+      for (const x of a.x) {
+        const v = offsetCode(x, a.source.bits)
+        if (v === 0 || v === top) {
           rails++
           run = prev === v ? run + 1 : 1
           longest = Math.max(run, longest)

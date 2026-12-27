@@ -7,7 +7,6 @@ import {
   CircleCheck,
   FileSpreadsheet,
   Info,
-  UploadCloud,
   ArrowLeftRight,
   Download,
   FolderOpen,
@@ -38,7 +37,7 @@ import {
 import { cadenceSample, examples } from './cadenceExamples'
 import { type Source, type Params, hz, num, short, metric, winTypes, windowNames, defaults } from './dsp'
 import { Modal, Field, NumberBox, Select, Seg, Toggle, save, IconBtn } from './ui'
-declare const CAPTURE_SCRIPT: string
+import { workerURL } from './jobs'
 type Props = { file?: File; previous?: Source; add: (s: Source) => void; close: () => void; current: Params }
 type Selection = { file: File; fmt: Format; example: boolean; settings?: CaptureSettings }
 type Update = (update: Partial<CaptureSettings>) => void
@@ -46,10 +45,26 @@ const round = (v: number) => +v.toPrecision(12)
 const opts = (fields: Record<string, string>) => Object.entries(fields)
 const fileName = (c: FileInfo['channels'][number], info: FileInfo) =>
   info.channels.some((k) => k.id !== c.id && k.name === c.name) ? c.name + ' · 列 ' + (c.id + 1) : c.name
-function Preview({ view }: { view: InspectResult }) {
+function Preview({
+  view,
+  seek,
+  locked,
+}: {
+  view: InspectResult
+  seek: (position: number) => void
+  locked: boolean
+}) {
   const { points, trace, fs, n, meta, minimum, maximum } = view
   const { clockTime, clockValue, left, right, events, level, units } = trace
   const [pick, select] = useState(0)
+  const { start, flags } = view
+  const last = meta.count - points.length
+  const move = (position: number, index = 0) => {
+    if (locked) return
+    const next = Math.max(0, Math.min(last, position))
+    select(index)
+    if (next !== start) seek(next)
+  }
   const i0 = Math.min(pick, points.length - 1),
     focus = points[i0]
   const [table, expand] = useState(false)
@@ -128,7 +143,9 @@ function Preview({ view }: { view: InspectResult }) {
               {meta.clock}
             </span>
           )}
-          <em>前 {points.length} 点</em>
+          <em>
+            #{num(start)} – {num(start + points.length - 1)}
+          </em>
         </div>
         <svg
           role="img"
@@ -217,7 +234,7 @@ function Preview({ view }: { view: InspectResult }) {
         </svg>
         <footer>
           <span>
-            #{i0}　{timeLabel(focus.t, 7)}
+            #{num(start + i0)}　{timeLabel(focus.t, 7)}
           </span>
           <b>
             {short(focus.raw, 7)} {units}
@@ -225,6 +242,53 @@ function Preview({ view }: { view: InspectResult }) {
           <span>{metric(focus.v, 5)} FS</span>
         </footer>
       </div>
+      <fieldset className="capture-seek" aria-label="定位取样点" disabled={locked}>
+        <div>
+          <span>预览起点</span>
+          <NumberBox label="预览起点" value={start} min={0} max={last} step={1} change={move} />
+          <button disabled={!start} onClick={() => move(0)}>
+            开头
+          </button>
+          <button disabled={!start} onClick={() => move(start - points.length)}>
+            上一段
+          </button>
+          <button disabled={start === last} onClick={() => move(start + points.length)}>
+            下一段
+          </button>
+          <button
+            disabled={start === last && i0 === points.length - 1}
+            onClick={() => move(last, points.length - 1)}
+          >
+            末尾
+          </button>
+        </div>
+        <input
+          type="range"
+          aria-label="滑动预览"
+          className="scrub"
+          style={{ '--pct': (100 * start) / Math.max(1, last) + '%' } as React.CSSProperties}
+          title="仅移动预览，保留取样与分析范围"
+          min={0}
+          max={last}
+          value={start}
+          onChange={(e) => move(+e.target.value)}
+        />
+        {flags.length > 0 && (
+          <div>
+            {flags.map(({ index, title }) => (
+              <button
+                key={title}
+                onClick={() => {
+                  const left = Math.max(0, Math.min(index - Math.floor(points.length / 2), last))
+                  move(left, index - left)
+                }}
+              >
+                {title} #{num(index)}
+              </button>
+            ))}
+          </div>
+        )}
+      </fieldset>
       <div className="capture-rows">
         <div>
           <span>分析信号</span>
@@ -266,11 +330,11 @@ function Preview({ view }: { view: InspectResult }) {
         </div>
       ))}
       <button className="plain capture-more" aria-expanded={table} onClick={() => expand(!table)}>
-        查看前 {points.length} 个取样值
+        查看这 {points.length} 个取样值
         <ChevronDown />
       </button>
       {table && (
-        <div className="scroll-table tabular">
+        <div className="scroll-table tabular numeric">
           <table>
             <thead>
               <tr>
@@ -283,7 +347,7 @@ function Preview({ view }: { view: InspectResult }) {
             <tbody>
               {points.map(({ t, raw, v }, i) => (
                 <tr key={i}>
-                  <td>{i}</td>
+                  <td>{start + i}</td>
                   <td>{timeLabel(t, 7)}</td>
                   <td>{short(raw, 7)}</td>
                   <td>{metric(v, 6)}</td>
@@ -371,6 +435,9 @@ function Fields({
   const row = s.sampling === 'rows',
     grid = s.sampling === 'grid',
     edge = s.sampling === 'edge'
+  // A differential pair or an expanded bit map is more specific than its clock source.
+  const helpView =
+    s.mode === 'diff' ? 'diff' : isBits && manual ? 'bus' : edge ? 'edge' : digital ? 'bus' : undefined
   const ids = useIds(info, s)
   const indices = s.mapping.length ? s.mapping : indexedBits(info, s.index, s.bits)
   const grouped = info.buses.find((b) => b.complete && JSON.stringify(b.bits) === JSON.stringify(s.mapping))
@@ -398,7 +465,7 @@ function Fields({
     change({ clock, threshold: c.max > c.min ? round((c.max + c.min) / 2) : 0.5 })
   }
   return (
-    <section className="capture-fields">
+    <section className="capture-fields" data-manual-view={helpView}>
       <div className="capture-heading">
         <h3>
           <Waves />
@@ -771,6 +838,39 @@ function Fields({
   )
 }
 
+function WaveFolder() {
+  return (
+    <svg className="wave-folder" viewBox="0 0 118 78" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="cover-ink" x1="0" y1="0" x2="1" y2=".8">
+          <stop stopColor="#438aff" />
+          <stop offset="1" stopColor="#254ddd" />
+        </linearGradient>
+      </defs>
+      <g stroke="var(--trace-blue)" strokeWidth="2" strokeLinecap="round" opacity=".64">
+        <path d="M4 39H12M8 35V43M100 11H108M104 7V15" />
+        <circle cx="104" cy="57" r="2.5" />
+        <circle cx="23" cy="9" r="1.5" />
+      </g>
+      <ellipse cx="59" cy="70" rx="38" ry="4.5" fill="var(--blue)" opacity=".1" />
+      <path d="M24 27Q24 20 31 20H46L53 27H85Q92 27 92 34V59L27 60Z" fill="#86adfa" />
+      <g transform="rotate(-9 57 32)">
+        <rect x="35" y="9" width="48" height="49" rx="5" fill="#eff8ff" stroke="#becff9" />
+        <path d="M43 18H73M43 24H63" stroke="#8bb0f6" strokeWidth="3" strokeLinecap="round" />
+      </g>
+      <path d="M26 38Q25 33 31 33H88Q94 33 93 39L90 62Q89 68 82 68H37Q30 68 29 62Z" fill="url(#cover-ink)" />
+      <path d="M26 37Q26 33 31 33H88Q93 33 93 37" stroke="#99c7ff" strokeWidth="1.2" />
+      <path
+        d="M40 54H48V47H55V41H62V58H69V49H78"
+        stroke="white"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="78" cy="49" r="3" fill="#68f5da" />
+    </svg>
+  )
+}
 function QuickStart({ open }: { open: (s: Selection) => void }) {
   return (
     <div className="capture-intro">
@@ -849,6 +949,7 @@ export function ImportDialog({ file, previous, add, close, current }: Props) {
   const ref = useRef<HTMLInputElement>(null),
     worker = useRef<Worker | null>(null),
     revision = useRef(0),
+    position = useRef(0),
     body = useRef<HTMLDivElement>(null)
   const change: Update = (patch) => {
     if (s && Object.entries(patch).every(([key, value]) => s[key as keyof CaptureSettings] === value)) return
@@ -860,6 +961,7 @@ export function ImportDialog({ file, previous, add, close, current }: Props) {
   const read = (file: File) => open({ file, fmt, example: false })
   useEffect(() => {
     setInfo(undefined)
+    position.current = 0
     set(undefined)
     preview(undefined)
     error('')
@@ -869,7 +971,7 @@ export function ImportDialog({ file, previous, add, close, current }: Props) {
     if (scrollParent) scrollParent.scrollTop = 0
     if (!selection) return
     setFmt(selection.fmt)
-    const url = URL.createObjectURL(new Blob([CAPTURE_SCRIPT], { type: 'text/javascript' }))
+    const url = workerURL()
     let w: Worker
     try {
       w = new Worker(url)
@@ -895,6 +997,7 @@ export function ImportDialog({ file, previous, add, close, current }: Props) {
       }
       if (m.type === 'progress') load(m.pct)
       if (m.type === 'view') {
+        position.current = m.preview.start
         preview(m.preview)
         error('')
         wait(false)
@@ -922,7 +1025,10 @@ export function ImportDialog({ file, previous, add, close, current }: Props) {
   useEffect(() => {
     if (!info || !s) return
     const id = ++revision.current
-    const t = window.setTimeout(() => worker.current?.postMessage({ type: 'preview', id, settings: s }), 45)
+    const t = window.setTimeout(
+      () => worker.current?.postMessage({ type: 'preview', id, settings: s, start: position.current }),
+      45,
+    )
     return () => window.clearTimeout(t)
   }, [info, s])
   const loaded = !!info && !!s
@@ -938,7 +1044,7 @@ export function ImportDialog({ file, previous, add, close, current }: Props) {
     worker.current?.postMessage({ type: 'accept', id: revision.current })
   }
   return (
-    <Modal title="导入数据" close={close} wide>
+    <Modal title="导入数据" usage="import" close={close} wide icon={<FileSpreadsheet />}>
       <div
         className={'capture ' + (loaded ? 'has-data' : '')}
         ref={body}
@@ -1004,13 +1110,13 @@ export function ImportDialog({ file, previous, add, close, current }: Props) {
         </div>
         {!loaded && (
           <button className={'filedrop' + (drag ? ' over' : '')} onClick={choose}>
-            {busy ? <Activity /> : <UploadCloud />}
+            {busy ? <Activity /> : <WaveFolder />}
             <strong>{busy ? '正在解析 ' + selection?.file.name : '点击选择或拖入仿真数据'}</strong>
             {busy ? (
               <progress max="100" value={progress} />
             ) : (
               <span>
-                Spectre CSV、ViVA CSV / VCSV、TXT、TSV、DAT 或 MAT
+                Spectre CSV、ViVA CSV / VCSV、TXT、TSV、DAT、MAT
                 <br />
                 文本最大 256 MiB · 支持差分电压、码字与多位总线
               </span>
@@ -1051,7 +1157,11 @@ export function ImportDialog({ file, previous, add, close, current }: Props) {
                   )}
                 </div>
               ) : view ? (
-                <Preview view={view} />
+                <Preview
+                  view={view}
+                  locked={saving || pending}
+                  seek={(start) => worker.current?.postMessage({ type: 'seek', id: revision.current, start })}
+                />
               ) : (
                 <div className="capture-error">
                   <Activity />

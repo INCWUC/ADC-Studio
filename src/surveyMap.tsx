@@ -1,0 +1,443 @@
+import { memo, useMemo, useState, type CSSProperties } from 'react'
+import { ChartScatter, Check, ChevronDown } from 'lucide-react'
+import { clamp, hz, short } from './dsp'
+import { Seg, Select, useSize, useToolState } from './ui'
+import {
+  color,
+  description,
+  families,
+  displayFamily,
+  papers,
+  dimensions,
+  quantity,
+  rate,
+  units,
+  interval,
+  presets,
+  convertUnit,
+  type Bounds,
+  type Dimension,
+  type Family,
+  type Paper,
+} from './survey'
+
+type Ranges = Record<Dimension, Bounds>
+
+function RangeFilter({
+  dimension: d,
+  value,
+  change,
+}: {
+  dimension: Dimension
+  value: Bounds
+  change: (r: Bounds) => void
+}) {
+  const label = quantity[d]
+  const choices = presets(d)
+  const available = units(d)
+  const { low, high, error, active } = interval(value)
+  const selected = value.custom
+    ? -1
+    : choices.findIndex((r) => {
+        const other = interval(r)
+        return active === other.active && low === other.low && high === other.high
+      })
+  const limits = (r: Bounds, i: number): [number, string] => [
+    i,
+    i === 0
+      ? '不限'
+      : (!r.min ? '≤ ' + r.max : !r.max ? '≥ ' + r.min : r.min + '–' + r.max) + ' ' + available[r.unit],
+  ]
+  const field = (key: 'min' | 'max', name: string) => (
+    <input
+      inputMode="decimal"
+      placeholder={name}
+      aria-label={label + name}
+      value={value[key]}
+      aria-invalid={!!error}
+      aria-describedby={error ? 'error-' + d : undefined}
+      onChange={(e) => change({ ...value, custom: true, [key]: e.target.value })}
+    />
+  )
+  return (
+    <div role="group" className="survey-range" aria-label={label} data-custom={selected < 0}>
+      <b>{label}</b>
+      <Select
+        label={label + '范围'}
+        items={[...choices.map(limits), [-1, '自定义']]}
+        value={selected}
+        change={(i) => change(i < 0 ? { ...value, custom: true } : choices[i])}
+      />
+      <div className={'range-bounds' + (error ? ' invalid' : active ? ' active' : '')}>
+        {field('min', '下限')}
+        <span>–</span>
+        {field('max', '上限')}
+        <Select
+          label={label + '单位'}
+          items={available.map((label, i) => [i, label] as [number, string])}
+          value={value.unit}
+          change={(unit) => change(convertUnit(value, unit))}
+        />
+      </div>
+      {error && (
+        <span role="alert" id={'error-' + d}>
+          {label}
+          {error}
+        </span>
+      )}
+    </div>
+  )
+}
+export function RangeFilters({ ranges, update }: { ranges: Ranges; update: (v: Ranges) => void }) {
+  return (
+    <div className="survey-ranges">
+      {dimensions.map((d) => (
+        <RangeFilter key={d} dimension={d} value={ranges[d]} change={(v) => update({ ...ranges, [d]: v })} />
+      ))}
+    </div>
+  )
+}
+
+const common: Family[] = ['SS', 'SAR', 'NS-SAR', 'Pipeline', 'ΣΔ', 'Flash', 'VCO', 'TI', '其他']
+const extra = families.filter((tag) => !common.includes(tag))
+
+export function FamilyFilters({
+  active,
+  select,
+  all,
+  match,
+}: {
+  active: Family[]
+  select: (v: Family[]) => void
+  all: boolean
+  match: (v: boolean) => void
+}) {
+  const [more, expand] = useState(false)
+  const button = (tag: Family) => {
+    const on = active.includes(tag)
+    return (
+      <button
+        key={tag}
+        className={!more && !on && ['Flash', 'TI', 'VCO', '其他'].includes(tag) ? 'map-secondary' : undefined}
+        title={description(tag)}
+        aria-pressed={on}
+        style={{ '--family': color(tag) } as CSSProperties}
+        onClick={() => select(on ? active.filter((t) => t !== tag) : [...active, tag])}
+      >
+        {on ? <Check aria-hidden="true" /> : <i />}
+        {tag}
+      </button>
+    )
+  }
+  return (
+    <div className="map-keys" role="group" aria-label="按架构筛选">
+      <b>ADC 类型</b>
+      <button aria-pressed={!active.length} onClick={() => select([])}>
+        全部
+      </button>
+      {common.map(button)}
+      {extra.filter((tag) => more || active.includes(tag)).map(button)}
+      <button className="map-more" aria-expanded={more} onClick={() => expand(!more)}>
+        {more ? '收起' : '更多'}
+        <ChevronDown aria-hidden="true" />
+      </button>
+      {active.length > 1 ? (
+        <Select
+          label="类型匹配方式"
+          value={all ? 'all' : 'any'}
+          items={[
+            ['any', '任一类型'],
+            ['all', '同时满足'],
+          ]}
+          change={(v) => match(v === 'all')}
+        />
+      ) : (
+        <span>可多选</span>
+      )}
+    </div>
+  )
+}
+
+type Axis = 'sndr' | 'power' | 'walden' | 'schreier'
+const axisLabels: Record<Axis, string> = {
+  sndr: 'SNDR HF (dB)',
+  power: '功耗 (mW)',
+  walden: 'Walden (fJ/step)',
+  schreier: 'Schreier (dB)',
+}
+
+// Compute the scales once for the complete plottable survey. Changing a filter
+// must never shift a work point or move the grid underneath the selection.
+function scales(axis: Axis, xAxis: Dimension, W: number, H: number) {
+  const log = axis === 'power' || axis === 'walden'
+  const value = (p: Paper) => p[axis]! * (axis === 'power' ? 1e3 : 1)
+  const rows = papers.filter((p) => p[axis] !== null && p[xAxis]! > 0 && (!log || value(p) > 0))
+  const transform = (p: Paper) => (log ? Math.log10(value(p)) : value(p))
+  const ys = rows.map(transform)
+  const xs = papers.filter((p) => p[xAxis]! > 0).map((p) => Math.log10(p[xAxis]!))
+  const floor = Math.min(...ys),
+    ceil = Math.max(...ys)
+  const unit = log ? 1 : Math.max(1, Math.ceil((ceil - floor) / 6 / 5) * 5)
+  const lo = Math.floor(floor / unit) * unit,
+    hi = Math.max(lo + unit, Math.ceil(ceil / unit) * unit)
+  const step = log && hi - lo > 7 ? 2 : unit
+  const xLo = Math.floor(Math.min(...xs)),
+    xHi = Math.max(xLo + 1, Math.ceil(Math.max(...xs)))
+  const L = W < 470 ? 40 : 55,
+    R = W - 21,
+    T = 27,
+    B = H - 42
+  const x = (v: number) => L + clamp((Math.log10(v) - xLo) / (xHi - xLo), 0, 1) * (R - L)
+  const y = (v: number) => B - ((v - lo) / (hi - lo)) * (B - T)
+  const xTicks = Array.from({ length: xHi - xLo + 1 }, (_, i) => 10 ** (i + xLo))
+  const yTicks = Array.from({ length: 1 + Math.floor((hi - lo) / step) }, (_, i) => lo + i * step)
+  const dots = rows.map((p) => ({ p, cx: x(p[xAxis]!), cy: y(transform(p)) }))
+  return { dots, value, log, L, R, T, B, x, y, xTicks, yTicks }
+}
+type Dot = ReturnType<typeof scales>['dots'][number]
+
+const DotLayer = memo(function DotLayer({
+  dots,
+  active,
+  lit,
+  filtered,
+  small,
+  show,
+  point,
+}: {
+  dots: Dot[]
+  active: Family[]
+  lit: boolean
+  filtered: boolean
+  small: boolean
+  show: (p: Paper) => void
+  point: (dot: Dot | null) => void
+}) {
+  const highlight = filtered && lit
+  const r = lit ? (small ? 3.3 : 4.2) + (highlight ? (dots.length < 50 ? 1.5 : 0.5) : 0) : small ? 2.3 : 3.1
+  return (
+    <g
+      className={lit ? 'map-lit' : 'map-muted'}
+      stroke={lit ? 'var(--paper)' : 'none'}
+      strokeWidth={highlight ? 1.1 : 0.7}
+      fill={lit ? undefined : 'var(--quiet)'}
+      pointerEvents={lit ? 'auto' : 'none'}
+    >
+      {dots.map((dot) => {
+        const { p, cx, cy } = dot
+        const ink = lit ? color(displayFamily(p, active)) : undefined
+        return (
+          <circle
+            key={p.index}
+            data-record={p.index}
+            cx={cx}
+            cy={cy}
+            r={r}
+            fill={ink}
+            onMouseEnter={lit ? () => point(dot) : undefined}
+            onMouseLeave={lit ? () => point(null) : undefined}
+            onClick={
+              lit
+                ? () => {
+                    point(null)
+                    show(p)
+                  }
+                : undefined
+            }
+          />
+        )
+      })}
+    </g>
+  )
+})
+
+function tick(v: number) {
+  return v >= 1e12 ? short(v / 1e12) + ' T' : hz(v).replace('Hz', '').trim()
+}
+
+export function Scatter({
+  list,
+  active,
+  ranges,
+  show,
+}: {
+  list: Paper[]
+  active: Family[]
+  ranges: Ranges
+  show: (p: Paper) => void
+}) {
+  const [axis, change] = useToolState<Axis>('map-y', 'sndr')
+  const [xAxis, setX] = useToolState<Dimension>('map-x', 'bw')
+  const [holder, { width, height }] = useSize<HTMLDivElement>()
+  const [hover, point] = useState<Dot | null>(null)
+  const W = width || 850,
+    H = height || 380,
+    small = W < 470
+  const { dots, value, log, L, R, T, B, x, y, xTicks, yTicks } = useMemo(
+    () => scales(axis, xAxis, W, H),
+    [axis, xAxis, W, H],
+  )
+  const { lit, muted } = useMemo(() => {
+    const matches = new Set(list)
+    const lit: Dot[] = [],
+      muted: Dot[] = []
+    for (const dot of dots) (matches.has(dot.p) ? lit : muted).push(dot)
+    return { lit, muted }
+  }, [dots, list])
+  const filtered =
+    list.length !== papers.length || !!active.length || dimensions.some((d) => interval(ranges[d]).active)
+  const missing = list.length - lit.length
+  const invalid = dimensions.some((d) => interval(ranges[d]).error)
+  const band = interval(ranges[xAxis])
+  const left = x(band.low),
+    right = x(band.high)
+  const name = axisLabels[axis].split(' (')[0]
+  const stats = '匹配 ' + list.length + ' 条 · ' + (filtered ? '点亮 ' : '绘制 ') + lit.length + ' 个点'
+  const cross = hover && lit.includes(hover) ? hover : null
+  const layer = { active, filtered, small, show, point }
+  return (
+    <section className="card panel map-panel">
+      <header>
+        <h3>
+          <ChartScatter />
+          性能分布
+        </h3>
+        <div className="map-stats" role="status">
+          <span>
+            匹配 <b>{list.length}</b> 条
+          </span>
+          <span>
+            {filtered ? '点亮' : '绘制'} <b>{lit.length}</b> 个点
+          </span>
+          {missing > 0 && (
+            <span>
+              {missing} 条缺少{(name === '功耗' ? '' : ' ') + name}
+            </span>
+          )}
+        </div>
+
+        <div className="map-axes">
+          <Seg<Dimension>
+            active={xAxis}
+            set={setX}
+            items={[
+              ['bw', '带宽'],
+              ['fs', '采样率'],
+            ]}
+          />
+          <Select
+            label="纵轴"
+            value={axis}
+            change={change}
+            items={(Object.keys(axisLabels) as Axis[]).map((k) => [k, axisLabels[k]] as [Axis, string])}
+          />
+        </div>
+      </header>
+      <div className="scatter" ref={holder} data-filtered={filtered}>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          fontSize={small ? 10.5 : 12}
+          fill="var(--muted)"
+          onMouseLeave={() => point(null)}
+          aria-label="ADC 性能散点图"
+          role="img"
+        >
+          <desc>
+            {quantity[xAxis]}与{name}，{stats}。点选彩色圆点查看详情，也可在下方文献记录中查看。
+          </desc>
+          <text x={L} y="11">
+            {axisLabels[axis]}
+          </text>
+          {xTicks.map((t, j) => (
+            <g key={t}>
+              <path d={`M${x(t)} ${T}V${B}`} stroke="var(--grid)" opacity=".8" strokeDasharray="4 4" />
+              {(W >= 600 || j % 2 === 0) && (
+                <text x={x(t)} y={B + 19} textAnchor="middle">
+                  {tick(t)}
+                </text>
+              )}
+            </g>
+          ))}
+          {yTicks.map((v) => (
+            <g key={v}>
+              <path d={`M${L} ${y(v)}H${R}`} stroke="var(--grid)" strokeDasharray="4 4" />
+              <text textAnchor="end" x={L - 9} y={y(v) + 4}>
+                {log ? '1e' + v : v}
+              </text>
+            </g>
+          ))}
+          <text textAnchor="middle" x={(R + L) / 2} y={H - 2}>
+            {xAxis === 'bw' ? '信号带宽 (Hz · 对数)' : '采样速度 (S/s · 对数)'}
+          </text>
+          {band.active && !invalid && band.high >= xTicks[0] && band.low <= xTicks.at(-1)! && (
+            <g className="map-band" fill="var(--accent)">
+              <rect x={left} width={right - left} y={T} height={B - T} opacity=".08" />
+              <path
+                d={`M${left} ${T}V${B}M${right} ${T}V${B}`}
+                stroke="var(--accent)"
+                opacity=".65"
+                strokeDasharray="4 3"
+              />
+            </g>
+          )}
+          <DotLayer {...layer} dots={muted} lit={false} />
+          {filtered && lit.length <= 50 && (
+            <g pointerEvents="none" fill="none" strokeWidth="1.5" opacity=".55">
+              {lit.map(({ p, cx, cy }) => (
+                <circle
+                  key={p.index}
+                  cx={cx}
+                  cy={cy}
+                  r={small ? 7 : 9}
+                  stroke={color(displayFamily(p, active))}
+                />
+              ))}
+            </g>
+          )}
+          <DotLayer {...layer} dots={lit} lit />
+          {cross && (
+            <g pointerEvents="none">
+              <path
+                d={`M${L} ${cross.cy}H${cross.cx}V${B}`}
+                fill="none"
+                stroke="var(--muted)"
+                opacity=".8"
+                strokeDasharray="4 4"
+              />
+              <circle cx={cross.cx} cy={cross.cy} r="8" stroke="var(--ink)" strokeWidth="1.5" fill="none" />
+            </g>
+          )}
+        </svg>
+        {!lit.length && (
+          <div className="scatter-empty">
+            {invalid
+              ? '请修正筛选范围'
+              : list.length
+                ? '匹配记录缺少当前指标，可切换纵轴查看'
+                : '没有匹配的记录，可放宽筛选条件'}
+          </div>
+        )}
+        {cross && (
+          <div
+            className="scatter-tip"
+            style={{
+              left: clamp(cross.cx - 130, 0, Math.max(W - 260, 0)),
+              ...(cross.cy < H / 2 ? { top: cross.cy + 12 } : { bottom: H - cross.cy + 12 }),
+            }}
+          >
+            <strong>
+              {cross.p.year} {cross.p.venue} · {cross.p.arch}
+            </strong>
+            <span>{cross.p.title}</span>
+            <b>
+              采样 {rate(cross.p.fs!)}　·　带宽 {hz(cross.p.bw!)}
+            </b>
+            <b>
+              {axisLabels[axis]}　{short(value(cross.p), 5)}
+            </b>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}

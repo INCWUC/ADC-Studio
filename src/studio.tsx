@@ -1,20 +1,18 @@
-import React, { useState, useRef, useMemo } from 'react'
+import React, { useEffect, useState, useRef, useMemo } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
   ChartNoAxesCombined,
-  CircuitBoard,
   Download,
   Grid2X2,
   Info,
   Orbit,
   SlidersHorizontal,
   Sparkles,
-  Waves,
-  Waypoints,
 } from 'lucide-react'
 import {
   type Notify,
+  prepareTool,
   useToolState,
   Panel,
   Select,
@@ -27,29 +25,34 @@ import {
   save,
   saveCSV,
 } from './ui'
-import {
-  type RootPoint,
-  closedLoopNTF,
-  ntfResponse,
-  ntfPower,
-  simulate,
-  loops,
-  simDefault,
-  type Sim,
-} from './models'
-import { type Source, analyze, hz, short, metric, clamp, tau, dbp } from './dsp'
+import { type RootPoint, closedLoopNTF, ntfResponse, ntfPower } from './models'
+import { type Source, analyze, num, short, metric, clamp, tau, dbp } from './dsp'
 import { Plot, minMax } from './charts'
 import { Spectrum } from './spectrum'
-type Props = { id: string; notify: Notify; add: (s: Source) => void }
+import { useJob } from './jobs'
+import { defaultSar } from './sarCore'
+import {
+  defaultLoop,
+  ntfExperiment,
+  designPreset as preset,
+  gains,
+  leaks,
+  scanPoints,
+  simulateLoop,
+  loopArray,
+  type ScanRow,
+  type LoopConfig,
+} from './nsLoop'
+import { NsLab, Controls } from './nsLab'
+type Props = {
+  id: string
+  notify: Notify
+  add: (s: Source, destination?: string) => void
+  current: ReturnType<typeof analyze>
+}
 const origin = { re: 0, im: 0 }
 const root = (re: number, im = 0) => ({ re, im })
 const osrs = [2, 4, 8, 16, 32, 64, 128].map((n) => [n, n + '×'] as [number, string])
-function preset(order: number) {
-  const zeros = Array.from({ length: order }, () => root(1))
-  const poles =
-    order === 1 ? [root(0.25)] : [root(0.38, 0.36), root(0.38, -0.36), ...(order === 3 ? [root(0.18)] : [])]
-  return { zeros, poles }
-}
 function polynomial(p: number[]) {
   return p.reduce(
     (s, b, i) =>
@@ -289,7 +292,11 @@ function NTF({ notify, add }: Props) {
               onClick={() =>
                 save(
                   'ntf.json',
-                  JSON.stringify({ osr, bits, ...r, numerator: resp.num, denominator: resp.den }, null, 2),
+                  JSON.stringify(
+                    { osr, bits, stim, ...r, numerator: resp.num, denominator: resp.den },
+                    null,
+                    2,
+                  ),
                   'application/json',
                 )
               }
@@ -425,6 +432,21 @@ function NTF({ notify, add }: Props) {
             change={stimulus}
           />
         </Panel>
+        <Panel title="逐拍验证">
+          <button
+            className="button primary full-btn"
+            disabled={!stable || bits < 4 || bits > 14}
+            onClick={() => {
+              prepareTool('ns-design', defaultLoop, () => ntfExperiment(r, bits, osr, stim))
+              location.hash = 'ns'
+            }}
+          >
+            送入架构仿真 <ArrowRight />
+          </button>
+          <p className="small-note">
+            以当前零极点、OSR 和激励新建独立二进制闭环，替换上次仿真配置。支持 4–14 bit 和单位圆内的极点。
+          </p>
+        </Panel>
         <Panel title="极点搜索" icon={<Sparkles />}>
           <Range label="峰值上限" min={1.1} max={6} step={0.1} value={bound} change={cap} />
           <button className="button primary full-btn" onClick={auto}>
@@ -439,409 +461,233 @@ function NTF({ notify, add }: Props) {
   )
 }
 
-const descriptions: Record<Sim['loop'], string> = {
-  SAR: '无反馈。每个采样周期完成从最高位到最低位的逐次试探，输出量化区间的中点码。',
-  EF1: '一阶误差反馈，反馈项为 g × r[n−1]，g = G × (1 − 泄漏)。理想 NTF = 1 − g z⁻¹。',
-  EF2: '二阶误差反馈，反馈项为 2g × r[n−1] − g² × r[n−2]，g = G × (1 − 泄漏)。理想 NTF = (1 − g z⁻¹)²。',
-  EF3: '三阶误差反馈，反馈项为 3g × r[n−1] − 3g² × r[n−2] + g³ × r[n−3]，g = G × (1 − 泄漏)。理想 NTF = (1 − g z⁻¹)³。超量程可能引起发散，反馈量绝对值限制在 32 FS，仅用于诊断。',
-  CIFF: '积分状态 s[n+1] = (1 − 泄漏) × s[n] + x[n] − yDAC[n]。比较器前馈输入为 x + Gs，理想 NTF = (1 − a z⁻¹) / (1 − (a − G) z⁻¹)，其中 a = 1 − 泄漏。',
-  Passive:
-    '无源衰减等效模型，一阶残差反馈系数 g = G × α × (1 − 泄漏)。用于观察电荷共享衰减，不包含采样热噪声或开关寄生。',
+// The legend and every cell use the same piecewise sRGB scale.
+const heatRamp = ['#d8f5f6', '#90dbec', '#509cf1', '#2f66d3', '#253ead']
+function heatColor(frac: number) {
+  const n = frac * (heatRamp.length - 1)
+  const i = Math.min(Math.floor(n), heatRamp.length - 2)
+  return {
+    backgroundColor: `color-mix(in srgb, ${heatRamp[i + 1]} ${(n - i) * 100}%, ${heatRamp[i]})`,
+    color: frac >= 0.688 ? '#fff' : frac > 0.57 ? '#010409' : '#082044',
+  }
 }
-function ExperimentControls({
-  p,
-  set,
-  reset,
-  seed = false,
-  sweep = false,
-}: {
-  p: Sim
-  set: (p: Sim) => void
-  reset: () => void
-  seed?: boolean
-  sweep?: boolean
-}) {
-  return (
-    <div className="tool-controls">
-      <Panel title="转换器参数" icon={<SlidersHorizontal />} reset={reset}>
-        <Field label="架构">
-          <Select
-            label="架构"
-            items={sweep ? loops.slice(1) : loops}
-            value={p.loop}
-            change={(loop) => set({ ...p, loop })}
-          />
-        </Field>
-        <Field label="采样频率">
-          <NumberBox
-            label="采样频率"
-            value={p.fs / 1e6}
-            min={0.000001}
-            max={1e4}
-            unit="MHz"
-            change={(fs) => set({ ...p, fs: fs * 1e6 })}
-          />
-        </Field>
-        <Field label="过采样率 OSR">
-          <Select label="过采样率 OSR" items={osrs} value={p.osr} change={(osr) => set({ ...p, osr })} />
-        </Field>
-        <Range
-          label="SAR 位数"
-          min={4}
-          max={14}
-          value={p.bits}
-          unit="bit"
-          change={(bits) => set({ ...p, bits })}
-        />
-        <Range
-          label="输入幅度"
-          min={-36}
-          max={-0.5}
-          step={0.5}
-          unit="dBFS"
-          value={p.level}
-          change={(level) => set({ ...p, level })}
-        />
-      </Panel>
-      <Panel title="环路与非理想项" icon={<Waypoints />}>
-        {p.loop !== 'SAR' && !sweep && (
-          <>
-            <Range
-              label="反馈增益 G"
-              min={0}
-              max={p.loop === 'EF2' ? 1.03 : 1.2}
-              value={p.gain}
-              step={0.01}
-              change={(gain) => set({ ...p, gain })}
-            />
-            <Range
-              label="环路泄漏"
-              min={0}
-              max={30}
-              value={+(p.leak * 100).toFixed(3)}
-              unit="%"
-              step={0.5}
-              change={(l) => set({ ...p, leak: l / 100 })}
-            />
-          </>
-        )}
-        {p.loop === 'Passive' && (
-          <Range
-            label="共享系数 α"
-            min={0.1}
-            max={1}
-            value={p.alpha}
-            step={0.01}
-            change={(alpha) => set({ ...p, alpha })}
-          />
-        )}
-        <Range
-          label="比较器噪声"
-          min={0}
-          max={0.5}
-          step={0.005}
-          value={p.noise}
-          unit="LSB"
-          change={(noise) => set({ ...p, noise })}
-        />
-        <Range
-          label="单位电容失配 σ"
-          min={0}
-          max={3}
-          value={p.cap}
-          step={0.05}
-          unit="%"
-          change={(cap) => set({ ...p, cap })}
-        />
-        {seed && (
-          <Field label="随机种子">
-            <NumberBox
-              label="随机种子"
-              min={1}
-              max={1e7}
-              step={1}
-              value={p.seed}
-              change={(s) => set({ ...p, seed: s })}
-            />
-          </Field>
-        )}
-        <p className="small-note">
-          更改参数后自动重算。每次转换共用一个比较器输入偏差样本，DAC 失配在单次实验中保持固定。
-        </p>
-      </Panel>
-    </div>
-  )
-}
-function Experiment({ id, add, notify }: Props) {
-  const error = id === 'error'
-  const init = error ? { ...simDefault, noise: 0.08, leak: 0.055, cap: 1 } : simDefault
-  const [p, set] = useToolState<Sim>(id + '-sim', init),
-    [band, zoom] = useToolState(id + '-band', false),
-    [overlay, contrast] = useToolState(id + '-reference', true)
-  const result = useMemo(() => simulate(p), [p]),
-    a = useMemo(() => analyze(result.source, result.source.params), [result])
-  const ref = useMemo(() => {
-    const ideal = error ? { ...p, noise: 0, cap: 0, leak: 0, gain: 1 } : { ...p, loop: 'SAR' as const }
-    const s = simulate(ideal).source
-    return analyze(s, s.params)
-  }, [p, error])
-  const delta = a.sndr - ref.sndr
-  const desc = error ? '同架构无误差参考' : '普通 SAR 对照'
-  const [low, high] = minMax(result.state)
-  return (
-    <div className="tool-layout">
-      <div className="tool-main">
-        <Stats
-          items={[
-            ['带内 SNDR', metric(a.sndr), 'dB'],
-            ['有效位数', metric(a.enob), 'bit'],
-            ['相对参考', Number.isFinite(delta) ? (delta > 0 ? '+' : '') + metric(delta) : '—', 'dB'],
-            ['输入频率', hz(a.tones[0].freq, 4)],
-          ]}
-        />
-        {result.clips > 0 && (
-          <div className="hint warning">
-            <AlertTriangle />
-            {numText(result.clips)} 个样本超量程，指标含削顶误差。请降低输入幅度或调整环路参数。
-          </div>
-        )}
-        <Spectrum
-          id="loop"
-          a={a}
-          compare={overlay ? ref : undefined}
-          markers={false}
-          floor={false}
-          band={band}
-          notify={notify}
-        />
-        <div className="card studio-actions">
-          <Toggle name="仅看带内" checked={band} change={zoom} />
-          <Toggle name={desc} checked={overlay} change={contrast} />
-          <button className="button primary sm" onClick={() => add(result.source)}>
-            送入频谱分析
-            <ArrowRight />
-          </button>
-        </div>
-        <Panel
-          title="模型说明"
-          icon={<CircuitBoard />}
-          action={
-            <button
-              className="plain"
-              onClick={() =>
-                save(
-                  'ns_sar_model.json',
-                  JSON.stringify(
-                    {
-                      config: p,
-                      fs: p.fs,
-                      fin: a.tones[0].freq,
-                      n: a.p.n,
-                      overloads: result.clips,
-                      sndr: a.sndr,
-                      reference: ref.sndr,
-                    },
-                    null,
-                    2,
-                  ),
-                  'application/json',
-                )
-              }
-            >
-              <Download />
-              导出参数
-            </button>
-          }
-        >
-          <div className="card-text">
-            <p>{descriptions[p.loop]}</p>
-            <p>
-              残差 r 定义为未加比较噪声的量化器输入减实际 DAC
-              反馈值。每次试探使用失配后的权重，数字输出按理想位权重构。参考曲线为{desc}，SNDR 为{' '}
-              {metric(ref.sndr)} dB。
-            </p>
-            <p>
-              模型丢弃 256 个启动样本，之后取 16,384 点，单音相干采样、矩形窗。反馈量范围为 {short(low)} 至{' '}
-              {short(high)} LSB。行为模型不代表具体芯片或晶体管级实测。
-            </p>
-          </div>
-        </Panel>
-        <Panel
-          title="内部节点"
-          icon={<Waves />}
-          action={
-            <button
-              className="plain"
-              onClick={() =>
-                saveCSV('loop_state.csv', [
-                  ['n', 'output', 'residue_LSB', 'feedback_LSB'],
-                  ...Array.from(result.state, (x, i) => [i, a.x[i], result.residual[i], x]),
-                ])
-              }
-            >
-              <Download />
-              完整码流
-            </button>
-          }
-        >
-          <Plot
-            lines={[
-              { y: result.residual.slice(0, 128), label: '残差' },
-              { y: result.state.slice(0, 128), label: '反馈' },
-            ]}
-            xLabel="样本序号"
-            yLabel="幅度 (LSB)"
-          />
-        </Panel>
-      </div>
-      <ExperimentControls
-        p={p}
-        set={(x) => set(x.loop === 'EF2' ? { ...x, gain: Math.min(1.03, x.gain) } : x)}
-        reset={() => set(init)}
-        seed
-      />
-    </div>
-  )
-}
-function numText(x: number) {
-  return x.toLocaleString('en-US')
-}
-const gains = Array.from({ length: 11 }, (_, i) => 0.6 + 0.04 * i)
-const leaks = Array.from({ length: 9 }, (_, i) => (8 - i) * 0.025)
 function Sweep({ add }: Props) {
-  const [p, set] = useToolState<Sim>('sweep-config', { ...simDefault, loop: 'CIFF' }),
-    [spot, pick] = useToolState<number | undefined>('sweep-point', undefined)
-  const { list, best, low, high } = useMemo(() => {
-    const list = leaks.flatMap((leak) =>
-      gains.map((gain) => {
-        const run = simulate({ ...p, leak, gain }, 4096)
-        const a = analyze(run.source, run.source.params)
-        return { gain, leak, score: a.sndr, clips: run.clips }
-      }),
+  const [design, set] = useToolState('ns-design', defaultLoop)
+  const [sar] = useToolState('sar-lab', defaultSar)
+  const fallback = design.loop === 'SAR' || design.loop === 'Custom'
+  const p = useMemo<LoopConfig>(() => (fallback ? { ...design, loop: 'CIFF' } : design), [design])
+  const a = useMemo(() => loopArray(p, sar), [p, sar])
+  const job = useJob()
+  const cases = useMemo(() => scanPoints(p, 'grid'), [p])
+  const [list, keep] = useState<ScanRow[]>([])
+  const [spot, pick] = useState<number>()
+  const [again, restart] = useState(0)
+  useEffect(() => {
+    keep([])
+    pick(undefined)
+    const timer = window.setTimeout(
+      () =>
+        job.run({ type: 'loop-scan', mode: 'grid', p, sar }, (m) => {
+          if (m.type === 'scan-row') keep((r) => [...r, m.row])
+        }),
+      90,
     )
-    const valid = list.filter((x) => !x.clips && Number.isFinite(x.score))
-    const values = valid.map((x) => x.score)
-    const low = Math.min(...values),
-      high = Math.max(...values)
-    const best = list.findIndex((o) => o.score === high && !o.clips)
-    return { list, best, low, high }
-  }, [p])
-  const focus = spot ?? Math.max(0, best),
-    c = list[focus]
+    return () => {
+      clearTimeout(timer)
+      job.cancel()
+    }
+  }, [p, sar, again])
+  const valid = list.flatMap((v) => (!v.error && v.sndr !== undefined ? [v.sndr] : []))
+  const high = Math.max(...valid),
+    low = Math.min(...valid)
+  const best = list.findIndex((v) => !v.error && v.sndr === high)
+  const focus = spot ?? Math.max(0, best)
+  const c = cases[focus].p
+  const selected = list[focus]
+  const apply = () => {
+    set(c)
+    location.hash = 'ns'
+  }
   return (
-    <div className="tool-layout">
-      <div className="tool-main">
-        <Stats
-          items={[
-            ['最高有效 SNDR', metric(high), 'dB'],
-            ['选中增益 G', metric(c.gain)],
-            ['选中泄漏', short(c.leak * 100, 1), '%'],
-            ['选中 SNDR', metric(c.score), 'dB'],
-          ]}
-        />
-        <Panel
-          title="SNDR 热力图"
-          icon={<Grid2X2 />}
-          action={
-            <button
-              className="plain"
-              onClick={() =>
-                saveCSV('sweep.csv', [
-                  ['loop', 'G', 'leak', 'sndr_dB', 'clips', 'seed'],
-                  ...list.map((o) => [p.loop, o.gain, o.leak, o.score, o.clips, p.seed]),
-                ])
-              }
-            >
-              <Download />
-              导出 99 点
-            </button>
-          }
-        >
-          <div className="heat-label">环路泄漏 (%)</div>
-          <div className="heat-scroll">
-            <div className="heat-table">
-              {leaks.map((l, k) => (
-                <React.Fragment key={l}>
-                  <span>{short(l * 100, 1)}</span>
-                  {gains.map((g, j) => {
-                    const i = k * gains.length + j,
-                      cell = list[i],
-                      frac = (cell.score - low) / (high - low || 1)
-                    const valid = Number.isFinite(cell.score) && !cell.clips
-                    return (
-                      <button
-                        key={j}
-                        onClick={() => pick(i)}
-                        className={focus === i ? 'active' : ''}
-                        aria-pressed={focus === i}
-                        aria-label={'增益 ' + metric(g) + ' 泄漏 ' + short(l * 100) + '%'}
-                        title={'G = ' + metric(g) + ' · ' + metric(cell.score) + ' dB'}
-                        style={{
-                          color: valid && frac > 0.65 ? 'white' : '#1a3e62',
-                          backgroundColor: valid
-                            ? 'hsl(' + (185 + frac * 43) + ' 85% ' + (95 - 48 * frac) + '%)'
-                            : '#f1efef',
-                        }}
-                      >
-                        {valid ? metric(cell.score, 1) : '—'}
-                      </button>
-                    )
-                  })}
-                </React.Fragment>
-              ))}
-              <span />
-              {gains.map((g) => (
-                <span key={g}>{metric(g)}</span>
-              ))}
-            </div>
-          </div>
-          <div className="heat-foot">反馈增益 G</div>
-          <div className="inline-actions">
-            <div className="gradient-key">
-              {metric(low, 1)} <div /> {metric(high, 1)} dB
-            </div>
-            <button className="button sm" disabled={best < 0} onClick={() => pick(best)}>
-              定位最佳点
-            </button>
-          </div>
-        </Panel>
-        <div className="card studio-actions">
-          <span>
-            G = {metric(c.gain)}　·　泄漏 {short(c.leak * 100, 1)}%　·　
-            {c.clips ? '过载 ' + c.clips + ' 点' : metric(c.score) + ' dB'}
-          </span>
-          <button
-            className="button sm primary"
-            onClick={() => add(simulate({ ...p, gain: c.gain, leak: c.leak }, 4096).source)}
+    <div className="lab sar-lab">
+      <div className="tool-layout">
+        <div className="tool-main">
+          <Stats
+            items={[
+              ['最高有效 SNDR', metric(high), 'dB'],
+              ['选中增益 G', metric(c.gain)],
+              ['选中泄漏', short(c.leak * 100, 1), '%'],
+              ['选中 SNDR', metric(selected?.sndr ?? NaN), 'dB'],
+            ]}
+          />
+          <Panel
+            title="SNDR 热力图"
+            icon={<Grid2X2 />}
+            action={
+              <button
+                className="plain"
+                disabled={!list.length}
+                onClick={() =>
+                  saveCSV('sweep.csv', [
+                    [
+                      'loop',
+                      'G',
+                      'leak',
+                      'sndr_dB',
+                      'clips',
+                      'seed',
+                      'fs_Hz',
+                      'fin_Hz',
+                      'OSR',
+                      'n',
+                      'limited',
+                      'rail',
+                      'status',
+                    ],
+                    ...list.map((v, i) => [
+                      p.loop,
+                      cases[i].p.gain,
+                      cases[i].p.leak,
+                      Number.isFinite(v.sndr) ? v.sndr : '',
+                      v.clips,
+                      p.seed,
+                      a.c.fs * 1e6,
+                      v.fin,
+                      p.osr,
+                      p.n,
+                      v.limited,
+                      v.rail,
+                      v.error,
+                    ]),
+                  ])
+                }
+              >
+                <Download />
+                导出 {list.length} 点
+              </button>
+            }
           >
-            查看所选频谱
-            <ArrowRight />
-          </button>
+            <div className="heat-label">环路泄漏 (%)</div>
+            <div className="heat-scroll">
+              <div className="heat-table">
+                {leaks.map((l, k) => (
+                  <React.Fragment key={l}>
+                    <span>{short(l * 100, 1)}</span>
+                    {gains.map((g, j) => {
+                      const i = k * gains.length + j,
+                        cell = list[i]
+                      const good = cell && !cell.error
+                      const frac = good ? (cell.sndr! - low) / (high - low || 1) : 0
+                      return (
+                        <button
+                          key={j}
+                          disabled={!cell}
+                          onClick={() => pick(i)}
+                          className={focus === i ? 'active' : ''}
+                          aria-pressed={focus === i}
+                          aria-label={'增益 ' + metric(g) + ' 泄漏 ' + short(l * 100) + '%'}
+                          title={
+                            cell?.error ||
+                            (cell ? 'G = ' + metric(g) + ' · ' + metric(cell.sndr!) + ' dB' : '等待计算')
+                          }
+                          style={
+                            good
+                              ? heatColor(frac)
+                              : cell
+                                ? { color: 'var(--red)', backgroundColor: 'var(--blush)' }
+                                : undefined
+                          }
+                        >
+                          {cell ? (good ? metric(cell.sndr!, 1) : '—') : '·'}
+                        </button>
+                      )
+                    })}
+                  </React.Fragment>
+                ))}
+                <span />
+                {gains.map((g) => (
+                  <span key={g}>{metric(g)}</span>
+                ))}
+              </div>
+            </div>
+            <div className="heat-foot">{p.loop === 'Hybrid' ? 'EF ' : ''}反馈增益 G</div>
+            <div className="inline-actions">
+              <div className="gradient-key">
+                {metric(low, 1)}
+                <div style={{ background: 'linear-gradient(to right, ' + heatRamp.join(',') + ')' }} />
+                {metric(high, 1)} dB
+              </div>
+              <button className="button sm" disabled={best < 0} onClick={() => pick(best)}>
+                定位最佳点
+              </button>
+            </div>
+            <div className="lab-actions">
+              <span className="lab-note">
+                已完成 {list.length} / {cases.length}　有效 {valid.length} 组
+              </span>
+              {job.busy ? (
+                <button className="plain" onClick={job.cancel}>
+                  停止扫描
+                </button>
+              ) : (
+                list.length < cases.length && (
+                  <button className="plain" onClick={() => restart((n) => n + 1)}>
+                    重新扫描
+                  </button>
+                )
+              )}
+            </div>
+            {job.busy && <progress max={cases.length} value={list.length} />}
+            {job.error && (
+              <div className="error-text" role="alert">
+                {job.error}
+              </div>
+            )}
+          </Panel>
+          <div className="card studio-actions">
+            <span>
+              G = {metric(c.gain)} · 泄漏 {short(c.leak * 100, 1)}% ·{' '}
+              {selected ? selected.error || metric(selected.sndr!) + ' dB' : '等待计算'}
+            </span>
+            <div className="lab-actions">
+              <button className="button sm" onClick={apply} disabled={selected?.sndr === undefined}>
+                应用到闭环
+              </button>
+              <button
+                className="button primary sm"
+                disabled={selected?.sndr === undefined}
+                onClick={() => add(simulateLoop(c, sar).source)}
+              >
+                查看所选频谱
+                <ArrowRight />
+              </button>
+            </div>
+          </div>
+          <div className="hint">
+            <Info />
+            <div>
+              {fallback && <p>原架构没有可扫的增益与泄漏，当前用一阶 CIFF 预览。</p>}
+              使用架构仿真的 {num(p.n)} 点、{p.win}{' '}
+              窗和同一随机种子。修改右侧设置会同步实验室，点击「应用到闭环」后更新增益与泄漏。越界、限幅或无法计算的点不参与排序。
+            </div>
+          </div>
         </div>
-        <div className="hint">
-          <Info />
-          固定种子，逐点计算 4,096 个样本的相干单音带内
-          SNDR。点击格子查看该参数组。过载或无效点用横线表示，不参与排序。网格最佳值仅适用于当前条件。
-        </div>
+        <Controls
+          p={p}
+          a={a}
+          patch={(x) => {
+            set({ ...p, ...x })
+            pick(undefined)
+          }}
+          noise={false}
+          sweep
+        />
       </div>
-      <ExperimentControls
-        p={p}
-        set={(x) => {
-          set(x)
-          pick(undefined)
-        }}
-        reset={() => {
-          set({ ...simDefault, loop: 'CIFF' })
-          pick(undefined)
-        }}
-        sweep
-        seed
-      />
     </div>
   )
 }
 export function StudioTools(p: Props) {
   if (p.id === 'ntf') return <NTF {...p} />
   if (p.id === 'sweep') return <Sweep {...p} />
-  return <Experiment {...p} />
+  return <NsLab {...p} noise={p.id === 'error'} />
 }

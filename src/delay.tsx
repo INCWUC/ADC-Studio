@@ -76,13 +76,13 @@ function DelayChart({
             SNDR (dB)
           </text>
           {win && (
-            <rect x={X(win.lo)} width={X(win.hi) - X(win.lo)} y={top} height={b - top} fill="#e2f8f2" />
+            <rect x={X(win.lo)} width={X(win.hi) - X(win.lo)} y={top} height={b - top} fill="var(--mint)" />
           )}
           {Array.from({ length: 6 }, (_, i) => {
             const v = lo + (i * (hi - lo)) / 5
             return (
               <g key={i}>
-                <path d={'M' + l + ' ' + Y(v) + 'H' + r} stroke="#dae2ef" strokeDasharray="3 4" />
+                <path d={'M' + l + ' ' + Y(v) + 'H' + r} stroke="var(--grid)" strokeDasharray="3 4" />
                 <text textAnchor="end" x={l - 9} y={Y(v) + 4}>
                   {short(v, 1)}
                 </text>
@@ -102,7 +102,7 @@ function DelayChart({
           </text>
           <path
             fill="none"
-            stroke="#2563ed"
+            stroke="var(--trace-blue)"
             strokeWidth="2"
             d={rows
               .map((z, i) =>
@@ -112,13 +112,15 @@ function DelayChart({
               )
               .join(' ')}
           />
-          {win && <path d={'M' + X(win.pick) + ' ' + top + 'V' + b} stroke="#0c957c" strokeDasharray="4 3" />}
+          {win && (
+            <path d={'M' + X(win.pick) + ' ' + top + 'V' + b} stroke="var(--teal)" strokeDasharray="4 3" />
+          )}
           {rows.map((z, i) =>
             z.sndr === undefined ? (
               <path
                 key={i}
                 d={'M' + (X(i) - 3) + ' ' + (b - 3) + 'l6 6m0 -6l-6 6'}
-                stroke="#ca570f"
+                stroke="var(--orange)"
                 strokeWidth="1.6"
               >
                 <title>{timeLabel(z.phase) + ' · ' + label(z)}</title>
@@ -129,14 +131,20 @@ function DelayChart({
                 cx={X(i)}
                 cy={Y(z.sndr)}
                 r={i === index ? 5 : i === win?.pick ? 4 : rows.length > 90 ? 1.7 : 3.5}
-                stroke="#fff"
-                fill={i === win?.pick ? '#07977e' : z.reason || z.transitions ? '#ed8925' : '#2363ee'}
+                stroke="var(--paper)"
+                fill={
+                  i === win?.pick
+                    ? 'var(--teal)'
+                    : z.reason || z.transitions
+                      ? 'var(--trace-orange)'
+                      : 'var(--trace-blue)'
+                }
               >
                 <title>{timeLabel(z.phase) + ' · ' + metric(z.sndr ?? NaN) + ' dB · ' + label(z)}</title>
               </circle>
             ),
           )}
-          <path d={'M' + X(index) + ' ' + top + 'V' + b} stroke="#173f85" strokeDasharray="2 4" />
+          <path d={'M' + X(index) + ' ' + top + 'V' + b} stroke="var(--blue-text)" strokeDasharray="2 4" />
         </svg>
       )}
     </div>
@@ -254,11 +262,23 @@ function DelaySweep({ input, add }: { input: Input; add: Props['add'] }) {
   useEffect(() => {
     const body = table.current
     const tr = body?.querySelector('tr.picked')
-    if (body && tr) {
+    if (!body || !tr) return
+    const reveal = () => {
+      const top = body.querySelector('thead')?.getBoundingClientRect().height ?? 0
       const delta = tr.getBoundingClientRect().top - body.getBoundingClientRect().top
-      if (delta < 38 || delta + tr.clientHeight > body.clientHeight)
-        body.scrollTop += delta - body.clientHeight / 2
+      if (delta < top - 1 || delta + tr.clientHeight > body.clientHeight + 1) {
+        // Start at a row boundary when the result list changes between table and card layouts.
+        const step = Math.max(1, tr.getBoundingClientRect().height)
+        const previous = Math.floor((body.clientHeight - top) / step / 2)
+        const first = body.querySelectorAll('tbody tr')[Math.max(0, index - previous)]
+        if (first)
+          body.scrollTop += first.getBoundingClientRect().top - body.getBoundingClientRect().top - top - 1
+      }
     }
+    const resize = new ResizeObserver(reveal)
+    resize.observe(tr)
+    reveal()
+    return () => resize.disconnect()
   }, [index, result])
   const inWin = (i: number) => win && i >= win.lo && i <= win.hi
   const state = (z: DelayRow, i: number) => (i === win?.pick ? '推荐' : inWin(i) ? '稳定' : label(z))
@@ -457,7 +477,7 @@ function DelaySweep({ input, add }: { input: Input; add: Props['add'] }) {
                 部分延时超出记录尾部。可减少每段 FFT 点数后重新扫描，或在仿真时多保存几个周期。
               </p>
             )}
-            <div className="scroll-table" ref={table}>
+            <div className="scroll-table readings delay-list" ref={table}>
               <table>
                 <thead>
                   <tr>
@@ -483,16 +503,20 @@ function DelaySweep({ input, add }: { input: Input; add: Props['add'] }) {
                       <td>
                         <button className="plain">{ns(z.phase)}</button>
                       </td>
-                      <td>{metric(z.sndr ?? NaN)}</td>
-                      <td>{metric(z.enob ?? NaN)}</td>
-                      <td>{metric(z.sfdr ?? NaN)}</td>
+                      <td data-label="SNDR (dB)">{metric(z.sndr ?? NaN)}</td>
+                      <td data-label="ENOB (bit)">{metric(z.enob ?? NaN)}</td>
+                      <td data-label="SFDR (dBc)">{metric(z.sfdr ?? NaN)}</td>
                       {digital && (
                         <>
-                          <td>{z.changed === undefined ? '—' : metric(100 * z.changed, 3) + '%'}</td>
-                          <td>{z.transitions ?? '—'}</td>
+                          <td data-label="码字变化率">
+                            {z.changed === undefined ? '—' : metric(100 * z.changed, 3) + '%'}
+                          </td>
+                          <td data-label="区间跳变数">{z.transitions ?? '—'}</td>
                         </>
                       )}
-                      <td className="lab-wrap">{state(z, i)}</td>
+                      <td data-end="" className="lab-wrap">
+                        {state(z, i)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

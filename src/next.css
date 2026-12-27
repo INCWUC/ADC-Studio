@@ -1,0 +1,368 @@
+.ns-bar .seg button {
+  padding-inline: 12px;
+}
+.ns-lab .ns-toggle {
+  display: none;
+}
+.ns-omitted {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.ns-options .lab-controls .field {
+  margin: 0;
+}
+.ns-two,
+.ns-readout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ns-two .field-label {
+  font-size: 12px;
+}
+.ns-two input,
+.ns-two .numberbox {
+  min-width: 0;
+}
+.ns-two .numberbox {
+  padding-inline: 8px;
+}
+.ns-two .numberbox span {
+  font-size: 11px;
+}
+.ns-chip,
+.ns-target,
+.ns-readout {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+  padding: 12px 14px;
+  background: var(--panel);
+  border-radius: 9px;
+}
+.ns-chip b,
+.ns-target b,
+.ns-readout b {
+  font-weight: 610;
+  color: var(--text);
+}
+.ns-chip .plain {
+  margin-top: 7px;
+}
+.ns-target span,
+.ns-readout span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.ns-target {
+  display: grid;
+  gap: 4px;
+}
+.ns-readout {
+  gap: 9px 26px;
+}
+.ns-extra {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  font-size: 13px;
+}
+.ns-extra summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--blue);
+  font-weight: 560;
+}
+.ns-extra summary svg {
+  width: 16px;
+  height: 16px;
+}
+.ns-extra[open] summary svg {
+  transform: rotate(180deg);
+}
+.ns-extra .lab-controls {
+  margin-top: 14px;
+}
+.ns-lab .ns-wait {
+  padding: 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ns-wait progress,
+.ns-scan progress {
+  margin-top: 10px;
+}
+.ns-actions .select,
+.ns-scan .select {
+  width: auto;
+  max-width: 100%;
+}
+.ns-actions .select select,
+.ns-scan .select select {
+  height: 32px;
+  font-size: 12px;
+}
+.ns-lab .transfer {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  word-break: normal;
+  flex-wrap: wrap;
+}
+.ns-lab .transfer > div {
+  min-width: 0;
+}
+.ns-lab .lab-controls .field + .field {
+  margin-top: 0;
+}
+.ns-lab .panel > .lab-note + .hint {
+  margin-top: 12px;
+}
+.ns-lab .ns-steps .numberbox {
+  width: 118px;
+}
+.ns-seek {
+  width: 100%;
+  accent-color: var(--blue);
+  margin: 13px 0;
+  cursor: pointer;
+}
+.ns-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 9px;
+  color: var(--blue);
+  padding: 14px;
+  border: 1px solid var(--soft);
+  border-radius: 10px;
+  background:
+    radial-gradient(var(--border) 0.7px, transparent 0.8px) 0 0/12px 12px,
+    var(--panel);
+}
+.ns-flow > div {
+  background: var(--paper);
+  text-align: center;
+  border: 1px solid var(--soft-line);
+  padding: 10px 6px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.ns-flow b {
+  display: block;
+  color: var(--blue2);
+  font-size: 14px;
+  margin-top: 3px;
+}
+.ns-flow > svg {
+  width: 16px;
+}
+.ns-flow .ns-return {
+  position: relative;
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--mint);
+  border-color: var(--mint-line);
+  color: var(--green);
+  margin: 6px 6% 0;
+}
+.ns-return:before,
+.ns-return:after {
+  content: '';
+  position: absolute;
+  top: -17px;
+  height: 16px;
+  background: var(--teal);
+  width: 1px;
+  left: 10%;
+}
+.ns-return:after {
+  left: 90%;
+}
+.ns-score {
+  position: relative;
+  background: var(--track);
+  border-radius: 4px;
+  overflow: hidden;
+  text-align: right;
+  min-width: 95px;
+  padding: 4px 7px;
+}
+.ns-score > div {
+  background: var(--soft);
+  position: absolute;
+  inset: 0;
+}
+.ns-score.best > div {
+  background: var(--mint-line);
+}
+.ns-score > b {
+  position: relative;
+}
+.ns-lab .ns-scan td,
+.ns-lab .ns-scan th {
+  padding: 10px;
+}
+@media (max-width: 1160px) {
+  .ns-bar .seg button {
+    padding-inline: 9px;
+  }
+  .ns-actions {
+    gap: 9px;
+  }
+}
+@media (max-width: 900px) {
+  .ns-lab .ns-toggle {
+    display: inline-flex;
+  }
+  .ns-lab .ns-options,
+  .ns-lab.ns-mobile-options .tool-main {
+    display: none;
+  }
+  .ns-lab.ns-mobile-options .ns-options {
+    display: flex;
+  }
+  .ns-lab .tool-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ns-bar .lab-actions {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 640px) {
+  .ns-lab .ns-bar {
+    padding: 10px;
+    gap: 12px;
+  }
+  .ns-bar > .seg {
+    width: 100%;
+  }
+  .ns-bar .seg button {
+    flex: 1;
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+  .ns-bar .lab-actions .plain,
+  .ns-bar .lab-actions .button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .ns-bar .lab-actions .button {
+    padding-inline: 9px;
+    flex: 1 1 100%;
+  }
+  .ns-flow {
+    padding: 7px;
+    gap: 4px;
+  }
+  .ns-flow > div {
+    padding: 7px 1px;
+    font-size: 11px;
+  }
+  .ns-flow b {
+    font-size: 12px;
+  }
+  .ns-flow .ns-return {
+    margin: 11px 0 0;
+  }
+  .ns-readout {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .ns-actions {
+    padding: 12px;
+    gap: 10px;
+  }
+}
+.project-size {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 13px 15px;
+  border-radius: 11px;
+  background: var(--soft-fade);
+  font-size: 13px;
+  border: 1px solid var(--soft-line);
+}
+.project-size b {
+  color: var(--blue);
+  margin-left: 0;
+  font-size: 14px;
+}
+.project-size .switchrow {
+  width: auto;
+  gap: 8px;
+  margin: 0;
+}
+.project-size > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 540;
+}
+.project-size > span svg {
+  color: var(--blue);
+  height: 16px;
+  width: 16px;
+}
+.project-files .lab-note {
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+.project-files > .lab-actions + .lab-note {
+  margin: 0;
+}
+.project-files > .lab-actions:nth-of-type(4) {
+  border-top: 1px solid var(--line);
+  padding-top: 17px;
+}
+.session-meter {
+  display: flex;
+  gap: 5px;
+}
+.session-meter i {
+  flex: 1;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--track);
+}
+.session-meter .taken {
+  background: var(--primary-fill);
+}
+.record:not(.chosen):has(.record-info em) {
+  background: var(--soft-fade);
+}
+
+@media (max-width: 510px) {
+  .ns-lab .ns-steps {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    gap: 5px;
+  }
+  .ns-lab .ns-steps .numberbox {
+    width: auto;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+  .ns-lab .ns-steps .button {
+    font-size: 12px;
+    padding-inline: 8px;
+    min-height: 34px;
+  }
+  .ns-lab .ns-steps .icon-btn {
+    width: 24px;
+  }
+}

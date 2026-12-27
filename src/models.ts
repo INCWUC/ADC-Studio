@@ -1,4 +1,4 @@
-import { clamp, dbp, tau, amp, normal, defaults, type Source } from './dsp'
+import { clamp, dbp, tau, amp, normal, defaults, type Source, offsetCode } from './dsp'
 
 export function coherent(fs: number, n: number, target: number) {
   const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
@@ -46,7 +46,7 @@ export function settling(fs: number, bits: number, allocation: number) {
 export function histogram(samples: Float64Array, bits: number) {
   const n = 2 ** bits,
     counts = new Float64Array(n)
-  for (let v of samples) counts[clamp(Math.floor(((1 + v) * n) / 2), 0, n - 1)]++
+  for (const v of samples) counts[offsetCode(v, bits)]++
   return counts
 }
 export function staticDNL(counts: Float64Array) {

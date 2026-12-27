@@ -1,13 +1,9 @@
 import { useEffect, useState, useMemo } from 'react'
 import {
-  Activity,
   AlertTriangle,
   ArrowRight,
   ArrowLeft,
   Binary,
-  ChartColumn,
-  ChevronLeft,
-  ChevronRight,
   CircuitBoard,
   Copy,
   Crosshair,
@@ -20,14 +16,12 @@ import {
   Timer,
   Zap,
 } from 'lucide-react'
-import { clamp, sampleTime, hz, metric, short, num, normal, type Analysis, analyze, type Source } from './dsp'
+import { hz, metric, short, num, type Analysis, analyze, type Source } from './dsp'
 import {
   coherent,
   adcFom,
   budget,
   settling,
-  histogram,
-  staticDNL,
   sar,
   capArray,
   cdacStream,
@@ -47,7 +41,6 @@ import {
   Select,
   saveCSV,
   save,
-  baseName,
   type Notify,
 } from './ui'
 
@@ -62,304 +55,6 @@ function downloadBtn(what: string, click: () => void) {
       <Download />
       {what}
     </button>
-  )
-}
-
-export function SignalTools({ a, id, notify }: Props) {
-  if (id === 'wave') return <Wave a={a} notify={notify} key={a.source.name} />
-  return <Codes key={a.source.name + id} a={a} linear={id === 'linearity'} />
-}
-function Wave({ a }: { a: Analysis; notify: Notify }) {
-  const [count, size] = useState(Math.min(128, a.x.length)),
-    [offset, shift] = useState(0),
-    [step, stairs] = useState(true)
-  const v = a.x.subarray(offset, offset + count)
-  let sq = 0,
-    sum = 0
-  for (const y of v) {
-    sq += y * y
-    sum += y
-  }
-  const [min, max] = minMax(v)
-  const t = (i: number) => sampleTime(a.source, a.p.start + i, a.p.fs) * 1e6
-  return (
-    <div className="tool-layout">
-      <div className="tool-main">
-        <Stats
-          items={[
-            ['峰峰值', short(max - min, 4), 'FS'],
-            ['均方根', short(Math.sqrt(sq / count), 4), 'FS'],
-            ['直流偏置', short(sum / count, 5), 'FS'],
-            ['采样间隔', short(1e9 / a.p.fs, 4), 'ns'],
-          ]}
-        />
-        <Panel
-          title="采样波形"
-          icon={<Activity />}
-          action={
-            <Seg
-              items={[
-                [1, '阶梯'],
-                [0, '连线'],
-              ]}
-              active={step ? 1 : 0}
-              set={(v) => stairs(!!v)}
-            />
-          }
-        >
-          <Plot
-            lines={[{ y: v, label: 'ADC 输出' }]}
-            xLabel="时间 (µs)"
-            x0={t(offset)}
-            x1={t(offset + count - 1)}
-            yLabel="归一化幅度 (FS)"
-            min={Math.min(-1.1, min - 0.05)}
-            max={Math.max(1.1, max + 0.05)}
-            points
-            step={step}
-          />
-        </Panel>
-        <Panel
-          title="采样点"
-          action={downloadBtn('当前区间', () =>
-            saveCSV(baseName(a.source.name) + '_wave.csv', [
-              ['index', 'time_s', 'normalized'],
-              ...Array.from(v, (y, i) => [a.p.start + offset + i, t(offset + i) / 1e6, y]),
-            ]),
-          )}
-        >
-          <div className="scroll-table tabular">
-            <table>
-              <thead>
-                <tr>
-                  <th>样本序号</th>
-                  <th>时间 (µs)</th>
-                  <th>幅度 (FS)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Array.from(v.slice(0, 12), (y, i) => (
-                  <tr key={i}>
-                    <td>{offset + i + a.p.start}</td>
-                    <td>{short(t(offset + i), 6)}</td>
-                    <td>{metric(y, 7)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="small-note" style={{ marginTop: 10 }}>
-            表格显示当前区间的前 12 点。
-          </p>
-        </Panel>
-      </div>
-      <div className="tool-controls">
-        <Panel
-          title="视图设置"
-          icon={<SlidersHorizontal />}
-          reset={() => {
-            size(Math.min(128, a.x.length))
-            shift(0)
-            stairs(true)
-          }}
-        >
-          <Field label="显示样本数">
-            <Select
-              label="显示样本数"
-              value={count}
-              items={Array.from(new Set([...countOptions.filter((n) => n <= a.x.length), a.x.length, count]))
-                .sort((a, b) => a - b)
-                .map((n) => [n, num(n)] as [number, string])}
-              change={(n) => {
-                size(n)
-                shift(Math.min(offset, a.x.length - n))
-              }}
-            />
-          </Field>
-          <Field label="起点（相对分析段）">
-            <NumberBox
-              label="波形起点"
-              min={0}
-              max={a.x.length - count}
-              step={1}
-              value={offset}
-              change={shift}
-            />
-          </Field>
-          {count < a.x.length && (
-            <Range label="浏览位置" min={0} max={a.x.length - count} value={offset} change={shift} />
-          )}
-          <div className="inline-actions">
-            <button
-              className="button sm"
-              disabled={!offset}
-              onClick={() => shift(Math.max(0, offset - count))}
-            >
-              <ChevronLeft />
-              上一段
-            </button>
-            <button
-              className="button sm"
-              disabled={offset + count >= a.x.length}
-              onClick={() => shift(Math.min(a.x.length - count, offset + count))}
-            >
-              下一段
-              <ChevronRight />
-            </button>
-          </div>
-          <div className="hint">
-            <Info />
-            当前分析段共 {num(a.x.length)} 点。可在频谱分析的高级设置中调整起始样本。
-          </div>
-        </Panel>
-      </div>
-    </div>
-  )
-}
-
-function Codes({ a, linear }: { a: Analysis; linear: boolean }) {
-  const [bits, b] = useState(clamp(a.source.bits ?? (linear ? 8 : 10), 2, 16)),
-    [ramp, demo] = useState(linear),
-    [view, show] = useState('dnl'),
-    [mode, format] = useState('count')
-  const c = useMemo(() => {
-    if (!ramp) return histogram(a.x, bits)
-    const r = normal(91)
-    return Float64Array.from({ length: 2 ** bits }, (_, k) =>
-      Math.round(128 * (1 + 0.15 * Math.sin(k * 0.14) + 0.045 * r())),
-    )
-  }, [a, bits, ramp])
-  const { dnl, inl, mean, missing } = staticDNL(c)
-  const [dmin, dmax] = minMax(dnl),
-    [imin, imax] = minMax(inl)
-  const total = c.reduce((x, y) => x + y, 0),
-    misses = c.filter((x) => x === 0).length
-  const display = linear
-    ? view === 'dnl'
-      ? dnl
-      : inl
-    : mode === 'count'
-      ? c
-      : c.map((n) => (100 * n) / total)
-  return (
-    <div className="tool-layout">
-      <div className="tool-main">
-        {linear && (
-          <div className={'hint ' + (ramp ? '' : 'warning')}>
-            {ramp ? <Info /> : <AlertTriangle />}
-            {ramp
-              ? '当前使用独立的模拟斜坡计数示例，未使用标题中的正弦文件。选择「当前文件」可分析实际均匀斜坡数据。'
-              : '仅对均匀覆盖全量程的慢斜坡有效。若当前为正弦、直流或其他信号，以下 DNL / INL 没有测量意义。'}
-          </div>
-        )}
-        {linear ? (
-          <Stats
-            items={[
-              ['DNL 峰值', mean ? metric(Math.max(-dmin, dmax), 3) : '—', 'LSB'],
-              ['INL 峰值', mean ? metric(Math.max(-imin, imax), 3) : '—', 'LSB'],
-              ['未命中内部码', num(missing)],
-              ['平均命中次数', short(mean, 1)],
-            ]}
-          />
-        ) : (
-          <Stats
-            items={[
-              ['样本总数', num(total)],
-              ['码字数', num(c.length)],
-              ['未命中码', num(misses)],
-              ['覆盖率', metric(100 * (1 - misses / c.length), 1), '%'],
-            ]}
-          />
-        )}
-        <Panel
-          title={linear ? '静态线性度' : '码字分布'}
-          icon={<ChartColumn />}
-          action={
-            linear ? (
-              <Seg
-                items={[
-                  ['dnl', 'DNL'],
-                  ['inl', 'INL'],
-                ]}
-                active={view}
-                set={show}
-              />
-            ) : (
-              <Seg
-                items={[
-                  ['count', '次数'],
-                  ['pct', '占比'],
-                ]}
-                active={mode}
-                set={format}
-              />
-            )
-          }
-        >
-          {linear && !mean ? (
-            <div className="hint warning">没有内部码命中，请检查输入格式和信号幅度。</div>
-          ) : (
-            <Plot
-              lines={[
-                {
-                  y: display,
-                  label: linear ? view.toUpperCase() : '命中分布',
-                  color: linear && view === 'inl' ? colors[1] : colors[0],
-                },
-              ]}
-              bars={!linear || view === 'dnl'}
-              x0={linear ? 1 : 0}
-              x1={display.length - (linear ? 0 : 1)}
-              min={!linear ? 0 : undefined}
-              xLabel={linear && view === 'inl' ? '码字转换边界' : '输出码'}
-              yLabel={linear ? '误差 (LSB)' : mode === 'count' ? '样本数' : '占比 (%)'}
-            />
-          )}
-        </Panel>
-        <Panel title="计算说明" icon={<Info />}>
-          <div className="card-text">
-            {linear
-              ? '忽略端点的饱和码，内部每码的 DNL = 命中数 / 平均命中数 − 1。INL 为 DNL 的累加和，按内部码宽的端点归一化。命中次数不足会显著放大统计误差。'
-              : '按选定分辨率，把 [−1, 1) 的归一化数据量化为偏移二进制码，越界值合并到两端。未覆盖的码字可能由输入范围或样本量不足引起。'}
-          </div>
-        </Panel>
-      </div>
-      <div className="tool-controls">
-        <Panel title={linear ? '测试设置' : '直方图设置'} icon={<SlidersHorizontal />}>
-          {linear && (
-            <Field label="分析输入">
-              <Select
-                label="分析输入"
-                items={[
-                  [1, '斜坡示例'],
-                  [0, '当前文件'],
-                ]}
-                value={ramp ? 1 : 0}
-                change={(v) => demo(!!v)}
-              />
-            </Field>
-          )}
-          <Range label="分辨率" min={2} max={16} unit="bit" value={bits} change={b} />
-          <button
-            className="button full-btn primary"
-            onClick={() =>
-              saveCSV((ramp ? 'Ramp_demo' : baseName(a.source.name)) + '_codes.csv', [
-                linear ? ['code', 'count', 'DNL_LSB', 'INL_at_lower_edge_LSB'] : ['code', 'count', 'percent'],
-                ...Array.from(c, (n, i) =>
-                  linear
-                    ? [i, n, i && i < c.length - 1 && mean ? dnl[i - 1] : '', i && mean ? inl[i - 1] : '']
-                    : [i, n, (n / total) * 100],
-                ),
-              ])
-            }
-          >
-            <Download />
-            导出码字表
-          </button>
-          {linear && mean < 32 && <p className="small-note">平均命中次数较少，建议增加斜坡采样点数。</p>}
-        </Panel>
-      </div>
-    </div>
   )
 }
 
@@ -426,7 +121,7 @@ function Sampling({ a, notify }: ToolProps) {
             按周期数 M 与采样点数 N 的最大公约数为 1 筛选相干频点。仿真稳定后保留 {num(n)}{' '}
             个等间隔样本，采样周期为 {short(1e9 / fs, 6)} ns，不重复记录终点。启动时间另计。
           </p>
-          <div className="scroll-table tabular">
+          <div className="scroll-table tabular coherent">
             <table>
               <thead>
                 <tr>
@@ -576,7 +271,7 @@ function Budget() {
                   style={
                     {
                       '--handle': colors[i],
-                      background: `linear-gradient(to right, ${colors[i]} ${(v - 1) / 0.99}%, #e3e9f3 ${(v - 1) / 0.99}%)`,
+                      background: `linear-gradient(to right, ${colors[i]} ${(v - 1) / 0.99}%, var(--edge) ${(v - 1) / 0.99}%)`,
                     } as React.CSSProperties
                   }
                   onChange={(e) => distribute(weights.map((t, j) => (i === j ? +e.target.value : t)))}
@@ -1154,7 +849,7 @@ function Successive() {
           </p>
         </Panel>
         <Panel title="逐位判决记录">
-          <div className="scroll-table tabular">
+          <div className="scroll-table tabular numeric">
             <table>
               <thead>
                 <tr>
@@ -1260,12 +955,14 @@ function Power() {
               <span key={i} style={{ flex: v, background: colors[i] }} />
             ))}
           </div>
-          <div className="scroll-table tabular">
+          <div className="scroll-table tabular numeric module-power">
             <table>
               <thead>
                 <tr>
                   <th>模块</th>
-                  <th>每次转换的事件数</th>
+                  <th>
+                    每次转换<span>的事件数</span>
+                  </th>
                   <th>功耗 (µW)</th>
                   <th>占比</th>
                 </tr>

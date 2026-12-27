@@ -8,7 +8,8 @@ import { runJob, type Job } from './measure'
 type Request =
   | { type: 'job'; job: Job }
   | { type: 'open'; file: File; format: Format; params: Params }
-  | { type: 'preview'; settings: CaptureSettings; id: number }
+  | { type: 'preview'; settings: CaptureSettings; id: number; start: number }
+  | { type: 'seek'; id: number; start: number }
   | { type: 'accept'; id: number }
 let data: Dataset, info: FileInfo, current: Params, requested: Format
 let prepared: Extraction | undefined,
@@ -20,11 +21,26 @@ self.onmessage = async ({ data: message }: MessageEvent<Request>) => {
       await runJob(message.job, (m) =>
         channel.postMessage(
           m,
-          m.type === 'loaded'
-            ? [m.source.samples.buffer, m.source.times!.buffer]
-            : m.type === 'trace'
-              ? [m.trace.spectrum.buffer]
-              : [],
+          m.type === 'filtered'
+            ? [
+                m.result.a.power.buffer,
+                m.result.a.spectrum.buffer,
+                m.result.a.source.samples.buffer,
+                m.result.a.source.times!.buffer,
+              ]
+            : m.type === 'experiment'
+              ? [
+                  ...(m.result.reference ? [m.result.reference.samples.buffer] : []),
+                  m.result.run.source.samples.buffer,
+                  ...Object.values(m.result.run).flatMap((v) => (ArrayBuffer.isView(v) ? [v.buffer] : [])),
+                ]
+              : m.type === 'lanes'
+                ? [...new Set(m.lanes.flatMap((l) => (l.t ? [l.t.buffer, l.v.buffer] : [l.v.buffer])))]
+                : m.type === 'loaded'
+                  ? [m.source.samples.buffer, m.source.times!.buffer]
+                  : m.type === 'trace'
+                    ? [m.trace.spectrum.buffer]
+                    : [],
         ),
       )
     } else if (message.type === 'open') {
@@ -37,7 +53,10 @@ self.onmessage = async ({ data: message }: MessageEvent<Request>) => {
       prepared = undefined
       revision = message.id
       prepared = extract(data, info, message.settings, current, requested)
-      channel.postMessage({ type: 'view', id: message.id, preview: prepared.preview })
+      channel.postMessage({ type: 'view', id: message.id, preview: prepared.previewAt(message.start) })
+    } else if (message.type === 'seek') {
+      if (prepared && revision === message.id)
+        channel.postMessage({ type: 'view', id: revision, preview: prepared.previewAt(message.start) })
     } else {
       if (!prepared || revision !== message.id) throw Error('预览已变化，请核对参数后重试。')
       const source = prepared.source

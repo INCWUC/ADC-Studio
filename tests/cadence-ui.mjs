@@ -238,6 +238,9 @@ try {
   console.log('Averaging, manual fundamental, PSD, custom bandwidth, jump, noise and export OK')
 
   await p.goto(index + '#fft')
+  // Keep the viewport sweep independent from the preceding import scenarios.
+  // The full eight-record session is exercised in refine-ui.mjs.
+  await p.reload()
   await ready(p)
   for (const [width, height] of [
     [1366, 768],

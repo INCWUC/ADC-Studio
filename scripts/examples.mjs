@@ -3,7 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
-    contents: "export * from './src/cadenceExamples'; export {delayExample,pvtExamples} from './src/measure'",
+    contents:
+      "export * from './src/cadenceExamples'; export {delayExample,pvtExamples} from './src/measure';export {buildSar,defaultSar} from './src/sarCore';export {switching,alignmentExample} from './src/sarSwitch';export {trainingRows,sarRecords} from './src/sarFit'",
     resolveDir: process.cwd(),
   },
   write: false,
@@ -11,9 +12,18 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'esm',
 })
-const { examples, cadenceSample, delayExample, pvtExamples } = await import(
-  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
-)
+const {
+  examples,
+  cadenceSample,
+  delayExample,
+  pvtExamples,
+  buildSar,
+  defaultSar,
+  switching,
+  alignmentExample,
+  trainingRows,
+  sarRecords,
+} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 mkdirSync('examples', { recursive: true })
 const n = 4096,
   m = 201,
@@ -41,4 +51,15 @@ for (const { name, fmt } of examples) writeFileSync('examples/' + name, cadenceS
 writeFileSync('examples/SAR_EOC_settling.csv', delayExample(), 'utf8')
 mkdirSync('examples/PVT', { recursive: true })
 for (const file of pvtExamples()) writeFileSync('examples/PVT/' + file.name, await file.text(), 'utf8')
-console.log('Created twelve synthetic captures in examples/')
+const a = buildSar(defaultSar())
+mkdirSync('examples/SAR', { recursive: true })
+writeFileSync('examples/SAR/SAR_scope.csv', alignmentExample(switching(a, a.c.strategy).rows), 'utf8')
+for (const sine of [false, true]) {
+  const rows = trainingRows(a, sarRecords(a, 8192, sine))
+  writeFileSync(
+    'examples/SAR/SAR_' + (sine ? 'test' : 'train') + '.csv',
+    rows.map((row) => row.join(',')).join('\n') + '\n',
+    'utf8',
+  )
+}
+console.log('Created fifteen synthetic captures in examples/')

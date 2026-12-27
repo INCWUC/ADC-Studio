@@ -1,0 +1,428 @@
+.density-chart:fullscreen,
+.scope-box:fullscreen {
+  overflow: auto;
+  border-radius: 0;
+  background: var(--paper);
+  padding: 20px;
+}
+.density-chart:fullscreen .code-graph {
+  max-width: min(1500px, 150vh);
+  margin: auto;
+}
+.density .tool-controls .lab-actions {
+  gap: 7px;
+  margin-top: 12px;
+}
+.density .tool-controls .lab-actions .button {
+  margin: 0;
+}
+.density .tool-controls .switchrow + .field,
+.density .lab-note,
+.density .code-option {
+  margin-top: 13px;
+}
+.density .lab-source strong,
+.scope-view .lab-source strong {
+  overflow-wrap: anywhere;
+}
+.code-graph {
+  position: relative;
+  margin: 12px 0 2px;
+  cursor: crosshair;
+  outline-color: var(--blue);
+}
+.code-graph svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.code-graph i {
+  position: absolute;
+  top: 6%;
+  bottom: 16%;
+  border-left: 1.3px dashed var(--trace-orange);
+  pointer-events: none;
+}
+.code-read,
+.code-option,
+.check-pill,
+.scope-bar,
+.cursor-btn,
+.scope-btn,
+.project-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.code-option {
+  color: var(--secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.code-read {
+  font-size: 12px;
+  gap: 8px 15px;
+  flex-wrap: wrap;
+  background: var(--panel);
+  padding: 10px;
+  border-radius: 9px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.code-read button {
+  color: var(--blue);
+  font-weight: 650;
+}
+.check-pill {
+  display: inline-flex;
+  font-size: 12px;
+  color: var(--orange);
+  background: var(--amber);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.check-pill[data-grade='达标'] {
+  color: var(--green);
+  background: var(--mint);
+}
+.check-pill[data-grade='未达标'] {
+  color: var(--red);
+  background: var(--blush);
+}
+.density .panel > header .numberbox {
+  max-width: 110px;
+}
+.density tbody tr.read-active {
+  background: var(--soft);
+  color: var(--blue);
+}
+.density .scroll-table tr:has(td) {
+  cursor: pointer;
+}
+.density .lab-actions,
+.density .pvt-legend {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.scope-box {
+  --grid: var(--border);
+  --ink: var(--muted);
+  --tool: var(--soft-fade);
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ink);
+}
+.scope-box.scope-dark {
+  --tool: #162744;
+  --grid: #2a405f;
+  --ink: #c1d0e9;
+  background: #0e1c33;
+  border-color: #172640;
+  color: #c1d0e9;
+}
+.scope-svg {
+  user-select: none;
+  touch-action: pan-y;
+  overflow: hidden;
+}
+.scope-svg svg {
+  display: block;
+  font-size: 11px;
+  fill: currentColor;
+  font-family: Inter, 'Microsoft Yahei', sans-serif;
+}
+.scope-svg [data-cursor] {
+  cursor: ew-resize;
+}
+.lane-label > * {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 18px;
+}
+.lane-label strong {
+  font-weight: 630;
+  font-size: 12px;
+}
+.scope-grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+.scope-bar {
+  background: var(--tool);
+  padding: 12px 16px;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.scope-bar .lab-actions {
+  gap: 3px;
+}
+.scope-bar .select {
+  width: 114px;
+}
+.scope-bar .select select {
+  height: 32px;
+}
+.scope-bar .switchrow,
+.density-chart .switchrow {
+  width: auto;
+  gap: 12px;
+  margin: 0;
+  font-size: 12px;
+  color: inherit;
+}
+.project-files h3,
+.project-files .code-read {
+  overflow-wrap: anywhere;
+}
+.scope-bar .switchrow {
+  margin-left: auto;
+}
+.scope-dark .select svg {
+  color: #dae5fa;
+}
+.scope-bar .scope-btn,
+.scope-bar .cursor-btn {
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: inherit;
+}
+.scope-bar .scope-btn:hover {
+  background: #478aff24;
+}
+.scope-dark .seg,
+.scope-dark .select select {
+  background: #223854;
+  color: #ccdaf1;
+  border-color: var(--grid);
+}
+.scope-dark .seg button {
+  color: #ccdaf1;
+}
+.scope-dark .seg button.selected {
+  background: #356fd9;
+  color: white;
+  box-shadow: none;
+}
+.scope-bar .cursor-btn {
+  color: var(--blue);
+  border: 1px solid currentColor;
+}
+.scope-bar .cursor-btn.b {
+  color: var(--orange);
+}
+.scope-dark .cursor-btn {
+  color: #82b5ff;
+}
+.scope-dark .cursor-btn.b {
+  color: #ffc17b;
+}
+.scope-bar .cursor-btn.is-on {
+  background: #699bff21;
+  font-weight: 650;
+}
+.scope-bar .scope-btn svg {
+  width: 17px;
+  height: 17px;
+}
+.project-button {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--secondary);
+}
+.project-button:hover {
+  color: var(--blue);
+}
+.project-button svg {
+  width: 18px;
+  height: 18px;
+}
+.project-files .lab-note {
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.project-files .code-read {
+  padding: 16px;
+  margin: 0;
+}
+.project-files .button {
+  flex: 1;
+}
+.project-files .lab-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .project-button span {
+    display: none;
+  }
+  .scope-bar {
+    gap: 10px;
+    padding: 12px;
+  }
+  .scope-bar .scope-btn {
+    padding: 5px;
+  }
+  .scope-bar .seg button {
+    padding: 6px 9px;
+  }
+  .density .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .density .stats > div {
+    padding: 12px;
+  }
+  .density .inline-actions .seg button {
+    padding: 6px 9px;
+  }
+  .density .panel > header {
+    flex-wrap: wrap;
+  }
+  .code-read {
+    gap: 7px;
+  }
+}
+
+.scope-measure + .lab-note {
+  margin-top: 12px;
+}
+.scope-measure {
+  container-type: inline-size;
+}
+@container (max-width:520px) {
+  .scope-measure :is(table, tbody) {
+    display: block;
+  }
+  .scope-measure thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .scope-measure tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .scope-measure tr + tr {
+    margin-top: 9px;
+  }
+  .scope-measure td {
+    padding: 0;
+    white-space: normal;
+    border: none;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .scope-measure td:first-child {
+    grid-area: 1/1/2/3;
+    color: var(--blue);
+    font-weight: 600;
+  }
+  .scope-measure td:last-child {
+    grid-area: 1/3/2/4;
+    justify-self: end;
+    color: var(--muted);
+  }
+  .scope-measure td[data-label] {
+    grid-row: 2;
+    font-weight: 590;
+  }
+  .scope-measure td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 11px;
+    margin-bottom: 3px;
+  }
+}
+@media (max-width: 550px) {
+  .scope-view > .inline-actions .lab-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scope-view > .inline-actions .button {
+    width: 100%;
+    min-height: 35px;
+  }
+}
+
+/* Keep the leaf of a right-truncated Cadence hierarchy visible. */
+.lane-label strong {
+  direction: rtl;
+  text-align: left;
+}
+.scope-box {
+  container: instrument / inline-size;
+}
+@container instrument (max-width:560px) {
+  .scope-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px;
+  }
+  .scope-tools .seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .scope-tools .seg button {
+    padding-inline: 0;
+  }
+  .scope-tools .lab-actions {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .scope-tools .scope-btn {
+    height: 32px;
+    flex: 1;
+    padding: 4px;
+  }
+  .scope-tools .select {
+    width: 100%;
+  }
+  .scope-readouts {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 9px 4px;
+    padding: 11px 10px;
+  }
+  .scope-readouts .cursor-btn {
+    grid-column: span 6;
+    min-height: 32px;
+    padding-inline: 4px;
+  }
+  .scope-readouts span {
+    grid-column: span 4;
+    font-size: clamp(11.5px, 3.45cqw, 13px);
+    overflow-wrap: anywhere;
+  }
+  .scope-readouts span:nth-of-type(2) {
+    grid-column: span 5;
+    text-align: center;
+  }
+  .scope-readouts span:nth-of-type(3) {
+    grid-column: span 3;
+    text-align: right;
+  }
+  .scope-readouts button.scope-btn {
+    grid-column: span 4;
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    min-height: 32px;
+    font-weight: 530;
+  }
+  .scope-readouts button.scope-btn:hover {
+    background: #478aff24;
+  }
+}

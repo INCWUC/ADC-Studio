@@ -1,4 +1,5 @@
 node_modules/
 test-results/
+/ADC-Studio-v*.zip
 *.tmp
 *.log

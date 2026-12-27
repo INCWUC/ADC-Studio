@@ -1,16 +1,20 @@
 {
   "name": "adc-studio",
-  "version": "0.3.0",
+  "version": "0.6.4",
   "license": "MIT",
   "description": "Local ADC analysis and design workbench",
   "scripts": {
-    "test": "node tests/numeric.mjs && node tests/cadence.mjs && node tests/analysis.mjs",
+    "test": "node tests/numeric.mjs && node tests/cadence.mjs && node tests/analysis.mjs && node tests/bench.mjs && node tests/sar.mjs && node tests/next.mjs && node tests/refine.mjs",
     "build": "node scripts/build.mjs",
     "check": "tsc -p tsconfig.json",
-    "test:ui": "node tests/ui.mjs && node tests/cadence-ui.mjs && node tests/analysis-ui.mjs",
+    "test:ui": "node tests/ui.mjs && node tests/cadence-ui.mjs && node tests/analysis-ui.mjs && node tests/bench-ui.mjs && node tests/sar-ui.mjs && node tests/next-ui.mjs && node tests/refine-ui.mjs && node tests/literature.mjs --no-snap && node tests/survey-map.mjs && node tests/appearance.mjs && node tests/manuals.mjs",
+    "test:rebuild": "node tests/rebuild.mjs",
     "test:large": "node tests/large.mjs",
+    "test:clean": "node scripts/clean-tests.mjs",
+    "verify:clean": "npm run verify && npm run test:clean",
     "test:layout": "node tests/layout.mjs",
     "examples": "node scripts/examples.mjs",
+    "previews": "npm run build && node scripts/previews.mjs",
     "verify": "npm run check && npm test && npm run build && npm run test:ui && npm run test:layout",
     "format": "prettier --write \"src/**/*.{tsx,ts,css}\" \"tests/*.mjs\" \"scripts/*.mjs\" tsconfig.json package.json"
   },

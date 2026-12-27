@@ -22,7 +22,7 @@ import {
   type Plan,
   type BatchOptions,
 } from './measure'
-import { type Trace, compose, vectorSVG, palette, initialStyle } from './figure'
+import { type Trace, compose, vectorSVG, screenPalette, initialStyle } from './figure'
 import { startJob, useJob } from './jobs'
 import { workbook } from './workbook'
 import { Field, Panel, NumberBox, Select, useToolState, saveCSV, save } from './ui'
@@ -77,14 +77,19 @@ function Overlay({
   const figure = useMemo(() => {
     if (!lines.length) return ''
     return vectorSVG(
-      compose(lines, {
-        ...initialStyle(lines[0]),
-        width: 161,
-        height: 71,
-        font: 9,
-        line: 0.45,
-        marks: false,
-      }),
+      compose(
+        lines,
+        {
+          ...initialStyle(lines[0]),
+          width: 161,
+          height: 71,
+          font: 9,
+          line: 0.45,
+          marks: false,
+        },
+        true,
+      ),
+      true,
     )
   }, [lines])
   return (
@@ -117,7 +122,7 @@ function Overlay({
           <div className="lab-actions">
             {lines.map((line, i) => (
               <span className="pvt-legend" key={i} title={line.name}>
-                <i style={{ background: palette[i] }} />
+                <i style={{ background: screenPalette[i] }} />
                 {line.label} · {metric(line.sndr)} dB
               </span>
             ))}
@@ -149,7 +154,12 @@ function Distribution({ batch, kpi, limits }: { batch: Batch; kpi: Kpi; limits: 
               <div
                 style={{
                   height: (100 * v) / max + '%',
-                  background: high < limits[kpi] ? '#ed9853' : min < limits[kpi] ? '#8e9ed0' : '#487cf0',
+                  background:
+                    high < limits[kpi]
+                      ? 'var(--trace-orange)'
+                      : min < limits[kpi]
+                        ? 'var(--quiet)'
+                        : 'var(--trace-blue)',
                 }}
               >
                 <span>{v}</span>
@@ -208,7 +218,10 @@ export function PVTPage({ a, add, publish, open, pending, consumed }: Props) {
           ? !r.result
           : grade(r, limits) === '达标'),
   )
-  if (order === 'low') view.sort((a, b) => (a.result?.[kpi] ?? Infinity) - (b.result?.[kpi] ?? Infinity))
+  if (order === 'low') {
+    const rank = (r: BatchRow) => (r.result && Number.isFinite(r.result[kpi]) ? r.result[kpi] : Infinity)
+    view.sort((a, b) => rank(a) - rank(b))
+  }
   if (order === 'name') view.sort((a, b) => a.name.localeCompare(b.name))
   const begin = (list: File[], demo: boolean, options: BatchOptions) => {
     if (!list.length) return
@@ -415,7 +428,7 @@ export function PVTPage({ a, add, publish, open, pending, consumed }: Props) {
           ) : (
             <div className="template-detail">
               {a.source.capture
-                ? a.source.name +
+                ? (a.source.alias || a.source.name) +
                   ' · ' +
                   a.source.capture.signal +
                   ' · ' +
@@ -591,19 +604,25 @@ export function PVTPage({ a, add, publish, open, pending, consumed }: Props) {
                           </button>
                           {row === stat.worst && <span className="worst-mark">最低</span>}
                         </td>
-                        <td>{row.process || '—'}</td>
-                        <td>{row.vdd ?? '—'}</td>
-                        <td>{row.temp ?? '—'}</td>
-                        <td>{row.run ?? '—'}</td>
+                        <td data-label="工艺">{row.process || '—'}</td>
+                        <td data-label="VDD (V)">{row.vdd ?? '—'}</td>
+                        <td data-label="温度 (°C)">{row.temp ?? '—'}</td>
+                        <td data-label="MC">{row.run ?? '—'}</td>
                         {(['sndr', 'sfdr', 'enob', 'snr', 'thd'] as const).map((k) => (
-                          <td key={k} className={v && k in limits && v[k] < limits[k as Kpi] ? 'below' : ''}>
+                          <td
+                            key={k}
+                            data-label={k.toUpperCase()}
+                            className={v && k in limits && v[k] < limits[k as Kpi] ? 'below' : ''}
+                          >
                             {metric(v?.[k] ?? NaN)}
                           </td>
                         ))}
                         <td>
                           <span className={'lab-tag ' + (status === '达标' ? 'pass' : 'fail')}>{status}</span>
                         </td>
-                        <td className="lab-wrap">{row.error || v?.notes || '—'}</td>
+                        <td className="lab-wrap" data-empty={!(row.error || v?.notes)}>
+                          {row.error || v?.notes || '—'}
+                        </td>
                       </tr>
                     )
                   })}

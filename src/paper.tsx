@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useCompared } from './records'
+import { useMemo, useState, useRef } from 'react'
 import { FileImage, Layers, SlidersHorizontal, Download, ArrowLeft } from 'lucide-react'
-import { type Analysis, type Source, analyze, valid, num, metric, hz } from './dsp'
-import { Field, Panel, Toggle, NumberBox, Seg, Select, save, baseName, type Notify } from './ui'
+import { type Analysis, type Source, analyze, valid, num, metric, hz, capturedRate } from './dsp'
+import { Field, Panel, Toggle, NumberBox, Seg, Select, save, useToolState, baseName, type Notify } from './ui'
 import {
   type Trace,
   type Style,
@@ -14,7 +15,7 @@ import {
   palette,
 } from './figure'
 
-async function raster(svg: string, width: number, height: number, dpi: number) {
+export async function raster(svg: string, width: number, height: number, dpi: number) {
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
   try {
     const img = new Image()
@@ -67,10 +68,14 @@ type Props = {
 }
 export function PaperPage({ a, group, sources, compare, initialBatch, notify }: Props) {
   const [batch, toggle] = useState(initialBatch && group.length > 0)
-  const candidates = sources.filter(
-    (s) => s !== a.source && Math.abs(a.p.fs / s.params.fs - 1) < 1e-8 && !valid(s, a.p),
+  const candidates = useMemo(
+    () =>
+      sources.filter(
+        (s) => s !== a.source && Math.abs(a.p.fs / capturedRate(s) - 1) < 1e-8 && !valid(s, a.p),
+      ),
+    [sources, a],
   )
-  const [selected, select] = useState<Source[]>(compare && candidates.includes(compare) ? [compare] : [])
+  const [selected, select] = useCompared(candidates, compare)
   const active = useMemo(
     () => [traceOf(a, 'ADC'), ...selected.map((s, i) => traceOf(analyze(s, a.p), 'Run ' + (i + 2)))],
     [a, selected],
@@ -83,7 +88,9 @@ export function PaperPage({ a, group, sources, compare, initialBatch, notify }: 
             <Layers />
           </span>
           <div>
-            <strong>{batch ? 'PVT 叠加 · ' + group.length + ' 条曲线' : a.source.name}</strong>
+            <strong>
+              {batch ? 'PVT 叠加 · ' + group.length + ' 条曲线' : a.source.alias || a.source.name}
+            </strong>
             <small>
               {num((batch ? group[0] : active[0]).n)} 点 · {hz((batch ? group[0] : active[0]).fs)} ·{' '}
               {(batch ? group[0] : active[0]).win} · Times New Roman
@@ -116,9 +123,11 @@ export function PaperPage({ a, group, sources, compare, initialBatch, notify }: 
                 className={'button sm ' + (selected.includes(s) ? 'primary' : '')}
                 aria-pressed={selected.includes(s)}
                 disabled={selected.length >= 5 && !selected.includes(s)}
-                onClick={() => select((old) => (old.includes(s) ? old.filter((k) => k !== s) : [...old, s]))}
+                onClick={() =>
+                  select(selected.includes(s) ? selected.filter((k) => k !== s) : [...selected, s])
+                }
               >
-                {s.name}
+                {s.alias || s.name}
               </button>
             ))}
             {!candidates.length && <a href="#fft">导入其他工况</a>}
@@ -129,12 +138,15 @@ export function PaperPage({ a, group, sources, compare, initialBatch, notify }: 
   )
 }
 function Editor({ traces, notify }: { traces: Trace[]; notify: Notify }) {
+  const editor = useRef<HTMLDivElement>(null)
+  const jump = (selector: string) =>
+    editor.current?.querySelector(selector)?.scrollIntoView({ block: 'start' })
   const a = traces[0]
-  const [o, set] = useState(() => initialStyle(a)),
-    [dpi, dots] = useState(600),
+  const [o, set] = useToolState<Style>('paper-style', () => initialStyle(a)),
+    [dpi, dots] = useToolState('paper-dpi', 600),
     [names, rename] = useState(new Map<Trace, string>())
   const patch = (s: Partial<Style>) => set((v) => ({ ...v, ...s }))
-  const [colors, setColors] = useState<string[]>([])
+  const [colors, setColors] = useToolState<string[]>('paper-colors', [])
   const named = useMemo(
     () => traces.map((t, i) => ({ ...t, label: names.get(t)?.trim() || t.label, color: colors[i] })),
     [traces, names, colors],
@@ -176,7 +188,7 @@ function Editor({ traces, notify }: { traces: Trace[]; notify: Notify }) {
   const factor = a.fs >= 2e6 ? 1e6 : a.fs >= 2e3 ? 1e3 : 1,
     unit = factor === 1 ? 'Hz' : factor === 1e3 ? 'kHz' : 'MHz'
   return (
-    <div className="lab-grid figure-grid">
+    <div className="lab-grid figure-grid" ref={editor}>
       <Panel
         title="图稿设置"
         icon={<SlidersHorizontal />}
@@ -237,6 +249,10 @@ function Editor({ traces, notify }: { traces: Trace[]; notify: Notify }) {
           <Toggle name="带内局部放大" checked={o.zoom} change={(zoom) => patch({ zoom, left: 0 })} />
           {o.zoom && field('放大截止频率', 'zoomEnd', 0, a.fs / 2 / factor, unit, factor)}
         </div>
+        <button className="button sm jump-paper" onClick={() => jump('.figure-preview')}>
+          <FileImage />
+          返回图稿预览
+        </button>
       </Panel>
       <div className="lab-stack">
         <Panel
@@ -244,13 +260,23 @@ function Editor({ traces, notify }: { traces: Trace[]; notify: Notify }) {
           icon={<FileImage />}
           cls="figure-preview"
           action={
-            <span className="lab-tag">
-              {o.width} × {o.height} mm
-            </span>
+            <div className="paper-size">
+              <span className="lab-tag">
+                {o.width} × {o.height} mm
+              </span>
+              <button className="plain jump-paper" onClick={() => jump('.lab-controls')}>
+                <SlidersHorizontal />
+                设置
+              </button>
+            </div>
           }
         >
           {fig.svg ? (
-            <div className="paper-sheet" dangerouslySetInnerHTML={{ __html: fig.svg }} />
+            <div
+              className="paper-sheet"
+              style={{ '--page-ratio': o.width / o.height } as React.CSSProperties}
+              dangerouslySetInnerHTML={{ __html: fig.svg }}
+            />
           ) : (
             <div role="alert" className="error-text">
               {fig.error}
