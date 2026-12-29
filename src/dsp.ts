@@ -130,9 +130,7 @@ export type Tone = {
   edge: boolean
   empty: boolean
 }
-export const toneStatus = (t: Tone) =>
-  t.empty ? '未检出' : t.overlap ? '重合' : t.edge ? '跨带宽边界' : t.inside ? '带内' : '带外'
-export const resolvedTone = (t: Tone) => !t.empty && !t.overlap && !t.edge
+export { toneStatus, resolvedTone } from '../_build/adc-kernel.mjs'
 export type FrameResult = {
   index: number
   start: number

@@ -1,29 +1,19 @@
+import { metricCards, takeFields, captureStrip, fftDetails } from '../_build/adc-view.mjs'
+import { harmonicTable, spurTable } from '../_build/adc-kernel.mjs'
 import { useState, useEffect, useMemo } from 'react'
 import {
   Activity,
-  Crosshair,
-  FileSpreadsheet,
-  RefreshCw,
   Info,
   AlertTriangle,
   AudioLines,
-  ChartNoAxesColumn,
   ChevronDown,
-  CircleCheck,
-  CircleHelp,
-  Download,
-  Gauge,
   Play,
-  Radio,
-  RadioTower,
   Timer,
   Filter,
   Files,
   DraftingCompass,
   Layers,
-  Signal,
   SlidersHorizontal,
-  Waves,
 } from 'lucide-react'
 import {
   type Analysis,
@@ -35,14 +25,11 @@ import {
   metricInfo,
   hz,
   num,
-  short,
   winTypes,
   windowNames,
   widthFor,
   sampleTime,
   capturedRate,
-  resolvedTone,
-  toneStatus,
   searchNames,
   type SearchMode,
 } from './dsp'
@@ -52,385 +39,49 @@ import { Spectrum } from './spectrum'
 import { basicIssues, issues, diagnose } from './diagnostics'
 import { timeLabel, samplingNames, modeNames } from './capture'
 import { formatTitle } from './cadence'
-import { Field, NumberBox, Panel, Select, Tip, Toggle, baseName, saveCSV, type Notify } from './ui'
-const metricIcons = [Gauge, AudioLines, Signal, RadioTower, Waves]
+import { Field, NumberBox, Panel, Select, Toggle, baseName, type Notify } from './ui'
+const metricLabels = metricInfo.map(([id, label, unit, help]) => ({ id, label, unit, help }))
 export function Metrics({ a }: { a: Analysis }) {
-  return (
-    <div className="metrics">
-      {metricInfo.map(([id, label, unit, help], i) => {
-        const Icon = metricIcons[i]
-        return (
-          <section className={'card metric m-' + id} key={id}>
-            <div>
-              <span className="micon">
-                <Icon />
-              </span>
-              <span>{label}</span>
-              <span className="metric-name">{help.split('，')[0]}</span>
-              <Tip text={help} />
-            </div>
-            {i === 0 && (
-              <svg className="metric-emblem" viewBox="0 0 117 100" fill="none" aria-hidden="true">
-                <path d="M2 104C35 104 46 29 87 29S136 100 156 100" stroke="currentColor" strokeWidth="1.6" />
-                <path
-                  d="M15 103h14V89h13V74h13V59h13V44h13V29h13v15h13v15h13v15"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            )}
-            <strong data-metric={id}>
-              {metric(a[id])}
-              <small>{unit}</small>
-            </strong>
-          </section>
-        )
-      })}
-    </div>
-  )
+  return metricCards(a, metricLabels)
 }
-
 export { issues } from './diagnostics'
-export function toneRows(a: Analysis) {
-  return [
-    ['Order', 'Frequency_Hz', 'Bin', 'dBFS', 'dBc', 'Status'],
-    ...a.tones.map((t) => [
-      t.order,
-      t.empty ? '' : t.freq,
-      t.empty ? '' : t.bin,
-      !resolvedTone(t) ? '' : t.db,
-      !resolvedTone(t) || !resolvedTone(a.tones[0]) ? '' : t.dbc,
-      t.empty
-        ? 'No signal'
-        : t.overlap
-          ? 'Overlap'
-          : t.edge
-            ? 'Band edge'
-            : t.inside
-              ? 'Included'
-              : 'Out of band',
-    ]),
-  ]
-}
+export const toneRows = (a: Analysis) => harmonicTable(a.tones)
+export const spurRows = (a: Analysis) => spurTable(a.spurs)
+
 export function captureFields(a: Analysis): [string, string][] {
   const c = a.source.capture
   if (!c) return []
-  const s = c.settings
-  const fmt = a.source.bits
-    ? a.source.bits + ' bit · ' + (s.mode === 'signed' ? '有符号整数' : s.twos ? '二进制补码' : '偏移二进制')
-    : '满量程峰值 ' + s.normalizedBy + ' · 中点 ' + s.offset
-  const rows: [string, string][] = [
-    [s.mode === 'bits' ? '信号顺序 MSB → LSB' : '原始信号', c.channels.join(' · ')],
-    ['时间轴', c.axis + ' · 原始 ' + num(c.rawCount) + ' 点'],
-    ['取样设置', c.method + (s.skip ? ' · 跳过 ' + num(s.skip) + ' 点' : '')],
-    [
-      '输出格式',
-      modeNames[s.mode] + ' · ' + fmt + (s.mode === 'bits' ? ' · 判决阈值 ' + s.logic + ' V' : ''),
-    ],
-    ['取样频率', hz(capturedRate(a.source), 7) + ' · ' + num(c.count) + ' 点'],
-    ['已取样范围', timeLabel(c.start, 9) + ' 至 ' + timeLabel(c.end, 9)],
-    [
-      '当前 FFT 区间',
-      timeLabel(sampleTime(a.source, a.p.start, a.p.fs), 9) +
-        ' 至 ' +
-        timeLabel(sampleTime(a.source, a.p.start + a.x.length - 1, a.p.fs), 9),
-    ],
-  ]
-  return rows
+  return takeFields(
+    c,
+    a.source.bits ?? 0,
+    modeNames[c.settings.mode],
+    c.method,
+    capturedRate(a.source),
+    sampleTime(a.source, a.p.start, a.p.fs),
+    sampleTime(a.source, a.p.start + a.x.length - 1, a.p.fs),
+  )
 }
 function CaptureStrip({ a, reimport }: { a: Analysis; reimport: () => void }) {
   const c = a.source.capture!
-  const [open, expand] = useState(false)
-  return (
-    <div className="capture-strip card">
-      <div>
-        <button aria-expanded={open} className="strip-title" onClick={() => expand(!open)}>
-          <FileSpreadsheet />
-          <strong>{formatTitle(c.format)}</strong>
-          <span>{c.signal}</span>
-          <i />
-          <span>{samplingNames[c.settings.sampling]}</span>
-          <ChevronDown />
-        </button>
-        <button
-          className="plain"
-          onClick={reimport}
-          title={
-            a.source.localFile
-              ? undefined
-              : '当前工程只保留取样结果。可重新导入原始波形，或在工程中使用「替换波形」。'
-          }
-        >
-          <RefreshCw />
-          {a.source.localFile ? '重新取样' : '导入原始波形'}
-        </button>
-      </div>
-      {open && (
-        <div className="capture-rows">
-          {captureFields(a).map(([label, value]) => (
-            <div key={label}>
-              <span>{label}</span>
-              <b>{value}</b>
-            </div>
-          ))}
-          {c.warnings.map((t) => (
-            <p key={t} className="capture-note">
-              <Info />
-              {t}
-            </p>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-function NoiseStats({ a }: { a: Analysis }) {
-  return (
-    <div className="noise-stats">
-      {[
-        ['带内积分噪声', metric(a.noiseDb) + ' dBFS'],
-        ['噪声有效值', Number.isFinite(a.noiseDb) ? short(a.integratedRms * 1e6, 4) + ' µFS' : '—'],
-        ['平均噪声谱密度', metric(a.density) + ' dBFS/Hz'],
-        ['等效噪声带宽', hz(a.enbw * a.df, 5)],
-        ['分段功率平均', num(a.frames) + ' × ' + num(a.p.n) + ' 点'],
-        ['有效积分频段', hz((a.dcBins + 1) * a.df, 4) + ' – ' + hz(a.last * a.df, 4)],
-        ['基波电平', metric(a.tones[0].db) + ' dBFS'],
-        ['最大杂散', a.spurBin ? hz(a.spurBin * a.df, 5) : '—'],
-        ['噪声谱斜率', Number.isFinite(a.slope) ? metric(a.slope, 1) + ' dB/dec' : '—'],
-        ['谱线积分半宽', '± ' + a.radius + ' bins'],
-      ].map(([l, v]) => (
-        <div key={l}>
-          <span>{l}</span>
-          <strong>{a.reason ? '—' : v}</strong>
-        </div>
-      ))}
-      <p>
-        带内积分噪声剔除直流保护区、基波和已识别的谐波。PSD
-        以满量程正弦功率为参考，使用实际频点宽度与窗能量校正。
-      </p>
-    </div>
-  )
-}
-export function spurRows(a: Analysis) {
-  return [
-    ['Rank', 'Frequency_Hz', 'Bin', 'dBFS', 'dBc', 'Harmonic'],
-    ...a.spurs.map((t, i) => [i + 1, t.freq, t.bin, t.db, t.dbc, t.order ? 'H' + t.order : '']),
-  ]
-}
-function SpurList({ a, focus }: { a: Analysis; focus: (bin: number, title: string) => void }) {
-  if (!a.spurs.length)
-    return (
-      <p className="capture-note" style={{ padding: 20 }}>
-        当前无法分辨有效杂散，请查看智能诊断。
-      </p>
-    )
-  return (
-    <div className="scroll-table readings bin-list">
-      <table>
-        <thead>
-          <tr>
-            <th>排序</th>
-            <th>频率</th>
-            <th>幅度 (dBFS)</th>
-            <th>相对基波 (dBc)</th>
-            <th>定位</th>
-          </tr>
-        </thead>
-        <tbody>
-          {a.spurs.map((t, i) => (
-            <tr key={t.bin}>
-              <td>
-                <span className="harm-tag">#{i + 1}</span>
-                {t.order ? 'H' + t.order : '杂散'}
-              </td>
-              <td data-label="频率">{hz(t.freq, 5)}</td>
-              <td data-label="幅度 dBFS">{metric(t.db)}</td>
-              <td data-label="相对 dBc">{metric(t.dbc)}</td>
-              <td data-end="">
-                <button
-                  className="plain jump-bin"
-                  aria-label={'定位杂散 ' + (i + 1)}
-                  onClick={() => focus(t.bin, '#' + (i + 1))}
-                >
-                  <Crosshair /> {t.bin}
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+  return captureStrip(
+    c,
+    formatTitle(c.format),
+    samplingNames[c.settings.sampling],
+    !!a.source.localFile,
+    reimport,
+    () => captureFields(a),
   )
 }
 function Details({ a, focus }: { a: Analysis; focus: (bin: number, title: string) => void }) {
-  const warn = issues(a)
-  const findings = diagnose(a)
-  const [active, choose] = useState('tones')
-  return (
-    <section
-      className="card details"
-      data-manual-view={active === 'diag' ? 'diag' : a.frames > 1 ? 'frames' : undefined}
-    >
-      <div className="detail-head">
-        <div className="detail-tabs">
-          <button className={active === 'tones' ? 'active' : ''} onClick={() => choose('tones')}>
-            谐波详情
-          </button>
-          <button className={active === 'spurs' ? 'active' : ''} onClick={() => choose('spurs')}>
-            杂散排行
-          </button>
-          <button className={active === 'noise' ? 'active' : ''} onClick={() => choose('noise')}>
-            噪声分析
-          </button>
-          <button
-            aria-label="智能诊断"
-            className={active === 'diag' ? 'active' : ''}
-            onClick={() => choose('diag')}
-          >
-            智能诊断{warn.length > 0 && <b>{warn.length}</b>}
-          </button>
-        </div>
-        {(active === 'tones' || active === 'spurs') && (
-          <button
-            className="plain"
-            onClick={() =>
-              active === 'tones'
-                ? saveCSV(baseName(a.source.name) + '_harmonics.csv', toneRows(a))
-                : saveCSV(baseName(a.source.name) + '_spurs.csv', spurRows(a))
-            }
-          >
-            <Download />
-            导出 CSV
-          </button>
-        )}
-      </div>
-      {active === 'spurs' ? (
-        <SpurList a={a} focus={focus} />
-      ) : active === 'noise' ? (
-        <NoiseStats a={a} />
-      ) : active === 'tones' ? (
-        <div className="scroll-table readings bin-list">
-          <table>
-            <thead>
-              <tr>
-                <th>分量</th>
-                <th>频率</th>
-                <th>幅度 (dBFS)</th>
-                <th>相对基波 (dBc)</th>
-                <th>FFT Bin</th>
-              </tr>
-            </thead>
-            <tbody>
-              {a.tones.map((t) => (
-                <tr key={t.order}>
-                  <td>
-                    <span className={'harm-tag ' + (t.order === 1 ? 'fund' : '')}>
-                      {t.order === 1 ? 'F1' : 'H' + t.order}
-                    </span>
-                    {t.order === 1 ? '基波' : t.order + ' 次谐波'}
-                    {toneStatus(t) !== '带内' ? ' · ' + toneStatus(t) : ''}
-                  </td>
-                  <td data-label="频率">{t.empty ? '—' : hz(t.freq, 5)}</td>
-                  <td data-label="幅度 dBFS">{!resolvedTone(t) ? '—' : metric(t.db)}</td>
-                  <td data-label="相对 dBc">
-                    {!resolvedTone(t) || !resolvedTone(a.tones[0]) ? '—' : metric(t.dbc)}
-                  </td>
-                  <td data-end="">
-                    {t.empty ? (
-                      '—'
-                    ) : (
-                      <button
-                        className="plain jump-bin"
-                        aria-label={'定位' + (t.order === 1 ? '基波' : '谐波 ' + t.order)}
-                        onClick={() => focus(t.bin, t.order === 1 ? 'F1' : 'H' + t.order)}
-                      >
-                        <Crosshair />
-                        {t.bin}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="diagnostics">
-          <div className="diag-head">
-            <strong>FFT 智能诊断</strong>
-            <button
-              className="plain"
-              onClick={() =>
-                saveCSV(baseName(a.source.name) + '_diagnosis.csv', [
-                  ['级别', '项目', '依据', '建议', 'Bin'],
-                  ...basicIssues(a).map((t) => ['注意', 'FFT 检查', t, '', '']),
-                  ...findings.map((d) => [
-                    d.level === 'info' ? '参考' : '注意',
-                    d.title,
-                    d.evidence,
-                    d.action,
-                    d.bin ?? '',
-                  ]),
-                ])
-              }
-            >
-              <Download />
-              导出诊断
-            </button>
-          </div>
-          {basicIssues(a).map((t) => (
-            <p className="warn-line" key={t}>
-              <AlertTriangle />
-              {t}
-            </p>
-          ))}
-          {findings.map((d, i) => (
-            <div key={i} className={'finding ' + d.level}>
-              {d.level === 'info' ? <Info /> : <AlertTriangle />}
-              <div>
-                <strong>{d.title}</strong>
-                <div>{d.evidence}</div>
-                <small>{d.action}</small>
-              </div>
-              {d.bin !== undefined && (
-                <button className="plain" onClick={() => focus(d.bin!, d.title)}>
-                  <Crosshair /> Bin {d.bin}
-                </button>
-              )}
-            </div>
-          ))}
-          {!warn.length && (
-            <p>
-              <CircleCheck />
-              未检测到超量程、谐波重叠或基波越界。
-            </p>
-          )}
-          <p>
-            <Activity />
-            积分频点 {a.dcBins + 1} – {a.last}，共 {num(a.x.length)} 个样本，{a.frames} 段线性功率平均，使用{' '}
-            {windowNames[a.p.win]} 窗。
-          </p>
-          <p>
-            <Radio />
-            等效噪声带宽 {metric(a.enbw, 3)} bins。平均带内噪声电平 {metric(a.floor)} dBFS / bin。
-            {a.spurBin ? '最大杂散位于 ' + hz(a.spurBin * a.df) + '。' : '没有可分辨的带内杂散。'}
-          </p>
-          {!a.reason && Number.isFinite(a.slope) && (
-            <p>
-              <ChartNoAxesColumn />
-              噪声谱斜率约 {metric(a.slope, 1)} dB/dec，在 {hz(a.slopeLo)} 至 {hz(a.slopeHi)}{' '}
-              排除已识别谱线后，按对数频段的中位电平拟合。斜率不能单独用于判定噪声整形阶数。
-            </p>
-          )}
-          <p>
-            <CircleHelp />
-            基波按「{searchNames[a.search]}」识别。相邻杂散、低信噪比、非相干输入和多音信号均可能造成误差。
-          </p>
-        </div>
-      )}
-    </section>
-  )
+  return fftDetails({
+    a,
+    focus,
+    file: baseName(a.source.name),
+    warnings: basicIssues(a),
+    findings: diagnose(a),
+    window: windowNames[a.p.win],
+    search: searchNames[a.search],
+  })
 }
 
 type Props = {

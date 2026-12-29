@@ -890,4 +890,9 @@ declare module '*/adc-kernel.mjs' {
         x: (i: number) => number
       }
     | undefined
+
+  export function toneStatus(t: import('./dsp').Tone): string
+  export function resolvedTone(t: import('./dsp').Tone): boolean
+  export function harmonicTable(tones: import('./dsp').Tone[]): (string | number)[][]
+  export function spurTable(spurs: import('./dsp').Analysis['spurs']): (string | number)[][]
 }

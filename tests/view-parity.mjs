@@ -150,6 +150,18 @@ async function exercise(url) {
       pages['sweep-' + type] = pages['结果']
     }
     await go('fft')
+    pages.metrics = await p.locator('.metrics').innerText()
+    const details = p.locator('section.details')
+    for (const tab of ['谐波详情', '杂散排行', '噪声分析', '智能诊断']) {
+      await button(tab).click()
+      pages[tab] = await details.innerText()
+      if (tab === '谐波详情' || tab === '杂散排行') {
+        await download('导出 CSV')
+        pages[tab + ' CSV'] = pages['导出 CSV']
+      }
+    }
+    await download('导出诊断')
+    await button('谐波详情').click()
     await button('检查 4 段').click()
     await button('选择第 3 段').click()
     const frame = p.locator('.frames')

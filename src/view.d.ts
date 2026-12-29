@@ -238,4 +238,35 @@ declare module '*/adc-view.mjs' {
     ) => Selection
     restore: (s: Source[], configs: Params[], active: number) => Source
   }
+  type Capture = import('./capture').CaptureRecord
+  export function metricCards(
+    a: Analysis,
+    labels: { id: string; label: string; unit: string; help: string }[],
+  ): Node
+  export function takeFields(
+    c: Capture,
+    bits: number,
+    mode: string,
+    how: string,
+    rate: number,
+    start: number,
+    end: number,
+  ): [string, string][]
+  export function captureStrip(
+    c: Capture,
+    format: string,
+    sampling: string,
+    hasFile: boolean,
+    reimport: () => void,
+    describe: () => [string, string][],
+  ): Node
+  export function fftDetails(p: {
+    a: Analysis
+    file: string
+    focus: (bin: number, title: string) => void
+    warnings: string[]
+    findings: import('./diagnostics').Finding[]
+    search: string
+    window: string
+  }): Node
 }
