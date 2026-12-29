@@ -583,5 +583,23 @@ for (const sections of [1, 2, 3])
     const c = { ...old.defaultSar(), sections, top: stray, bottom: stray, bridgePar: stray }
     same('Differential Spectre text', old.spectreSar(old.buildSar(c)), now.spectreSar(now.buildSar(c)))
   }
+{
+  const sources = [old.makeDemo(0), old.makeDemo(2)]
+  const traces = sources.map((src, i) =>
+    old.traceOf(old.analyze(src, { ...src.params, n: 4096 }), i ? 'B (2)' : 'A & <1>'),
+  )
+  for (const count of [1, 2])
+    for (const log of [false, true])
+      for (const zoom of [false, true])
+        for (const mono of [false, true]) {
+          const style = { ...old.initialStyle(traces[0]), width: 130, log, mono, zoom, psd: zoom }
+          const a = old.compose(traces.slice(0, count), style),
+            b = now.compose(traces.slice(0, count), style)
+          same('Paper plot geometry', a, b, 1e-9, 1e-12)
+          same('Print SVG', old.vectorSVG(a), now.vectorSVG(b))
+          same('Screen SVG', old.vectorSVG(a, true), now.vectorSVG(b, true))
+          same('Vector PDF bytes', old.vectorPDF(a), now.vectorPDF(b))
+        }
+}
 console.log('Reference commit:', baseline)
 console.table(results)

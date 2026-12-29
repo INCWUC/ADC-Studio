@@ -852,4 +852,10 @@ declare module '*/adc-kernel.mjs' {
     parasitic: number,
   ): { net: string; parts: { label: string; capacitance: number; node: string }[] }
   export function spectreSar(a: SarNetwork): string
+
+  type Graphics = import('./figure').Drawing['items']
+  export function drawSVG(items: Graphics, w: number, h: number, screen: boolean): string
+  export function drawPDF(items: Graphics, w: number, h: number): string
+  export function printPalette(): string[]
+  export function screenInk(c: string): string
 }

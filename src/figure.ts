@@ -1,3 +1,4 @@
+import * as engine from '../_build/adc-kernel.mjs'
 import { type Analysis, clamp, dbp, resolvedTone } from './dsp'
 
 export function traceOf(a: Analysis, label: string) {
@@ -18,7 +19,7 @@ export function traceOf(a: Analysis, label: string) {
   }
 }
 export type Trace = ReturnType<typeof traceOf> & { color?: string }
-export const palette = ['#174fa5', '#d34722', '#00856a', '#8845ad', '#b7740c', '#375e78']
+export const palette = engine.printPalette()
 export type Style = {
   width: number
   height: number
@@ -88,7 +89,6 @@ type Item =
       rotate: boolean
       color: string
     }
-const f = (x: number) => String(+x.toFixed(3))
 const ink = '#141820'
 const mm = 72 / 25.4
 const dashes = ['', '4 1.5', '1 1', '5 2 1 2', '2 1 2 3', '6 2 2 2 1 2']
@@ -297,135 +297,10 @@ export function compose(traces: Trace[], o: Style, screen = false) {
 }
 export type Drawing = ReturnType<typeof compose>
 // On-screen figures inherit the live palette. File exports always use the print colors.
-export const screenPalette = [
-  'var(--trace-blue)',
-  'var(--trace-rose)',
-  'var(--trace-teal)',
-  'var(--trace-violet)',
-  'var(--trace-orange)',
-  'var(--muted)',
-]
-const screenColors: Record<string, string> = {
-  ...Object.fromEntries(palette.map((color, i) => [color, screenPalette[i]])),
-  [ink]: 'var(--muted)',
-  '#233654': 'var(--muted)',
-  '#243852': 'var(--edge-hover)',
-  '#d8dfeb': 'var(--grid)',
-  '#c9cdd4': 'var(--grid)',
-  '#99abc6': 'var(--edge-hover)',
-  '#3979ed': screenPalette[0],
-  '#e58716': screenPalette[4],
-}
-
+export const screenPalette = palette.map(engine.screenInk)
 export function vectorSVG({ items, W, H }: Drawing, screen = false) {
-  const color = (c: string) => (screen ? screenColors[c] || c : c)
-  const text = items
-    .map((m) =>
-      m.kind === 'path'
-        ? '<path fill="none" stroke="' +
-          color(m.color) +
-          '" stroke-width="' +
-          f(screen && m.color === '#3979ed' ? Math.max(0.57, m.weight) : m.weight) +
-          '" ' +
-          (m.dash ? 'stroke-dasharray="' + m.dash + '" ' : '') +
-          'd="M' +
-          m.pts.map(([x, y]) => f(x) + ' ' + f(y)).join('L') +
-          '"/>'
-        : '<text fill="' +
-          color(m.color) +
-          '" text-anchor="' +
-          m.align +
-          '" font-size="' +
-          f(m.size) +
-          '" transform="translate(' +
-          f(m.x) +
-          ' ' +
-          f(m.y) +
-          ')' +
-          (m.rotate ? ' rotate(-90)' : '') +
-          '">' +
-          m.text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') +
-          '</text>',
-    )
-    .join('')
-  return (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="' +
-    f(W / mm) +
-    'mm" height="' +
-    f(H / mm) +
-    'mm" viewBox="0 0 ' +
-    f(W) +
-    ' ' +
-    f(H) +
-    '" font-family="' +
-    (screen ? 'Inter, Microsoft YaHei, sans-serif' : 'Times New Roman, Liberation Serif, serif') +
-    '" stroke-linejoin="round"><rect width="100%" height="100%" fill="' +
-    (screen ? 'var(--paper)' : 'white') +
-    '"/>' +
-    text +
-    '</svg>'
-  )
+  return engine.drawSVG(items, W, H, screen)
 }
-// PDF standard 14 Times-Roman. Figure strings use printable ASCII, never raw filenames.
 export function vectorPDF({ items, W, H }: Drawing) {
-  const rgb = (color: string) => [1, 3, 5].map((k) => f(parseInt(color.slice(k, k + 2), 16) / 255)).join(' ')
-  const width = (s: string) =>
-    Array.from(s, (c) =>
-      /[il.,: ]/.test(c) ? 0.25 : /[ft()]/.test(c) ? 0.33 : /[A-Z]/.test(c) ? 0.66 : 0.5,
-    ).reduce((v, w) => v + w, 0)
-  const stream =
-    '1 j\n' +
-    items
-      .map((m) => {
-        if (m.kind === 'path')
-          return (
-            rgb(m.color) +
-            ' RG ' +
-            f(m.weight) +
-            ' w [' +
-            m.dash +
-            '] 0 d\n' +
-            m.pts.map(([x, y], i) => f(x) + ' ' + f(H - y) + (i ? ' l' : ' m')).join('\n') +
-            '\nS\n'
-          )
-        const shift = m.size * width(m.text) * (m.align === 'middle' ? 0.5 : m.align === 'end' ? 1 : 0)
-        const str = m.text.replace(/[^\x20-\x7e]/g, '?').replace(/[()\\]/g, '\\$&')
-        return (
-          'BT /F1 ' +
-          f(m.size) +
-          ' Tf ' +
-          rgb(m.color) +
-          ' rg ' +
-          (m.rotate ? '0 1 -1 0 ' : '1 0 0 1 ') +
-          f(m.x) +
-          ' ' +
-          f(H - m.y) +
-          ' Tm ' +
-          f(-shift) +
-          ' 0 Td (' +
-          str +
-          ') Tj ET\n'
-        )
-      })
-      .join('')
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' +
-      f(W) +
-      ' ' +
-      f(H) +
-      '] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>',
-    '<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream',
-  ]
-  let out = '%PDF-1.4\n',
-    xref = 'xref\n0 6\n0000000000 65535 f\r\n'
-  objects.forEach((obj, i) => {
-    xref += String(out.length).padStart(10, '0') + ' 00000 n\r\n'
-    out += i + 1 + ' 0 obj\n' + obj + '\nendobj\n'
-  })
-  return new TextEncoder().encode(
-    out + xref + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + out.length + '\n%%EOF\n',
-  )
+  return new TextEncoder().encode(engine.drawPDF(items, W, H))
 }
