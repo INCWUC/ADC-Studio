@@ -1,4 +1,4 @@
-import { brand, usePreference, toolSearch } from '../_build/adc-view.mjs'
+import { brand, usePreference, toolSearch, useRecords } from '../_build/adc-view.mjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppearance, AppearanceButton, AppearancePicker } from './appearance'
 import { version } from '../package.json'
@@ -25,7 +25,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { type Source, type Params, makeDemo, analyze, num } from './dsp'
+import { type Source, makeDemo, analyze, num } from './dsp'
 import { groups, findTab, routes } from './nav'
 import { IconBtn, Modal, Pop, Toggle, UsageButton, save, baseName, savedTools, loadTools } from './ui'
 import { Analyzer } from './analyzer'
@@ -84,28 +84,12 @@ function App() {
     [toast, tell] = useState('')
   const [options, setOptions] = useState(defaultDensity)
   const [region, setRegion] = useState<[number, number]>()
-  const [data, datasets] = useState<Source[]>(demos)
-  const records = data.filter((s) => !s.demo)
+  const book = useRecords(demos)
+  const { data, records, src, config, draft, apply, edit } = book
   const [incoming, hold] = useState<{ s: Source; destination: string }>()
   const [traces, setTraces] = useState<Trace[]>([])
   const [pendingFiles, stageFiles] = useState<File[]>()
   const [useBatch, showBatch] = useState(false)
-  const [src, source] = useState(demos[0]),
-    [config, setParams] = useState(demos[0].params)
-  const applied = useRef(new WeakMap<Source, Params>())
-  const drafts = useRef(new WeakMap<Source, Params>())
-  const [draft, holdDraft] = useState<Params>()
-  const edit = (p?: Params) => {
-    const next = p && JSON.stringify(p) !== JSON.stringify(config) ? p : undefined
-    if (next) drafts.current.set(src, next)
-    else drafts.current.delete(src)
-    holdDraft(next)
-  }
-  const apply = (p: Params) => {
-    edit()
-    applied.current.set(src, p)
-    setParams(p)
-  }
   const [compare, setCompare] = useState<Source>(),
     [dropFile, passFile] = useState<File>()
   const [revision, setRevision] = useState(0)
@@ -122,39 +106,30 @@ function App() {
     hold(undefined)
     passFile(undefined)
   }
-  const pick = (s: Source) => {
-    source(s)
+  const activate = (s: Source) => {
     setRegion(undefined)
     setOptions((o) => ({ ...o, bits: Math.max(2, Math.min(16, s.bits ?? o.bits)), known: false }))
     setRevision((v) => v + 1)
-    setParams(applied.current.get(s) ?? s.params)
-    holdDraft(drafts.current.get(s))
     setCompare(undefined)
   }
+  const pick = (s: Source) => {
+    book.pick(s)
+    activate(s)
+  }
   const add = (s: Source, destination = 'fft', replace?: Source) => {
-    const other = data.filter((item) => item !== s && item !== replace)
-    if (!replace && !records.includes(s) && records.length >= recordLimit) {
+    const next = book.add(s, replace)
+    if (!next) {
       hold({ s, destination })
       passFile(undefined)
       show('records')
       return
     }
-    const names = new Set(other.map((item) => item.alias || item.name))
-    const label = s.alias || s.name
-    if (names.has(label)) {
-      let i = 2
-      while (names.has(label.slice(0, 58) + ' · ' + i)) i++
-      const copy = { ...s, alias: label.slice(0, 58) + ' · ' + i }
-      applied.current.set(copy, applied.current.get(s) ?? s.params)
-      s = copy
-    }
-    datasets([s, ...other])
-    pick(s)
+    activate(next)
     close()
     showBatch(false)
     go(destination)
     window.scrollTo(0, 0)
-    notify('已加载 ' + (s.alias || s.name) + ' · ' + num(s.samples.length) + ' 个样本')
+    notify('已加载 ' + (next.alias || next.name) + ' · ' + num(next.samples.length) + ' 个样本')
   }
   useEffect(() => {
     const mq = matchMedia('(min-width:901px)')
@@ -215,23 +190,20 @@ function App() {
   const tools = ['fft', 'wave', 'linearity', 'hist', 'decimate', 'tones'].includes(tab.id)
   const [session, reload] = useState(0)
   const snapshot = (template: boolean, compact = false): Snapshot => {
-    const files = template ? [] : compact ? [src] : data.filter((s) => s === src || !s.demo)
+    const selection = book.snapshot(template, compact, (s, params, changed) => ({
+      ...s,
+      localFile: compact ? undefined : s.localFile,
+      params,
+      initialParams: changed ? s.params : undefined,
+    }))
     return {
       page: tab.id,
-      active: files.indexOf(src),
+      active: selection.active,
       range: template ? undefined : region,
       options,
       tools: savedTools(template || compact),
       compact: compact ? true : undefined,
-      sources: files.map((s) => {
-        const params = s === src ? config : (applied.current.get(s) ?? s.params)
-        return {
-          ...s,
-          localFile: compact ? undefined : s.localFile,
-          params,
-          initialParams: JSON.stringify(params) === JSON.stringify(s.params) ? undefined : s.params,
-        }
-      }),
+      sources: selection.sources,
       template:
         template && src.capture
           ? {
@@ -255,16 +227,15 @@ function App() {
   }
   const restore = (next: Snapshot) => {
     loadTools(next.tools)
-    applied.current = new WeakMap()
-    drafts.current = new WeakMap()
-    const files = next.sources.map(({ initialParams, ...saved }) => {
-      const s = initialParams ? { ...saved, params: initialParams } : saved
-      applied.current.set(s, saved.params)
-      return s
-    })
-    datasets([...files, ...demos.filter((d) => !files.some((s) => s.demo && s.name === d.name))])
-    const active = files[next.active]
-    pick(active)
+    const files = next.sources.map(({ initialParams, ...saved }) =>
+      initialParams ? { ...saved, params: initialParams } : saved,
+    )
+    const active = book.restore(
+      files,
+      next.sources.map((s) => s.params),
+      next.active,
+    )
+    activate(active)
     setRegion(next.range)
     setOptions(next.options)
     setTraces([])
@@ -695,11 +666,7 @@ function App() {
           }}
           rename={(s, alias) => {
             const updated = renamed(s, alias)
-            applied.current.set(updated, applied.current.get(s) ?? s.params)
-            const pending = drafts.current.get(s)
-            if (pending) drafts.current.set(updated, pending)
-            datasets(data.map((item) => (item === s ? updated : item)))
-            if (src === s) source(updated)
+            book.rename(s, updated)
             if (compare === s) setCompare(updated)
           }}
           remove={(s) => {
@@ -707,10 +674,9 @@ function App() {
               if (s) add(incoming.s, incoming.destination, s)
               return
             }
-            const remaining = data.filter((item) => item.demo || (s && item !== s))
-            datasets(remaining)
-            if (!remaining.includes(src)) pick(remaining[0])
-            else if (compare && !remaining.includes(compare)) setCompare(undefined)
+            const { sources, active } = book.remove(s)
+            if (sources[active] !== src) activate(sources[active])
+            else if (compare && !sources.includes(compare)) setCompare(undefined)
           }}
           backup={() => save(baseName(src.name) + '.adcproj', encodeProject(snapshot(false)))}
         />
@@ -718,7 +684,7 @@ function App() {
       {dialog === 'project' && (
         <ProjectDialog
           a={a}
-          uncommitted={data.filter((item) => drafts.current.has(item)).length}
+          uncommitted={book.dirty}
           build={snapshot}
           add={(s) => add(s, tab.id)}
           manage={() => {

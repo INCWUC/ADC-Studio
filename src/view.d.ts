@@ -214,4 +214,28 @@ declare module '*/adc-view.mjs' {
   ): { value: boolean; set: (next: boolean) => void }
   export function brand(home: () => void): Node
   export function toolSearch(routes: typeof import('./nav').routes, go: (route: string) => void): Node
+
+  type Source = import('./dsp').Source
+  type Params = import('./dsp').Params
+  type Selection = { sources: Source[]; active: number }
+  export function useRecords(demos: Source[]): {
+    data: Source[]
+    records: Source[]
+    src: Source
+    config: Params
+    draft: Params | undefined
+    dirty: number
+    pick: (s: Source) => void
+    edit: (p?: Params) => void
+    apply: (p: Params) => void
+    rename: (s: Source, next: Source) => void
+    add: (s: Source, replace?: Source) => Source | undefined
+    remove: (s?: Source) => Selection
+    snapshot: (
+      template: boolean,
+      compact: boolean,
+      save: (s: Source, p: Params, changed: boolean) => Source,
+    ) => Selection
+    restore: (s: Source[], configs: Params[], active: number) => Source
+  }
 }
