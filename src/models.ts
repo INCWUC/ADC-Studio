@@ -121,14 +121,17 @@ export function closedLoopNTF(A: number[], B: number[], bits: number, osr: numbe
   const result = kernel.closedLoop(A, B, bits, osr, level, N)
   if (!result) return null
   const { samples, clipped, peak } = result
-  const source: Source = {
-    name: 'NTF_EF_' + (A.length - 1) + 'ord_' + bits + 'bit.csv',
-    params: { ...defaults, n: N, win: 'Rectangular', osr, fs: 16e6 },
+  return { source: ntfSource(samples, bits, osr, A.length - 1), clipped, peak }
+}
+
+export function ntfSource(samples: Float64Array, bits: number, osr: number, order: number): Source {
+  return {
+    name: 'NTF_EF_' + order + 'ord_' + bits + 'bit.csv',
+    params: { ...defaults, n: samples.length, win: 'Rectangular', osr, fs: 16e6 },
     samples,
     bits,
     note: '自定义 NTF 的误差反馈量化器 · 理想模型',
   }
-  return { source, clipped, peak }
 }
 
 export type RootPoint = { re: number; im: number }

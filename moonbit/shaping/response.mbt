@@ -119,20 +119,7 @@ pub fn response(
     let power = root_power(z, p, f)
     mag[i] = Double::max(-160.0, @dsp.power_db(power))
     peak = Double::max(peak, power.sqrt())
-    let s = @math.sin(2.0 * @math.PI * f)
-    let c = @math.cos(2.0 * @math.PI * f)
-    fn phase_sum(roots : FixedArray[Root]) -> Double {
-      let mut angle = 0.0
-      for pt in roots {
-        angle = angle +
-          @math.atan2(pt.re * s - pt.im * c, 1.0 - pt.re * c - pt.im * s)
-      }
-      angle
-    }
-    let theta = phase_sum(z) - phase_sum(p)
-    phase[i] = @math.atan2(@math.sin(theta), @math.cos(theta)) *
-      180.0 /
-      @math.PI
+    phase[i] = phase_degrees(z, p, f)
     if i < n {
       energy = energy +
         root_power(z, p, (i.to_double() + 0.5) * 0.5 / n.to_double() / osr) /
@@ -149,4 +136,23 @@ pub fn response(
     num: polynomial(z),
     den: polynomial(p),
   }
+}
+
+///|
+fn phase_degrees(
+  z : FixedArray[Root],
+  p : FixedArray[Root],
+  f : Double,
+) -> Double {
+  let s = @math.sin(2.0 * @math.PI * f)
+  let c = @math.cos(2.0 * @math.PI * f)
+  fn phase_sum(roots : FixedArray[Root]) -> Double {
+    let mut angle = 0.0
+    for pt in roots {
+      angle += @math.atan2(pt.re * s - pt.im * c, 1.0 - pt.re * c - pt.im * s)
+    }
+    angle
+  }
+  let theta = phase_sum(z) - phase_sum(p)
+  @math.atan2(@math.sin(theta), @math.cos(theta)) * 180.0 / @math.PI
 }

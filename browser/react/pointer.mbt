@@ -17,3 +17,22 @@ pub extern "js" fn freeze_scroll() -> () -> Unit =
   #|   document.body.style.overflow='hidden'
   #|   return ()=>{document.body.style.overflow=prior}
   #| }
+
+///|
+pub(all) struct Point {
+  x : Double
+  y : Double
+}
+
+///|
+/// Translate client coordinates through the SVG viewBox, CSS transforms,
+/// display scale and any surrounding scroll containers.
+pub extern "js" fn Element::local_point(self : Element, e : Event) -> Point? =
+  #| (node,e) => {
+  #|   const m=node?.getScreenCTM()
+  #|   if (m) return new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse())
+  #| }
+
+///|
+pub extern "js" fn Element::capture(self : Element, e : Event) -> Unit =
+  #| (node,e) => node?.setPointerCapture(e.pointerId)

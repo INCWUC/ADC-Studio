@@ -620,4 +620,12 @@ declare module '*/adc-view.mjs' {
     update: (file?: File) => void,
     read: (file: File, done: (d: Dataset) => void, failed: (text: string) => void) => void,
   ): { data: Dataset | undefined; picker: (title: string, changed?: () => void) => Node }
+
+  export function ntfDesigner(io: {
+    measure: (samples: Float64Array, bits: number, osr: number, order: number) => Analysis
+    add: (a: Analysis) => void
+    download: (a: Analysis) => void
+    send: (r: import('./nsLoop').Design, bits: number, osr: number, stim: number) => void
+    notify: (s: string) => void
+  }): Node
 }
