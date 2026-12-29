@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { homedir } from 'node:os'
-import { existsSync } from 'node:fs'
+import { existsSync,copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -12,3 +12,6 @@ export function runMoon(...args) {
   execFileSync(moon, args, { cwd: root, stdio: 'inherit', windowsHide: true })
 }
 runMoon('build', '--release', '--target', 'js', '--deny-warn')
+// The compiler describes FixedArray as T[]. The browser ABI deliberately
+// passes transferable typed arrays. Give that boundary its own declarations.
+copyFileSync(join(root,'_build/js/release/build/incwuc/adc_studio_browser/web/web.js'),join(root,'_build/adc-kernel.mjs'))

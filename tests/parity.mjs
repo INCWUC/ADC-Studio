@@ -40,5 +40,43 @@ for (const n of [1, 13, 64, 257, 10001, 65536, 65537, 131071]) {
   same('complex FFT', re, x, 1e-9, 1e-12)
   same('complex FFT', im, y, 1e-9, 1e-12)
 }
+// Independently check scalar measurements, masks and every spectral bin.
+// The digital input is shared; neither side reads the other's intermediate data.
+for (const win of old.winTypes)
+  for (const n of [64, 127, 4096, 10001]) {
+    for (const [bin, frames, osr, search] of [
+      [0, 1, 1, 'all'],
+      [3, 2, 1, 'all'],
+      [9.33, 3, 1, 'manual'],
+      [19, 1, 2, 'band'],
+      [n / 4, 1, 1, 'all'],
+      [n * 0.487, 1, 1, 'all'],
+    ]) {
+      const fs = 10e6
+      const p = { ...old.defaults, fs, win, n, frames, osr, search, fin: (fs * bin) / n, start: 3 }
+      const r = old.normal(71)
+      const s = {
+        name: 'parity',
+        params: p,
+        samples: Float64Array.from({ length: n * frames + 3 }, (_, i) =>
+          bin === 0
+            ? 0.65
+            : 0.7 * Math.sin((i * bin * 2 * Math.PI) / n) +
+              0.0005 * Math.cos((i * bin * 4 * Math.PI) / n) +
+              0.0002 * r(),
+        ),
+      }
+      const prev = old.analyze(s, p),
+        cur = now.analyze(s, p)
+      for (const [k, expected] of Object.entries(prev)) {
+        if (['source', 'x', 'p'].includes(k)) continue
+        if (k === 'power') same('power bins', expected, cur[k], 1e-14, 1e-12)
+        else if (k === 'spectrum') same('spectrum dB', expected, cur[k], 1e-7, 1e-12)
+        else if (['tones', 'spurs', 'segments', 'stability'].includes(k))
+          same('tone and frame data', expected, cur[k], 1e-8, 1e-12)
+        else same('dynamic metrics', expected, cur[k], 1e-9, 1e-12)
+      }
+    }
+  }
 console.log('Reference commit:', baseline)
 console.table(results)
