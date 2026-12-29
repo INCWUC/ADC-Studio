@@ -1,11 +1,10 @@
-import { sarLab, sarSettings } from '../_build/adc-view.mjs'
+import { sarLab, sarSettings, sarArray } from '../_build/adc-view.mjs'
 import { defaultLoop, type LoopConfig } from './nsLoop'
-import { useMemo, useState, useEffect, useLayoutEffect } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import {
   CircuitBoard,
   ArrowRight,
   Download,
-  Layers,
   Activity,
   ChevronRight,
   ChevronLeft,
@@ -14,19 +13,7 @@ import {
   ChartNoAxesCombined,
 } from 'lucide-react'
 import { type Analysis, type Source, num, short, metric, analyze, clamp } from './dsp'
-import {
-  prepareTool,
-  Field,
-  Panel,
-  Stats,
-  Seg,
-  Select,
-  save,
-  saveCSV,
-  Modal,
-  useSize,
-  type Notify,
-} from './ui'
+import { prepareTool, Panel, Stats, save, saveCSV, Modal, type Notify } from './ui'
 import { Plot } from './charts'
 import { DesignTools } from './design'
 import {
@@ -82,215 +69,8 @@ function Settings({ c, commit, close }: { c: SarConfig; commit: (d: SarConfig) =
   )
 }
 
-function ArrayPage(p: Props) {
-  const { a, patch } = p,
-    { c, n, group } = a
-  const [i, pick] = useState(0),
-    [plot, choose] = useState<'inl' | 'dnl' | 'weights'>('weights')
-  const k = Math.min(i, n - 1)
-  const [strip, { width }] = useSize<HTMLDivElement>()
-  const [overflow, showLocator] = useState(false)
-  const column = Math.max(
-    52,
-    ...[...a.p.caps, ...a.m.caps, a.p.dummy, a.m.dummy].map((cap) => 6.35 * short(cap, 3).length + 6),
-  )
-  const center = (j: number) => {
-    const host = strip.current!
-    const target = host.querySelectorAll('.side-p button')[j]?.getBoundingClientRect()
-    if (target)
-      host.scrollLeft +=
-        target.left + target.width / 2 - host.getBoundingClientRect().left - host.clientWidth / 2
-  }
-  useLayoutEffect(() => {
-    const host = strip.current!
-    const clipped = host.scrollWidth > host.clientWidth + 1
-    showLocator(clipped)
-    if (clipped) center(k)
-  }, [width, k, column, n, c.sections])
-  const r = useMemo(() => transferSar(a), [a])
-  const data = [
-    ['stage', 'node', 'nominal_LSB', 'P_fF', 'N_fF', 'real_LSB', 'trim_pct'],
-    ...c.weights.map((v, j) => [j + 1, group[j], v, a.p.caps[j], a.m.caps[j], a.actual[j], c.trim[j]]),
-  ]
-  const node = (g: number) => (g ? 'X' + g : 'TOP')
-  const setTrim = (v: number) => patch({ trim: c.trim.map((x, j) => (j === k ? v : x)) })
-  return (
-    <div className="tool-layout">
-      <div className="tool-main">
-        <Stats
-          items={[
-            ['双侧总电容', short((a.p.total + a.m.total) / 1000, 4), 'pF'],
-            ['电容面积估算', short(a.area, 1), 'µm²'],
-            ['DNL 峰值', metric(r.dPeak, 3), 'LSB'],
-            ['INL 峰值', metric(r.iPeak, 3), 'LSB'],
-          ]}
-        />
-        <Panel
-          title="全差分电容阵列"
-          cls="array-panel"
-          icon={<CircuitBoard />}
-          action={
-            <button className="plain" onClick={() => save('SAR_CDAC.scs', spectreSar(a))}>
-              <Download />
-              Spectre 网表
-            </button>
-          }
-        >
-          {overflow && (
-            <div className="array-locator" style={bankLayout(n)} role="group" aria-label="定位电容">
-              {c.weights.map((_, j) => (
-                <button
-                  key={j}
-                  aria-label={'定位到 D' + (j + 1)}
-                  aria-pressed={k === j}
-                  onClick={() => {
-                    pick(j)
-                    center(j)
-                  }}
-                >
-                  D{j + 1}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="sar-scroll" tabIndex={0} ref={strip} aria-label="全差分电容阵列">
-            <div className="sar-network" style={{ '--cap-min': column + 'px' } as React.CSSProperties}>
-              {(['p', 'm'] as const).map((s, idx) => (
-                <div key={s} className={'sar-side side-' + s}>
-                  <span>{idx ? 'VN' : 'VP'}</span>
-                  {c.weights.map((_, j) => (
-                    <div className="sar-wire" key={j}>
-                      {j > 0 && group[j] !== group[j - 1] && (
-                        <div className="sar-bridge">
-                          <b>{short(a[s].bridges[group[j] - 1], 3)}</b>
-                          <i />X{group[j]}
-                        </div>
-                      )}
-                      <button
-                        className={'sar-cap' + (j === k ? ' chosen' : '')}
-                        aria-label={(idx ? 'N' : 'P') + ' 侧 D' + (j + 1)}
-                        aria-pressed={k === j}
-                        onClick={() => pick(j)}
-                        title={node(group[j]) + ' · ' + a[s].caps[j] + ' fF'}
-                      >
-                        <i />
-                        <b>D{j + 1}</b>
-                        <small>{short(a[s].caps[j], 3)}</small>
-                      </button>
-                    </div>
-                  ))}
-                  <div className="sar-cap sar-dummy">
-                    <i />
-                    <b>Dummy</b>
-                    <small>{short(a[s].dummy, 3)}</small>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="code-read">
-            <b>
-              D{k + 1} · {node(group[k])}
-            </b>
-            <span>P {short(a.p.caps[k], 4)} fF</span>
-            <span>N {short(a.m.caps[k], 4)} fF</span>
-            <span>实际 {short(a.actual[k], 5)} LSB</span>
-            <span>偏差 {short(a.actual[k] - c.weights[k], 5)} LSB</span>
-          </div>
-          <div className="sar-fields">
-            {box('D' + (k + 1) + ' 系统偏差', c.trim[k], setTrim, -90, 100, '%')}
-            {box(
-              'D' + (k + 1) + ' 标称位权',
-              c.weights[k],
-              (w) => {
-                const weights = c.weights.map((v, j) => (j === k ? w : v))
-                patch({ weights, correction: { weights, bias: 0 } })
-              },
-              0.001,
-              a.M,
-              'LSB',
-            )}
-          </div>
-          <p className="lab-note">
-            点击任一电容编辑同一拍的 P/N 支路，图中数值单位为
-            fF。顶板寄生进入节点矩阵，底板寄生计入参考端口电荷。面积仅按标称工艺密度估算。
-          </p>
-        </Panel>
-        <Panel
-          title="位权与静态线性度"
-          icon={<Activity />}
-          action={
-            <button className="plain" onClick={() => saveCSV('SAR_weights.csv', data)}>
-              <Download />
-              位权表
-            </button>
-          }
-        >
-          <Seg<'inl' | 'dnl' | 'weights'>
-            items={[
-              ['weights', '位权偏差'],
-              ['dnl', 'DNL'],
-              ['inl', 'INL'],
-            ]}
-            active={plot}
-            set={choose}
-          />
-          {plot === 'inl' && r.reversals ? (
-            <div className="hint warning">检测到 {r.reversals} 次码序回退，无法定义单值转换点 INL。</div>
-          ) : (
-            <Plot
-              lines={[
-                {
-                  y: plot === 'weights' ? a.actual.map((v, j) => v - c.weights[j]) : r[plot],
-                  label: plot === 'weights' ? '实际 − 标称' : plot.toUpperCase(),
-                },
-              ]}
-              bars={plot !== 'inl'}
-              integerTicks
-              selected={plot === 'weights' ? k : undefined}
-              onSelect={plot === 'weights' ? pick : undefined}
-              xLabel={plot === 'weights' ? '比较拍次' : '输出码'}
-              x0={plot === 'weights' ? 1 : 0}
-              x1={plot === 'weights' ? a.n : a.M - 1}
-              yLabel="LSB"
-            />
-          )}
-          <p className="lab-note">
-            按确定性判决树积分，含首尾码。失码 {r.missing} 个 · 回退 {r.reversals} 次。若有回退，DNL
-            图只表示等效占用宽度偏差。
-          </p>
-        </Panel>
-      </div>
-      <div className="tool-controls">
-        <Panel title="阵列结构" icon={<Layers />} cls="lab-controls">
-          <Field label="差分拓扑">
-            <Select
-              label="差分拓扑"
-              value={c.sections}
-              items={[
-                [1, '单段全差分'],
-                [2, '两段 · 单桥接'],
-                [3, '三段 · 双桥接'],
-              ]}
-              change={(sections) => patch({ sections })}
-            />
-          </Field>
-          {box('单位电容 Cu', c.cu, (cu) => patch({ cu }), 0.01, 1e4, 'fF')}
-          {box('Dummy', c.dummy, (dummy) => patch({ dummy }), 0.001, 1e4, 'Cu')}
-          {box('顶板寄生', c.top, (top) => patch({ top }), 0, 1e5, 'fF')}
-          {c.sections > 1 &&
-            box('每个桥节点寄生', c.bridgePar, (bridgePar) => patch({ bridgePar }), 0, 1e5, 'fF')}
-          {box('底板寄生比', c.bottom, (bottom) => patch({ bottom }), 0, 100, '%')}
-          {box('电容密度', c.density, (density) => patch({ density }), 0.01, 1e4, 'fF/µm²')}
-          {box('单位失配 σ', c.sigma, (sigma) => patch({ sigma }), 0, 30, '%')}
-          {box('失配种子', c.seed, (seed) => patch({ seed }), 1, 1e8, '', true)}
-          <a className="button primary" href="#yield">
-            检查失配良率 <ArrowRight />
-          </a>
-        </Panel>
-      </div>
-    </div>
-  )
+function ArrayPage({ a, patch }: Props) {
+  return sarArray(a, patch, () => save('SAR_CDAC.scs', spectreSar(a)))
 }
 function Conversion(p: Props) {
   const { a, patch, add } = p,
