@@ -454,4 +454,15 @@ declare module '*/adc-view.mjs' {
     to_map: (batch: Batch, indices: number[]) => void
     benchmark: Child
   }): Node
+
+  type Point = import('./benchmark').PointInfo
+  type Comparison = { points: Point[]; reference: number; colors: string[]; select: (i: number) => void }
+  export function pointStrip(c: Comparison, axis: string, status: string[]): Node
+  export function designCompare(c: Comparison, edit: (i: number) => void, download: () => void): Node
+  export function pvtDesigns(
+    points: Point[],
+    existing: number,
+    send: (rows: Point[], base: number, replace: boolean) => void,
+    close: () => void,
+  ): Node
 }

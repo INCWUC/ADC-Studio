@@ -1,5 +1,5 @@
 import * as engine from '../_build/adc-kernel.mjs'
-import { type Analysis, metric, short } from './dsp'
+import type { Analysis } from './dsp'
 import { adcFom } from './models'
 import { families, type Paper, type Bounds } from './survey'
 import type { BatchRow, Plan } from './measure'
@@ -158,26 +158,31 @@ export function distribution(rows: Performance[], axis: Axis) {
   return { count, median: count ? median : null }
 }
 export const scaleValue = (v: number, axis: Axis) => (axis === 'power' ? v * 1e3 : v)
-export function concise(value: number) {
-  return (Math.abs(value) > 0 && Math.abs(value) < 0.001) || Math.abs(value) >= 1e5
-    ? value.toExponential(2)
-    : short(value)
-}
+export const concise = engine.concise
 export function reading(n: number | null, axis: Axis) {
-  if (!plottable(n, axis)) return '—'
-  if (axis === 'power') {
-    if (n >= 1) return concise(n) + ' W'
-    if (n >= 1e-3) return concise(n * 1e3) + ' mW'
-    if (n >= 1e-6) return concise(n * 1e6) + ' µW'
-    return concise(n * 1e9) + ' nW'
-  }
-  return axis === 'walden' ? concise(n) + ' fJ/step' : metric(n) + ' dB'
+  return engine.reading(n ?? NaN, axis)
 }
 export function difference(mine: number | null, base: number | null, axis: Axis) {
-  if (!plottable(mine, axis) || !plottable(base, axis)) return '—'
-  if (axis === 'power' || axis === 'walden') return concise(mine / base) + ' ×'
-  const delta = +(mine - base).toFixed(2)
-  return (delta > 0 ? '+' : '') + metric(delta) + ' dB'
+  return engine.difference(mine ?? NaN, base ?? NaN, axis)
+}
+
+export function pointInfo(d: DesignPoint) {
+  return {
+    ...d,
+    review: d.review === undefined ? -1 : Number(d.review),
+    known: d.power !== null,
+    power: d.power ?? NaN,
+    fin: d.fin ?? NaN,
+  }
+}
+export type PointInfo = ReturnType<typeof pointInfo>
+export function restorePoint({ known, review, power, fin, ...point }: PointInfo): DesignPoint {
+  return {
+    ...point,
+    power: known ? power : null,
+    fin: Number.isFinite(fin) ? fin : null,
+    ...(review < 0 ? {} : { review: !!review }),
+  }
 }
 
 export function benchmarkRows(d: DesignPoint, rows: Paper[], factor: number) {

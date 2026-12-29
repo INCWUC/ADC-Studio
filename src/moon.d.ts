@@ -919,4 +919,8 @@ declare module '*/adc-kernel.mjs' {
     limits: import('./measure').Limits,
     plan?: import('./dsp').Params & { frames: number },
   ): (string | number | undefined)[][]
+
+  export function concise(n: number): string
+  export function reading(n: number, axis: string): string
+  export function difference(n: number, b: number, axis: string): string
 }

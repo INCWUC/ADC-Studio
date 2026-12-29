@@ -633,5 +633,11 @@ for (const mode of ['ramp', 'sine', 'dc'])
         same('Static SVG', old.vectorSVG(a.drawing), now.vectorSVG(b.drawing))
       }
   }
+for (const k of old.axes)
+  for (const v of [null, NaN, -1, 0, 1e-9, 0.0001, 0.03, 1, 1.0005, 12.3, 1e5, 1e9]) {
+    same('Displayed design units', old.reading(v, k), now.reading(v, k))
+    for (const u of [null, 0, 0.001, 1, 50])
+      same('Design differences', old.difference(v, u, k), now.difference(v, u, k))
+  }
 console.log('Reference commit:', baseline)
 console.table(results)
