@@ -269,4 +269,43 @@ declare module '*/adc-view.mjs' {
     search: string
     window: string
   }): Node
+
+  type OptionItem = { value: string; label: string }
+  export function analyzer(io: {
+    a: Analysis
+    form: Required<Params>
+    dirty: boolean
+    message: string
+    length: number
+    source_osr: number
+    back: { index: number; n: number; start: number; frames: number }
+    warn: string
+    capture: Child
+    metrics: Child
+    shortcut: Child
+    detail: (focus: (bin: number, title: string) => void) => Child
+    frames: (inspect: (index: number) => void) => Child
+    spectrum: (
+      focus: Focus | undefined,
+      depth: number,
+      markers: boolean,
+      floor: boolean,
+      band: boolean,
+    ) => Child
+    compare: number
+    compared: boolean
+    candidates: () => OptionItem[]
+    choose: (index: number) => void
+    windows: OptionItem[]
+    searches: OptionItem[]
+    inspect: (index: number) => void
+    average: () => void
+    activate: (frames: number) => void
+    patch: (change: Partial<Params>) => void
+    analyze: () => void
+    reset: () => void
+    discard: () => void
+    seven: () => void
+    notify: (msg: string) => void
+  }): Node
 }

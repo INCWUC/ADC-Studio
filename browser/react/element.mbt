@@ -177,3 +177,7 @@ pub extern "js" fn effect_on(
   action : () -> () -> Unit,
 ) -> Unit =
   #| (keys,action)=>ADCReact.useEffect(action,keys)
+
+///|
+pub extern "js" fn Props::unset(self : Props, key : String) -> Props =
+  #| (props,key)=>{props[key]=undefined;return props}

@@ -27,6 +27,8 @@ pub(all) struct Measurement {
   enbw : Double
   floor : Double
   density : Double
+  leakage : Bool
+  offsetBins : Double
   clip : Int32
   spectrum : FixedArray[Double]
   power : FixedArray[Double]

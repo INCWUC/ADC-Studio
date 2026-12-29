@@ -150,6 +150,15 @@ async function exercise(url) {
       pages['sweep-' + type] = pages['结果']
     }
     await go('fft')
+    await button('高级设置').click()
+    const settings = p.locator('section.params')
+    await enter('采样频率', 12.345)
+    await field('窗函数').selectOption('BH7')
+    await button('取最后一段').click()
+    pages['FFT draft'] = await settings.innerText()
+    await button('撤销修改').click()
+    pages['FFT reverted'] = await settings.innerText()
+    await button('高级设置').click()
     pages.metrics = await p.locator('.metrics').innerText()
     const details = p.locator('section.details')
     for (const tab of ['谐波详情', '杂散排行', '噪声分析', '智能诊断']) {
