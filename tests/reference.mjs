@@ -34,15 +34,18 @@ export async function reference() {
     'figure',
     'diagnostics',
     'project',
+    'workbook',
   ]
   const result = await build({
     stdin: {
-      contents: modules.map((m) => 'export * from "./src/' + m + '"').join('\n'),
+      contents:
+        modules.map((m) => 'export * from "./src/' + m + '"').join('\n') + '\nexport {toCSV} from "./src/ui"',
       resolveDir: process.cwd(),
     },
     target: 'node22',
     bundle: true,
     platform: 'node',
+    external: ['react', 'react-dom', 'lucide-react'],
     format: 'cjs',
     write: false,
     plugins: [

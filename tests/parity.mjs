@@ -1,3 +1,4 @@
+import { unzipSync } from 'fflate'
 import { matSamples } from './mat-samples.mjs'
 import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -483,6 +484,29 @@ for (const { data, expected } of matSamples()) {
   same('MAT real matrix decode', a, b)
   same('MAT expected values', expected, b)
   assert.throws(() => now.parseMat(data.subarray(0, data.length - 8)))
+}
+{
+  const rows = [
+    ['file', 'index', 'value', 'notes'],
+    ['=1+1', 72, -1.35, 'α & β <1>'],
+    [' @Risk', undefined, Infinity, 'x\ny'],
+    ['a"b', -1, NaN, '\0test'],
+    [' \t-2', 1e-30, 0, ' '],
+  ]
+  same('CSV quotes and text', old.toCSV(rows), now.toCSV(rows))
+  const unpack = (lib) =>
+    Object.fromEntries(
+      Object.entries(unzipSync(lib.workbook(rows))).map(([key, bytes]) => [
+        key,
+        new TextDecoder().decode(bytes),
+      ]),
+    )
+  same('PVT workbook XML', unpack(old), unpack(now))
+  for (const n of [0, 1, 4095, 4096, 4097, 18000]) {
+    const line = (i) => [i, i * 1e-9, Math.sin(i)].join(',')
+    const expected = ['k,t,x', ...Array.from({ length: n }, (_, i) => line(i))].join('\r\n')
+    same('Sample CSV boundaries', expected, now.csvChunks('k,t,x', n, line).join(''))
+  }
 }
 console.log('Reference commit:', baseline)
 console.table(results)

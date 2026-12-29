@@ -1,3 +1,4 @@
+import { exportTable, csvChunks } from '../_build/adc-kernel.mjs'
 import * as view from '../_build/adc-view.mjs'
 import React, { useEffect, useRef, useState } from 'react'
 import { BookOpen, SlidersHorizontal } from 'lucide-react'
@@ -227,26 +228,7 @@ export function save(name: string, content: string | Blob | Uint8Array, type = '
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
-export function toCSV(rows: unknown[][]) {
-  return (
-    '\ufeff' +
-    rows
-      .map((line) =>
-        line
-          .map((v) => {
-            const s = typeof v === 'number' && !Number.isFinite(v) ? '' : String(v ?? '')
-            return (
-              '"' +
-              (typeof v === 'string' && /^[\s]*[=+@-]/.test(s) ? "'" : '') +
-              s.replaceAll('"', '""') +
-              '"'
-            )
-          })
-          .join(','),
-      )
-      .join('\r\n')
-  )
-}
+export const toCSV = exportTable
 export const bytes = (size: number) =>
   size >= 1e6 ? (size / 1e6).toFixed(2) + ' MB' : size >= 1e3 ? (size / 1e3).toFixed(2) + ' kB' : size + ' B'
 export const baseName = (s: string) => s.replace(/\.[^/.]+$/, '').replace(/[^\w\u4e00-\u9fa5.-]+/g, '_')
@@ -256,12 +238,7 @@ export function saveCSV(name: string, rows: unknown[][]) {
 // Only for fixed headers and numeric columns. A million-row export must not
 // keep a million separate strings and a second concatenated copy alive.
 export function numericCSV(name: string, header: string, n: number, line: (i: number) => string) {
-  const parts: BlobPart[] = [header]
-  for (let k = 0; k < n; k += 4096) {
-    const lines: string[] = []
-    for (let j = k; j < Math.min(k + 4096, n); j++) lines.push(line(j))
-    parts.push('\r\n' + lines.join('\r\n'))
-  }
+  const parts = csvChunks(header, n, line)
   save(name, new Blob(parts, { type: 'text/csv;charset=utf-8' }))
 }
 export function useSize<T extends Element>() {

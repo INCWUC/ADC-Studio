@@ -775,4 +775,8 @@ declare module '*/adc-kernel.mjs' {
     inflate: (bytes: Uint8Array, start: number, length: number, budget: number) => Uint8Array,
   ): { name: string; v: Float64Array }[]
   export function mapKeys(): string[]
+
+  export function exportTable(rows: unknown[][]): string
+  export function worksheet(rows: unknown[][]): string
+  export function csvChunks(header: string, n: number, line: (i: number) => string): string[]
 }
