@@ -112,4 +112,30 @@ declare module '*/adc-kernel.mjs' {
         grade: (x: number, limit: number) => '需复核' | '未达标' | '达标'
         status: string
       }
+
+  type Plan = import('./fir').FirPlan
+  type Decimation = { samples: Float64Array<ArrayBuffer>; counts: number[]; delay: number; first: number }
+  export function halfband(n: number): Float64Array<ArrayBuffer> | undefined
+  export function autoFactor(osr: number): number
+  export function minimumInput(p: Plan): number
+  export function firResponse(
+    p: Plan,
+  ):
+    | {
+        b: Float64Array<ArrayBuffer>
+        ripple: number
+        rejection: number
+        pass: number
+        stop: number
+        curve: Float64Array<ArrayBuffer>
+        delay: number
+      }
+    | undefined
+  export function decimate(x: Float64Array, p: Plan): Decimation | undefined
+  export function outputTimes(
+    y: Decimation,
+    fs: number,
+    start: number,
+    factor: number,
+  ): Float64Array<ArrayBuffer> | undefined
 }

@@ -96,5 +96,13 @@ for (const bits of [2, 6, 10, 16])
         if (key !== 'grade') same('static linearity', prev[key], cur[key], 1e-10, 1e-12)
       for (const n of [-1, 0, 1, NaN]) assert.equal(prev.grade(n, 1), cur.grade(n, 1))
     }
+for (const factor of [2, 4, 8, 16, 32, 64, 128])
+  for (const taps of [31, 63, 127, 255])
+    for (const cyclic of [true, false]) {
+      const p = { factor, taps, cyclic, pass: 0.8 }
+      const input = old.makeDemo(1).samples.subarray(0, 65536)
+      same('FIR outputs', old.decimate(input, p), now.decimate(input, p), 1e-13, 1e-12)
+      if (!cyclic) same('FIR response', old.firResponse(p), now.firResponse(p), 1e-9, 1e-12)
+    }
 console.log('Reference commit:', baseline)
 console.table(results)
