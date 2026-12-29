@@ -410,4 +410,46 @@ declare module '*/adc-kernel.mjs' {
     input: number,
     record: boolean,
   ): { rows: import('./sarSwitch').SwitchStep[]; energy: number; q: number[]; code: number }
+
+  type Sweep = import('./measure').DelayOptions
+  type Trial = {
+    samples: Float64Array
+    sndr: number
+    enob: number
+    sfdr: number
+    peak: number
+    transitions: number
+    near: number
+    clip: number
+    deltaPct: number
+    warning: string
+    reason: string
+  }
+  type Delay = Required<import('./measure').DelayRow>
+  type Limit = import('./measure').Limits
+  export function delayCount(o: Sweep): number
+  export function choosePlateau(
+    rows: Delay[],
+    tolerance: number,
+    digital: boolean,
+  ): import('./measure').Plateau | undefined
+  export function scanDelays(
+    o: Sweep,
+    digital: boolean,
+    read: (i: number, phase: number) => Trial,
+    progress: (i: number) => void,
+  ): Delay[]
+  export function grade(
+    v: Limit,
+    clip: number,
+    unstable: boolean,
+    limits: Limit,
+  ): '达标' | '未达标' | '需复核'
+  export function statistics(x: number[]): {
+    count: number
+    average: number
+    sigma: number
+    min: number
+    index: number
+  }
 }

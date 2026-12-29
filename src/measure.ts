@@ -1,3 +1,4 @@
+import * as engine from '../_build/adc-kernel.mjs'
 import { scopeChannels, type Lane } from './scope'
 import { type Source, type Params, analyze, type Analysis, normal, tau, hz, valid } from './dsp'
 import {
@@ -40,36 +41,25 @@ export type DelayRow = {
 }
 export type Plateau = { lo: number; hi: number; pick: number }
 export function choosePlateau(rows: DelayRow[], tolerance: number, digital: boolean): Plateau | undefined {
-  const usable = (r: DelayRow) => !r.reason && Number.isFinite(r.sndr) && !r.near
-  // Compare whole plateaux, so a single lucky FFT cannot set the reference level.
-  const windows: (Plateau & { floor: number })[] = []
-  let lo = 0
-  for (let hi = 0; hi < rows.length; hi++) {
-    const row = rows[hi]
-    if (!usable(row)) {
-      lo = hi + 1
-      continue
-    }
-    if (hi && (row.peak !== rows[hi - 1].peak || (digital && (row.changed !== 0 || row.transitions)))) lo = hi
-    for (; hi - lo >= 2; lo++) {
-      const v = rows.slice(lo, hi + 1).map((r) => r.sndr!)
-      const floor = Math.min(...v)
-      if (Math.max(...v) - floor <= tolerance) {
-        windows.push({ lo, hi, pick: Math.floor((lo + hi) / 2), floor })
-        break
-      }
-    }
-  }
-  if (!windows.length) return
-  const best = Math.max(...windows.map((w) => w.floor))
-  return windows
-    .filter((w) => w.floor >= best - tolerance)
-    .sort((a, b) => b.hi - b.lo - (a.hi - a.lo) || b.floor - a.floor)[0]
+  return engine.choosePlateau(
+    rows.map((r) => ({
+      phase: r.phase,
+      peak: r.peak ?? -1,
+      sndr: r.sndr ?? NaN,
+      sfdr: r.sfdr ?? NaN,
+      enob: r.enob ?? NaN,
+      reason: r.reason ?? '',
+      near: r.near ?? 0,
+      changed: r.changed ?? NaN,
+      transitions: r.transitions ?? 0,
+    })),
+    tolerance,
+    digital,
+  )
 }
 export function delayCount(o: DelayOptions) {
-  const n = Math.floor((o.end - o.start) / o.step + 1e-8) + 1
-  if (!(o.step > 0 && Number.isFinite(n) && n >= 3 && n <= 201 && o.tolerance >= 0 && o.tolerance <= 10))
-    throw Error('请设置正步长、3 至 201 个扫描点和 0 至 10 dB 容差。')
+  const n = engine.delayCount(o)
+  if (!n) throw Error('请设置正步长、3 至 201 个扫描点和 0 至 10 dB 容差。')
   return n
 }
 export function delayed(data: Dataset, info: FileInfo, plan: Plan, phase: number) {
@@ -97,59 +87,77 @@ export function sweepDelay(
   const info = describe(data, plan.params),
     s = plan.capture.settings
   if (s.sampling === 'rows') throw Error('逐行数据没有可扫描的时间偏移，请选择固定采样率或时钟边沿。')
-  const n = delayCount(opts),
-    rows: DelayRow[] = []
+  const n = delayCount(opts)
   const period = plan.capture.minPeriod / (s.sampling === 'edge' ? s.stride : 1)
   if (opts.start <= -period || (s.sampling === 'grid' && opts.start < 0) || opts.end >= period)
     throw Error('扫描范围需在一个触发周期内，固定取样不允许负延时。')
-  let previous: Float64Array | undefined
+  const digital = !['volt', 'diff'].includes(s.mode)
   let transitions: Uint32Array | undefined
-  for (let i = 0; i < n; i++) {
-    const phase = opts.start + i * opts.step
-    const row: DelayRow = { phase }
-    try {
-      const src = delayed(data, info, plan, phase),
-        c = src.capture!
-      if (Math.abs(c.start - phase - (plan.capture.start - s.phaseSec)) > period * 1e-5)
-        throw Error('起始边沿变化，请调整时间范围。')
-      const a = analyze(src, src.params)
-      if (src.bits) {
-        transitions ??= transitionCounts(
-          data,
-          info,
-          c.settings,
-          src.times!.subarray(a.p.start, a.p.start + a.x.length),
-          opts.start,
-          opts.step,
-          n,
-        )
-        row.transitions = transitions[i]
+  const dataRows = engine.scanDelays(
+    opts,
+    digital,
+    (i, phase) => {
+      let near = -1,
+        hits = -1
+      try {
+        const src = delayed(data, info, plan, phase),
+          c = src.capture!
+        if (Math.abs(c.start - phase - (plan.capture.start - s.phaseSec)) > period * 1e-5)
+          throw Error('起始边沿变化，请调整时间范围。')
+        const a = analyze(src, src.params)
+        if (src.bits) {
+          transitions ??= transitionCounts(
+            data,
+            info,
+            c.settings,
+            src.times!.subarray(a.p.start, a.p.start + a.x.length),
+            opts.start,
+            opts.step,
+            n,
+          )
+          hits = transitions[i]
+        }
+        near = c.near
+        return {
+          samples: a.x,
+          sndr: a.sndr,
+          enob: a.enob,
+          sfdr: a.sfdr,
+          peak: a.peak,
+          clip: a.clip,
+          deltaPct: c.deltaPct,
+          warning: a.stability.warnings.join('，'),
+          near,
+          transitions: hits,
+          reason: a.reason,
+        }
+      } catch (e) {
+        return {
+          samples: new Float64Array(),
+          sndr: NaN,
+          sfdr: NaN,
+          enob: NaN,
+          peak: -1,
+          clip: 0,
+          deltaPct: 0,
+          warning: '',
+          near,
+          transitions: hits,
+          reason: (e as Error).message,
+        }
       }
-      row.near = c.near
-      if (a.reason || !Number.isFinite(a.sndr)) throw Error(a.reason || 'SNDR 不可用')
-      row.sndr = a.sndr
-      row.enob = a.enob
-      row.sfdr = a.sfdr
-      row.peak = a.peak
-      if (a.clip) row.reason = '超出满量程'
-      else if (c.deltaPct > 0.5) row.reason = '时钟间隔波动超过 0.5%'
-      else if (c.near) row.reason = '位线靠近阈值'
-      else if (a.stability.warnings.length) row.reason = a.stability.warnings.join('，')
-      else if (a.sndr > 200) row.reason = '接近数值精度'
-      if (previous && src.bits) {
-        let changes = 0
-        for (let j = 0; j < a.x.length; j++) if (previous[j] !== a.x[j]) changes++
-        row.changed = changes / a.x.length
-      }
-      previous = a.x
-    } catch (e) {
-      row.reason = (e as Error).message
-      previous = undefined
-    }
-    rows.push(row)
-    progress(i + 1)
-  }
-  return { rows, window: choosePlateau(rows, opts.tolerance, !['volt', 'diff'].includes(s.mode)) }
+    },
+    progress,
+  )
+  const rows: DelayRow[] = dataRows.map((r) => ({
+    phase: r.phase,
+    ...(r.near < 0 ? {} : { near: r.near }),
+    ...(r.transitions < 0 ? {} : { transitions: r.transitions }),
+    ...(Number.isFinite(r.sndr) ? { sndr: r.sndr, sfdr: r.sfdr, enob: r.enob, peak: r.peak } : {}),
+    ...(r.reason ? { reason: r.reason } : {}),
+    ...(Number.isFinite(r.changed) ? { changed: r.changed } : {}),
+  }))
+  return { rows, window: engine.choosePlateau(dataRows, opts.tolerance, digital) }
 }
 export type DelayResult = ReturnType<typeof sweepDelay>
 
@@ -275,20 +283,11 @@ export type Limits = { sndr: number; sfdr: number; enob: number }
 export type Kpi = keyof Limits
 export function grade(row: BatchRow, limits: Limits) {
   const v = row.result
-  if (!v) return '失败'
-  if (v.clip || v.unstable || v.sndr > 200) return '需复核'
-  if ((Object.keys(limits) as Kpi[]).some((k) => v[k] < limits[k])) return '未达标'
-  if (![v.sndr, v.sfdr, v.enob].every(Number.isFinite)) return '需复核'
-  return '达标'
+  return v ? engine.grade(v, v.clip ?? 0, !!v.unstable, limits) : '失败'
 }
 export function statistics(rows: BatchRow[], key: Kpi) {
-  const validRows = rows.filter((x) => Number.isFinite(x.result?.[key]))
-  const values = validRows.map((r) => r.result![key]),
-    count = values.length
-  const average = values.reduce((s, v) => s + v, 0) / count
-  const sigma = count < 2 ? NaN : Math.sqrt(values.reduce((s, v) => s + (v - average) ** 2, 0) / (count - 1))
-  const min = count ? Math.min(...values) : NaN
-  return { count, average, sigma, min, worst: validRows.find((r) => r.result![key] === min) }
+  const { index, ...result } = engine.statistics(rows.map((row) => row.result?.[key] ?? NaN))
+  return { ...result, worst: rows[index] }
 }
 export function batchTable(rows: BatchRow[], limits: Limits, plan?: Plan) {
   const p = plan?.params

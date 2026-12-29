@@ -215,5 +215,30 @@ same(
   old.alignTrace(old.parseWaveText(scopeText), setting, 12),
   now.alignTrace(now.parseWaveText(scopeText), setting, 12),
 )
+function delayFixture(api) {
+  const data = api.parseWaveText(readFileSync('examples/SAR_EOC_settling.csv', 'utf8'))
+  const info = api.describe(data, api.defaults)
+  const { source } = api.extract(data, info, info.initial, api.defaults)
+  return api.sweepDelay(
+    data,
+    { capture: source.capture, params: source.params },
+    { start: 0, end: 90e-9, step: 2.5e-9, tolerance: 0.5 },
+  )
+}
+same('delay sweep', delayFixture(old), delayFixture(now), 1e-9, 1e-12)
+function corners(api) {
+  const rows = readdirSync('examples/PVT').map((f, index) => {
+    const data = api.parseWaveText(readFileSync('examples/PVT/' + f, 'utf8'))
+    const a = api.measure(data, { params: api.defaults, automatic: true })
+    return { index, name: f, ...api.corner(f), result: api.summarize(a) }
+  })
+  const limits = { sndr: 65, sfdr: 75, enob: 10.5 }
+  return {
+    rows,
+    grades: rows.map((r) => api.grade(r, limits)),
+    summary: ['sndr', 'sfdr', 'enob'].map((k) => api.statistics(rows, k)),
+  }
+}
+same('PVT corners', corners(old), corners(now), 1e-9, 1e-12)
 console.log('Reference commit:', baseline)
 console.table(results)
