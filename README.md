@@ -1,10 +1,14 @@
-# ADC Studio · MoonBit 开发版
+# ADC Studio · v0.9.0
 
-基于 [v0.8.0](https://github.com/INCWUC/ADC-Studio/tree/v0.8.0) 迁移。源码构建请先安装 [MoonBit 官方工具链](https://www.moonbitlang.com/download/) 和 Node.js 24，执行 `npm ci`、`npm run test:moon` 和 `npm run build`。日常使用仍直接打开单文件。迁移期间以每个提交中的源码构建结果为准，最后统一刷新离线交付文件。
+**[下载 v0.9.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.9.0/ADC-Studio-v0.9.0.html)** · [源码、示例和预览 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.9.0/ADC-Studio-v0.9.0.zip) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。离线文件约 614 KB，已含 27 个工具、示例生成器、字体和文献数据。日常使用无需安装依赖或启动服务器。源码、预览图和用户工程单独存放。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 630 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
 
-[下载 v0.8.0 单文件版](https://github.com/INCWUC/ADC-Studio/releases/download/v0.8.0/ADC-Studio-v0.8.0.html) · [手机深色外观](previews/Mobile.png) · [波形与取样](previews/Cadence.png) · [论文绘图](previews/PaperStudio.png) · [历次发布](https://github.com/INCWUC/ADC-Studio/releases) · [MIT 许可证](LICENSE)
+## v0.9.0 · MoonBit 迁移第一阶段
+
+基于 [v0.8.0](https://github.com/INCWUC/ADC-Studio/tree/v0.8.0) 在原仓库迁移。MoonBit 负责 FFT、动态指标、码密度、Cadence 导入与采样、SAR 校准和闭环仿真、抽取、PVT、Murmann 对标以及多项界面和会话逻辑。[算法库](moonbit) 支持 JavaScript 与 Wasm GC 测试，[浏览器端](browser) 使用 JavaScript 后端和 React。部分实验页、报告、文件和浏览器接口仍使用 TypeScript，后续继续迁移。
+
+[手机深色外观](previews/Mobile.png) · [波形与取样](previews/Cadence.png) · [论文绘图](previews/PaperStudio.png) · [历次发布](https://github.com/INCWUC/ADC-Studio/releases) · [MIT 许可证](LICENSE)
 
 ![频谱分析首屏](ADC-Studio-Preview.png)
 
@@ -345,13 +349,16 @@ SVG 保留路径与文本，使用 Times New Roman 或系统衬线字体。矢�
 
 ## 继续开发
 
-项目使用 React、TypeScript、esbuild 和浏览器 SVG。已生成的 HTML 包含字体、图标、代码与研究数据。修改源码后在项目根目录构建，建议使用带 npm 的 Node.js 22 或更新版本。
+源码构建使用 [MoonBit 工具链](https://www.moonbitlang.com/download/)、Node.js 24、React 和 esbuild。请将 `moon` 加入 PATH。CI 固定使用 moonc 1.0.0-rc3+59b6157b9，见 [安装脚本](scripts/ci-moon.sh)。
 
 ```powershell
 npm ci
+npm run test:moon
 npm run build
 npm run verify
 ```
+
+完整 Git 克隆还可执行 `npm run test:parity` 和 `npm run test:views`。两者从原始提交读取 v0.8.0 进行数值和界面对照，独立源码 ZIP 不包含 Git 历史。示例为程序合成，未在 Cadence 或 MATLAB 软件中执行。
 
 `verify` 依次执行严格类型检查、数值测试、打包、离线浏览器交互测试及多宽度布局检查。测试使用本机 Chrome 或 Edge，可通过环境变量 `CHROME_PATH` 指定路径。可选的 MAT 兼容性测试需要本机 Python、NumPy 和 SciPy，在运行前设置 `$env:ADC_MAT_TEST='1'`。测试输出位于 `test-results`。完整验证通过后，可以运行 `python tests/verify_exports.py`，用 NumPy 和 Matplotlib 交叉验证输出的频率、功率、幅度、PSD 和 Python 绘图脚本。另可运行 `npm run test:large` 验证 1,048,576 行文件的离线导入、预览、FFT、码密度、带通分析与 2 倍 FIR 抽取，并检查 1,048,575 点非二次幂 FFT、128 段平均和百万点工程回读。
 
