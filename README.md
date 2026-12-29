@@ -1,8 +1,12 @@
-# ADC Studio · v0.10.0
+# ADC Studio · v0.10.1
 
-**[下载 v0.10.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.0/ADC-Studio-v0.10.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.0/ADC-Studio-v0.10.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.0/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.10.1 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.1/ADC-Studio-v0.10.1.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.1/ADC-Studio-v0.10.1.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.1/SHA256SUMS.txt) · [English](README.en.md)
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 632 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.10.1 · 可复用 MoonBit 算法库与独立构建验证
+
+新增 MoonBit 库入口 `Record::from_codes` 与 `Record::spectrum`，支持 1–32 位码字、偏移二进制、补码、有符号整数、非二次幂 FFT 和分段平均。用 `npm run test:library` 可在独立目录验证本地源码包和两个 [调用示例](https://github.com/INCWUC/ADC-Studio/blob/v0.10.1/moonbit/README.mbt.md)。
 
 ## v0.10.0 · SAR 开关能量与数字校准
 
@@ -358,9 +362,12 @@ SVG 保留路径与文本，使用 Times New Roman 或系统衬线字体。矢�
 ```powershell
 npm ci
 npm run test:moon
+npm run test:library
 npm run build
 npm run verify
 ```
+
+`npm run test:library` 检查本地 MoonBit 源码归档，在独立目录以 JavaScript 和 Wasm GC 后端运行库测试和 [README 调用示例](moonbit/README.mbt.md)。这一步不发布软件包。
 
 完整 Git 克隆还可执行 `npm run test:parity` 和 `npm run test:views`。两者从原始提交读取 v0.8.0 进行数值和界面对照，独立源码 ZIP 不包含 Git 历史。示例为程序合成，未在 Cadence 或 MATLAB 软件中执行。
 

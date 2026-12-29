@@ -1,6 +1,6 @@
-# ADC Studio v0.10.0
+# ADC Studio v0.10.1
 
-[Download the standalone HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.0/ADC-Studio-v0.10.0.html) and open it in Chrome or Edge. The 27 tools run locally, including the embedded examples and bibliography. [中文说明](README.md)
+[Download the standalone HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.1/ADC-Studio-v0.10.1.html) and open it in Chrome or Edge. The 27 tools run locally, including the embedded examples and bibliography. [中文说明](README.md)
 
 This release builds on the first MoonBit milestone on the original MIT-licensed ADC Studio repository. The [library](moonbit) covers FFT and spectral metrics, linearity, transient waveform parsing, SAR calibration, noise shaping, digital filtering and benchmarking. The [browser workspace](browser) compiles to JavaScript. React, file and worker adapters, some experiment pages and export code still use TypeScript.
 
@@ -19,8 +19,11 @@ Use Node.js 24 and the [MoonBit toolchain](https://www.moonbitlang.com/download/
 ```sh
 npm ci
 npm run test:moon
+npm run test:library
 npm run build
 npm run verify
 ```
+
+The [public API examples](moonbit/README.mbt.md) are tested in a clean directory against the locally packaged module by `npm run test:library`. This command does not upload to mooncakes.io.
 
 The browser tests need Chrome or Edge. Set `CHROME_PATH` if necessary. In a full Git clone, run `npm run test:parity` and `npm run test:views` to compare against commit `a774b904544961c79f38d927d23903051eb636c4`. The standalone source archive has no Git history. See [LICENSE](LICENSE) and [Survey attribution](data/SURVEY-LICENSE).

@@ -38,6 +38,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run check
+          npm run test:library
           npm run build
       - name: Numerical, importer and project tests
         run: |
