@@ -1,48 +1,11 @@
 import * as kernel from '../_build/adc-kernel.mjs'
 import { clamp, dbp, tau, amp, normal, defaults, type Source } from './dsp'
 
+export const { adcFom, settling, budget, switchTrace, basicSar: sar } = kernel
 export function coherent(fs: number, n: number, target: number) {
-  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
-  const limit = Math.ceil(n / 2) - 1
-  const center = clamp((target * n) / fs, 1, limit),
-    mid = Math.round(center)
-  const trial: number[] = []
-  for (let d = 0; d <= limit && trial.length < 7; d++) {
-    if (mid + d <= limit && gcd(mid + d, n) === 1) trial.push(mid + d)
-    if (d && mid - d >= 1 && gcd(mid - d, n) === 1) trial.push(mid - d)
-  }
-  trial.sort((a, b) => Math.abs(a - center) - Math.abs(b - center) || b - a)
-  const m = trial[0]
-  return {
-    m,
-    fin: (fs * m) / n,
-    time: n / fs,
-    df: fs / n,
-    neighbors: trial.slice(0, 5).sort((a, b) => a - b),
-  }
-}
-export function adcFom(sndr: number, bw: number, power: number) {
-  const bits = (sndr - 1.76) / 6.02
-  return { bits, schreier: sndr + 10 * Math.log10(bw / power), walden: (power * 1e15) / (2 * bw * 2 ** bits) }
-}
-export function budget(enob: number, fspp: number, bw: number, osr: number, temp: number, freq: number) {
-  const target = 6.02 * enob + 1.76
-  const rms = fspp / (2 * Math.SQRT2)
-  const e = rms * amp(-target)
-  return {
-    target,
-    e,
-    fs: 2 * bw * osr,
-    jitter: amp(-target) / (tau * freq),
-    kT: 1.380649e-23 * (temp + 273.15),
-  }
-}
-// A full-scale first-order exponential step must decay to at most 1/2 LSB.
-// Allocation is the total fraction of each conversion cycle reserved for DAC settling.
-export function settling(fs: number, bits: number, allocation: number) {
-  const duration = allocation / (fs * bits)
-  const tauMax = duration / ((bits + 1) * Math.LN2)
-  return { duration, tauMax, bandwidth: 1 / (tau * tauMax) }
+  const result = kernel.coherent(fs, n, target)
+  if (!result) throw Error('相干采样参数无效')
+  return result
 }
 export function histogram(samples: Float64Array, bits: number) {
   const count = kernel.histogram(samples, bits)
@@ -54,16 +17,6 @@ export function staticDNL(counts: Float64Array) {
   if (!result) throw Error('内部码不能为空')
   return result
 }
-export function sar(bits: number, value: number) {
-  const size = 2 ** bits
-  let code = 0
-  return Array.from({ length: bits }, (_, i) => {
-    const trial = code + 2 ** (bits - 1 - i)
-    const keep = trial / size <= value
-    if (keep) code = trial
-    return { trial, code, keep, dac: trial / size, error: value - trial / size }
-  })
-}
 export type CapModel = 'binary' | 'split' | 'thermo'
 export function capArray(
   bits: number,
@@ -74,38 +27,18 @@ export function capArray(
   seed: number,
   adjust?: { label: string; percent: number },
 ) {
-  const rng = normal(seed),
-    n = 2 ** bits,
-    lsb = topology === 'split' ? Math.floor(bits / 2) : 0
-  // A group of m statistically independent unit capacitors has sigma proportional to sqrt(m).
-  const sim = (m: number) => cu * Math.max(m * 0.01, m + (Math.sqrt(m) * rng() * sigma) / 100)
-  const nominal = Array.from({ length: bits }, (_, k) => 2 ** (k >= lsb ? k - lsb : k))
-  const caps = nominal.map(sim),
-    dmy = sim(1),
-    bridge = lsb ? sim(2 ** lsb / (2 ** lsb - 1)) : 0
-  const trim = topology === 'thermo' ? Math.min(3, bits - 1) : 0
-  const unary = Array.from({ length: 2 ** trim - 1 }, () => sim(2 ** (bits - trim)))
-  if (adjust) {
-    const target = adjust.label.startsWith('B') ? caps : unary
-    const k = Number(adjust.label.slice(1))
-    if (target[k]) target[k] *= 1 + adjust.percent / 100
-  }
-  const lowTotal = lsb ? caps.slice(0, lsb).reduce((a, b) => a + b, 0) + dmy + parasitic : 0
-  const alpha = lsb ? bridge / (bridge + lowTotal) : 1
-  const weight = caps.map((c, i) => (i < lsb ? c * alpha : c))
-  const topN = bits - trim
-  const physical = caps.slice(0, topN).concat(unary)
-  const sum = physical.reduce((a, b) => a + b, 0) + bridge + dmy
-  const total = (lsb ? lowTotal * alpha : dmy) + physical.slice(lsb).reduce((a, b) => a + b, 0) + parasitic
-  const transfer = Float64Array.from({ length: n }, (_, code) => {
-    let v = 0
-    for (let i = 0; i < topN; i++) if (code & (1 << i)) v += weight[i]
-    for (let t = 0; t < code >> topN; t++) v += unary[t]
-    return v / total
-  })
-  const step = transfer[n - 1] / (n - 1)
-  const inl = transfer.map((v, k) => v / step - k)
-  const dnl = Float64Array.from({ length: n - 1 }, (_, k) => (transfer[k + 1] - transfer[k]) / step - 1)
+  const array = kernel.capArray(
+    bits,
+    cu,
+    sigma,
+    parasitic,
+    topology,
+    seed,
+    adjust?.label ?? '',
+    adjust?.percent ?? 0,
+  )
+  if (!array) throw Error('请检查 CDAC 参数')
+  const { physical, topN, lsb, transfer, step, inl, dnl, sum, total, dmy, bridge } = array
   const parts = physical.map((C, i) => ({
     label: i < topN ? 'B' + i : 'T' + (i - topN),
     C,
@@ -134,15 +67,8 @@ export function capArray(
 // A static CDAC-transfer stress test. No comparator noise or timing errors.
 export function cdacStream(t: Float64Array, bits: number): Source {
   const n = 8192
-  const samples = Float64Array.from({ length: n }, (_, i) => {
-    const x = 0.5 + 0.48 * Math.sin((tau * 823 * i) / n)
-    let code = 0
-    for (let b = bits - 1; b >= 0; b--) {
-      const trial = code + (1 << b)
-      if (t[trial] <= x) code = trial
-    }
-    return ((code + 0.5) * 2) / t.length - 1
-  })
+  const samples = kernel.cdacStream(t, bits)
+  if (!samples) throw Error('CDAC 转移特性长度不符')
   return {
     samples,
     bits,
@@ -152,58 +78,11 @@ export function cdacStream(t: Float64Array, bits: number): Source {
   }
 }
 
-// Nominal half-unit cells. Each group gets diametrically opposite pairs.
 export function centroid(bits: number) {
-  const pairs = 2 ** bits
-  const labels: string[] = [],
-    cols = 2 ** Math.ceil((bits + 1) / 2)
-  const cells = 2 * pairs,
-    rows = cells / cols
-  for (let i = 0; i < bits; i++) for (let k = 0; k < 2 ** i; k++) labels.push('B' + i)
-  labels.push('D')
-  const grid = new Array<string>(cells)
-  for (let k = 0; k < pairs; k++) {
-    let j = 0
-    const idx = Math.floor(k / cols) % 2 ? Math.floor(k / cols) * cols + cols - 1 - (k % cols) : k
-    let x = idx
-    for (let b = 0; b < bits; b++) {
-      j = 2 * j + (x & 1)
-      x >>= 1
-    }
-    grid[k] = grid[cells - k - 1] = labels[j]
-  }
-  return { grid, rows, cols }
+  const layout = kernel.centroid(bits)
+  if (!layout) throw Error('阵列尺寸无效')
+  return layout
 }
-
-// Ideal two-sided top-plate sampled SAR. Net source work during decisions only.
-export function switchTrace(bits: number, vin: number, vref: number, cu: number, mcs: boolean) {
-  const caps = Array.from({ length: bits }, (_, i) => (i === bits - 1 ? cu : cu * 2 ** (bits - 2 - i)))
-  const total = cu * 2 ** (bits - 1),
-    initial = mcs ? vref / 2 : vref
-  const bp = new Array<number>(bits).fill(initial),
-    bn = bp.slice()
-  let vp = vin * vref,
-    vn = (1 - vin) * vref,
-    work = 0,
-    code = 0
-  return Array.from({ length: bits }, (_, i) => {
-    const keep = vp >= vn - 1e-13 * vref
-    code = 2 * code + Number(keep)
-    const snapshot = { vp, vn, code, work, keep, delta: vp - vn }
-    if (i === bits - 1) return snapshot
-    const change = (bottom: number[], newV: number) => {
-      const dv = newV - bottom[i],
-        shift = (caps[i] * dv) / total
-      bottom[i] = newV
-      for (let k = 0; k < bits; k++) work += caps[k] * bottom[k] * ((k === i ? dv : 0) - shift)
-      return shift
-    }
-    vp += change(bp, keep ? 0 : vref)
-    vn += change(bn, keep ? vref : 0)
-    return snapshot
-  })
-}
-
 export type Loop = 'SAR' | 'EF1' | 'EF2' | 'EF3' | 'CIFF' | 'Passive'
 export type Sim = {
   loop: Loop

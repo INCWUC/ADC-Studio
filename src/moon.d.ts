@@ -452,4 +452,93 @@ declare module '*/adc-kernel.mjs' {
     min: number
     index: number
   }
+
+  export function coherent(
+    fs: number,
+    n: number,
+    target: number,
+  ):
+    | {
+        m: number
+        fin: number
+        time: number
+        df: number
+        neighbors: number[]
+      }
+    | undefined
+  export function adcFom(
+    sndr: number,
+    bw: number,
+    power: number,
+  ): {
+    bits: number
+    schreier: number
+    walden: number
+  }
+  export function budget(
+    enob: number,
+    fspp: number,
+    bw: number,
+    osr: number,
+    temp: number,
+    freq: number,
+  ): {
+    target: number
+    e: number
+    fs: number
+    jitter: number
+    kT: number
+  }
+  export function settling(
+    fs: number,
+    bits: number,
+    allocation: number,
+  ): {
+    duration: number
+    tauMax: number
+    bandwidth: number
+  }
+  export function basicSar(
+    bits: number,
+    value: number,
+  ): { trial: number; code: number; keep: boolean; dac: number; error: number }[]
+  export function capArray(
+    bits: number,
+    cu: number,
+    sigma: number,
+    parasitic: number,
+    topology: string,
+    seed: number,
+    label: string,
+    percent: number,
+  ):
+    | {
+        physical: number[]
+        topN: number
+        lsb: number
+        transfer: Float64Array<ArrayBuffer>
+        dnl: Float64Array<ArrayBuffer>
+        inl: Float64Array<ArrayBuffer>
+        sum: number
+        total: number
+        step: number
+        dmy: number
+        bridge: number
+      }
+    | undefined
+  export function cdacStream(t: Float64Array, bits: number): Float64Array<ArrayBuffer> | undefined
+  export function centroid(bits: number):
+    | {
+        grid: string[]
+        rows: number
+        cols: number
+      }
+    | undefined
+  export function switchTrace(
+    bits: number,
+    input: number,
+    vref: number,
+    cu: number,
+    mcs: boolean,
+  ): { vp: number; vn: number; code: number; work: number; keep: boolean; delta: number }[]
 }

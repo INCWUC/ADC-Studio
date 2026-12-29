@@ -240,5 +240,30 @@ function corners(api) {
   }
 }
 same('PVT corners', corners(old), corners(now), 1e-9, 1e-12)
+for (const n of [64, 127, 1024, 10001, 65536])
+  for (const f of [0, 40, 810000, 5000001]) {
+    same('coherent sampling', old.coherent(1e7, n, f), now.coherent(1e7, n, f))
+  }
+for (const bits of [4, 8, 12])
+  for (const kind of ['binary', 'split', 'thermo']) {
+    const args = [bits, 2, 0.75, 0.5, kind, 113, { label: 'B2', percent: 1.25 }]
+    const a = old.capArray(...args),
+      b = now.capArray(...args)
+    same('CDAC structures', a, b, 1e-12, 1e-12)
+    same(
+      'CDAC reconstructed',
+      old.cdacStream(a.transfer, bits).samples,
+      now.cdacStream(b.transfer, bits).samples,
+    )
+    same('centroid', old.centroid(bits), now.centroid(bits))
+    for (const mcs of [true, false])
+      same(
+        'basic switching',
+        old.switchTrace(bits, 0.788, 1.2, 2, mcs),
+        now.switchTrace(bits, 0.788, 1.2, 2, mcs),
+      )
+    same('settling', old.settling(2e7, bits, 0.42), now.settling(2e7, bits, 0.42))
+    same('noise budget', old.budget(bits, 1.2, 1e6, 8, 27, 9e5), now.budget(bits, 1.2, 1e6, 8, 27, 9e5))
+  }
 console.log('Reference commit:', baseline)
 console.table(results)
