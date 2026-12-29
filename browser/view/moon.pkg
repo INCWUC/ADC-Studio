@@ -1,4 +1,5 @@
 import {
+  "incwuc/adc_studio/netlist",
   "moonbitlang/core/math",
   "incwuc/adc_studio/plot",
   "moonbitlang/core/double",

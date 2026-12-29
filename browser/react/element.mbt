@@ -121,3 +121,23 @@ pub extern "js" fn save_text(
   mime : String,
 ) -> Unit =
   #| (name,content,mime) => ADCSave(name,content,mime)
+
+///|
+extern "js" fn memo_value(dep : Opaque, compute : () -> Opaque) -> Opaque =
+  #| (dep,compute) => ADCReact.useMemo(compute,[dep])
+
+///|
+/// Recalculate only when the immutable input changes. The value can be
+/// a large analysis record, which must not be copied to cross the hook.
+pub fn[K, T] memo(dependency : K, compute : () -> T) -> T {
+  unpack(memo_value(pack(dependency), fn() { pack(compute()) }))
+}
+
+///|
+extern "js" fn same_object(x : Opaque, y : Opaque) -> Bool =
+  #| (a,b)=>Object.is(a,b)
+
+///|
+pub fn[T] same(a : T, b : T) -> Bool {
+  same_object(pack(a), pack(b))
+}

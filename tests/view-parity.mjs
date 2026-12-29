@@ -129,6 +129,26 @@ async function exercise(url) {
     await p.locator('.register button').nth(1).and(p.locator('.selected')).waitFor()
     await button('暂停').click()
     await snapshot('ideal-sar-paused')
+    await go('cdac')
+    await button('温度计与排布').click()
+    await snapshot('binary-cdac')
+    await button('生成排布').click()
+    await p.locator('.layout-keys button').nth(2).click()
+    await download('导出坐标')
+    for (const type of ['binary', 'split', 'thermo']) {
+      await field('阵列结构').selectOption(type)
+      await enter('顶板寄生', 0.35)
+      await field('指定支路').selectOption('B2')
+      await move('B2 额外偏差')
+      await button('DNL').click()
+      await p.mouse.move(0, 0)
+      await snapshot('capacitors-' + type)
+      await download('Spectre 网表')
+      pages['spectre-' + type] = pages['Spectre 网表']
+      await button('运行 64 次 Monte Carlo').click()
+      await download('结果')
+      pages['sweep-' + type] = pages['结果']
+    }
     return pages
   } finally {
     await p.context().close()

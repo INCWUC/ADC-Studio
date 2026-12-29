@@ -114,4 +114,12 @@ declare module '*/adc-view.mjs' {
   }): Node
   export function samplingPage(fs: number, n: number, input: number, notify: (s: string) => void): Node
   export function successivePage(): Node
+
+  export function cdacPage(
+    evaluate: (
+      t: Float64Array,
+      bits: number,
+    ) => { sndr: number; sfdr: number; enob: number; source: import('./dsp').Source },
+    publish: (s: import('./dsp').Source) => void,
+  ): Node
 }
