@@ -24,3 +24,8 @@ fn h(tag : String, p : @r.Props, children : FixedArray[@r.Node]) -> @r.Node {
 fn icon(name : String) -> @r.Node {
   @r.component(name, attrs().set("aria-hidden", "true"), [])
 }
+
+///|
+fn glyph(name : String) -> @r.Node {
+  @r.component(name, attrs(), [])
+}

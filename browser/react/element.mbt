@@ -28,6 +28,7 @@ fn[T] pack(value : T) -> Opaque = "%identity"
 fn[T] unpack(value : Opaque) -> T = "%identity"
 
 ///|
+#inline
 pub fn[T] Props::set(self : Props, key : String, value : T) -> Props {
   assign(self, key, pack(value))
 }

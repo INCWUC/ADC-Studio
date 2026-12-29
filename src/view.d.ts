@@ -12,4 +12,77 @@ declare module '*/adc-view.mjs' {
     key: string,
     initial: () => T,
   ): { value: T; set: import('react').Dispatch<import('react').SetStateAction<T>> }
+
+  type Child = import('react').ReactNode
+  export function iconButton(
+    label: string,
+    children: Child,
+    action: () => void,
+    cls: string,
+    disabled: boolean,
+  ): Node
+  export function choice(
+    items: { value: string; label: string }[],
+    value: string,
+    label: string,
+    change: (value: string) => void,
+    disabled: boolean,
+  ): Node
+  export function formField(label: string, tip: Child, child: Child): Node
+  export function numericField(o: {
+    label: string
+    value: number
+    unit: string
+    change: (n: number) => void
+    min: number
+    max: number
+    step: string
+    immediate: boolean
+    normalize?: (n: number) => number
+  }): Node
+  export function toggle(name: string, checked: boolean, change: (x: boolean) => void): Node
+  export function rangeField(
+    label: string,
+    min: number,
+    max: number,
+    step: number,
+    value: number,
+    unit: string,
+    change: (n: number) => void,
+  ): Node
+  export function segmented(
+    items: { key: string; label: Child; selected: boolean }[],
+    change: (index: number) => void,
+    small: boolean,
+  ): Node
+  export function panel(
+    title: string,
+    icon: Child,
+    action: Child,
+    reset: (() => void) | undefined,
+    children: Child,
+    cls: string,
+  ): Node
+  export function stats(items: { label: string; value: string; unit: string }[]): Node
+
+  export function tip(text: string, help: boolean): Node
+  export function usage(
+    topic: string,
+    title: string,
+    body: (label: string, view: string, close: () => void) => Child,
+  ): Node
+  export function dialog(
+    title: string,
+    icon: Child,
+    manual: Child,
+    close: () => void,
+    children: Child,
+    wide: boolean,
+  ): Node
+  export function popover(
+    button: (open: boolean) => Child,
+    children: (close: () => void) => Child,
+    align: string,
+    id: string,
+  ): Node
 }

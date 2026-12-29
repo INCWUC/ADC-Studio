@@ -1,8 +1,8 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { BookOpen, Check, ChevronDown, CircleHelp, Info, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
+import * as view from '../_build/adc-view.mjs'
+import React, { useEffect, useRef, useState } from 'react'
+import { BookOpen, SlidersHorizontal } from 'lucide-react'
 import { ManualBody, type ManualId, type WindowId } from './manuals'
-import { clamp, metric } from './dsp'
+import { metric } from './dsp'
 import {
   projectKeys as listKeys,
   prepareTool,
@@ -40,94 +40,17 @@ export function IconBtn({
   cls?: string
   disabled?: boolean
 }) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      className={'icon-btn ' + cls}
-      aria-label={label}
-      title={label}
-      onClick={action}
-    >
-      {children}
-    </button>
-  )
+  return view.iconButton(label, children, action, cls, disabled)
 }
 export function Tip({ text, help = false }: { text: string; help?: boolean }) {
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
-  const open = !!pos
-  useEffect(() => {
-    if (!open) return
-    const dismiss = () => setPos(null)
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') dismiss()
-    }
-    window.addEventListener('scroll', dismiss, true)
-    window.addEventListener('resize', dismiss)
-    window.addEventListener('keydown', key)
-    return () => {
-      window.removeEventListener('scroll', dismiss, true)
-      window.removeEventListener('resize', dismiss)
-      window.removeEventListener('keydown', key)
-    }
-  }, [open])
-  const show = (e: React.SyntheticEvent) => {
-    const b = e.currentTarget.getBoundingClientRect()
-    setPos({
-      left: clamp(b.left - 112, 8, innerWidth - 248),
-      top: b.top + (b.top > innerHeight - 150 ? -112 : 25),
-    })
-  }
-  return (
-    <span
-      tabIndex={0}
-      role="note"
-      aria-label={text}
-      className="tip"
-      onMouseEnter={show}
-      onMouseLeave={() => setPos(null)}
-      onFocus={show}
-      onClick={show}
-      onBlur={() => setPos(null)}
-    >
-      {help ? <CircleHelp /> : <Info />}
-      {pos && (
-        <span className="tip-pop" style={pos}>
-          {text}
-        </span>
-      )}
-    </span>
-  )
+  return view.tip(text, help)
 }
 export function UsageButton({ topic, title }: { topic: ManualId; title: string }) {
-  const [view, setView] = useState<string>()
-  const name = topic === 'citation' ? '专题文献' : topic === 'measurement' ? '性能记录' : title
-  const label = name + ' · 使用说明'
-  return (
-    <>
-      <button
-        type="button"
-        className="usage-button"
-        aria-haspopup="dialog"
-        title={label}
-        onClick={(e) => {
-          // Read the active subview just once. Guide navigation never changes the tool.
-          const scope = e.currentTarget.closest('dialog, .content')
-          setView(scope?.querySelector<HTMLElement>('[data-manual-view]')?.dataset.manualView ?? '')
-        }}
-      >
-        <BookOpen aria-hidden="true" />
-        使用说明
-      </button>
-      {view !== undefined &&
-        createPortal(
-          <Modal title={label} icon={<BookOpen />} close={() => setView(undefined)} wide>
-            <ManualBody topic={topic} view={view} />
-          </Modal>,
-          document.body,
-        )}
-    </>
-  )
+  return view.usage(topic, title, (label, tab, close) => (
+    <Modal title={label} icon={<BookOpen />} close={close} wide>
+      <ManualBody topic={topic} view={tab} />
+    </Modal>
+  ))
 }
 
 export function Modal({
@@ -145,42 +68,7 @@ export function Modal({
   icon?: Child
   usage?: WindowId
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const d = ref.current!
-    d.showModal()
-    // Close while still mounted so the browser can restore focus to the opener.
-    return () => d.close()
-  }, [])
-  return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      className={wide ? 'wide' : ''}
-      onClick={(e) => {
-        if (e.target === ref.current) close()
-      }}
-      onCancel={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        close()
-      }}
-    >
-      <div className="dialog-inside">
-        <div className="dialog-title">
-          <h2>
-            {icon}
-            {title}
-          </h2>
-          {usage && <UsageButton topic={usage} title={title} />}
-          <IconBtn label="关闭" action={close}>
-            <X />
-          </IconBtn>
-        </div>
-        {children}
-      </div>
-    </dialog>
-  )
+  return view.dialog(title, icon, usage && <UsageButton topic={usage} title={title} />, close, children, wide)
 }
 export function Pop({
   button,
@@ -193,32 +81,7 @@ export function Pop({
   align?: 'left' | 'right'
   id?: string
 }) {
-  const [open, set] = useState(false),
-    r = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    function outside(e: PointerEvent) {
-      if (!r.current?.contains(e.target as Node)) set(false)
-    }
-    function key(e: KeyboardEvent) {
-      if (e.key === 'Escape') set(false)
-    }
-    if (open) {
-      document.addEventListener('pointerdown', outside)
-      document.addEventListener('keydown', key)
-    }
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', key)
-    }
-  }, [open])
-  return (
-    <div className={'pop ' + id} ref={r}>
-      <div className="pop-trigger" onClick={() => set(!open)}>
-        {button(open)}
-      </div>
-      {open && <div className={'pop-menu ' + align}>{children(() => set(false))}</div>}
-    </div>
-  )
+  return view.popover(button, children, align, id)
 }
 export function Select<T extends string | number>({
   items,
@@ -233,40 +96,19 @@ export function Select<T extends string | number>({
   change: (v: T) => void
   disabled?: boolean
 }) {
-  return (
-    <div className="select">
-      <select
-        aria-label={label}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => change((typeof value === 'number' ? Number(e.target.value) : e.target.value) as T)}
-      >
-        {items.map((it) =>
-          Array.isArray(it) ? (
-            <option key={it[0]} value={it[0]}>
-              {it[1]}
-            </option>
-          ) : (
-            <option key={String(it)} value={String(it)}>
-              {String(it)}
-            </option>
-          ),
-        )}
-      </select>
-      <ChevronDown />
-    </div>
+  const options = items.map((it) =>
+    Array.isArray(it) ? { value: String(it[0]), label: it[1] } : { value: String(it), label: String(it) },
+  )
+  return view.choice(
+    options,
+    String(value),
+    label,
+    (v) => change((typeof value === 'number' ? Number(v) : v) as T),
+    disabled,
   )
 }
 export function Field({ label, tip, children }: { label: string; tip?: string; children: Child }) {
-  return (
-    <div className="field">
-      <div className="field-label">
-        {label}
-        {tip && <Tip text={tip} />}
-      </div>
-      {children}
-    </div>
-  )
+  return view.formField(label, tip && <Tip text={tip} />, children)
 }
 export function NumberBox({
   label,
@@ -289,47 +131,17 @@ export function NumberBox({
   immediate?: boolean
   normalize?: (value: number) => number
 }) {
-  const [input, set] = useState(String(value)),
-    f = useRef(false)
-  useLayoutEffect(() => {
-    if (!f.current) set(String(value))
-  }, [value])
-  return (
-    <label className="numberbox">
-      <input
-        type="number"
-        aria-label={label}
-        min={min}
-        max={max}
-        step={step}
-        value={input}
-        onFocus={() => {
-          f.current = true
-        }}
-        onBlur={() => {
-          f.current = false
-          const v = !input || !Number.isFinite(+input) ? value : clamp(+input, min, max)
-          const n = normalize ? normalize(v) : step === 1 ? Math.round(v) : v
-          set(String(n))
-          if (n !== value) change(n)
-        }}
-        onChange={(e) => {
-          const v = e.target.value
-          set(v)
-          if (
-            v !== '' &&
-            Number.isFinite(+v) &&
-            (immediate || (+v >= min && +v <= max && (step !== 1 || Number.isInteger(+v))))
-          )
-            change(+v)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur()
-        }}
-      />
-      {unit && <span>{unit}</span>}
-    </label>
-  )
+  return view.numericField({
+    label,
+    value,
+    unit: unit ?? '',
+    change,
+    min,
+    max,
+    step: String(step),
+    immediate,
+    normalize,
+  })
 }
 export function Toggle({
   name,
@@ -340,18 +152,7 @@ export function Toggle({
   checked: boolean
   change: (on: boolean) => void
 }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      className="switchrow"
-      onClick={() => change(!checked)}
-    >
-      <span>{name}</span>
-      <i />
-    </button>
-  )
+  return view.toggle(name, checked, change)
 }
 export function Range({
   label,
@@ -370,26 +171,7 @@ export function Range({
   unit?: string
   change: (n: number) => void
 }) {
-  return (
-    <label className="range">
-      <span>
-        {label}
-        <b>
-          {value} {unit}
-        </b>
-      </span>
-      <input
-        aria-label={label}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        style={{ '--pct': ((value - min) / (max - min)) * 100 + '%' } as React.CSSProperties}
-        onChange={(e) => change(+e.target.value)}
-      />
-    </label>
-  )
+  return view.rangeField(label, min, max, step, value, unit, change)
 }
 export function Seg<T extends string | number>({
   items,
@@ -402,21 +184,10 @@ export function Seg<T extends string | number>({
   set: (id: T) => void
   small?: boolean
 }) {
-  return (
-    <div className={'seg' + (small ? ' small' : '')}>
-      {items.map(([id, label]) => (
-        <button
-          type="button"
-          key={id}
-          aria-pressed={active === id}
-          className={active === id ? 'selected' : ''}
-          onClick={() => set(id)}
-        >
-          {label}
-          {active === id && <Check className="sr-only" />}
-        </button>
-      ))}
-    </div>
+  return view.segmented(
+    items.map(([id, label]) => ({ key: String(id), label, selected: id === active })),
+    (i) => set(items[i][0]),
+    small,
   )
 }
 export function Panel({
@@ -434,37 +205,15 @@ export function Panel({
   children: Child
   cls?: string
 }) {
-  return (
-    <section className={'card panel ' + cls}>
-      <header>
-        <h3>
-          {icon ?? (reset && <SlidersHorizontal />)}
-          {title}
-        </h3>
-        {reset ? (
-          <IconBtn label="恢复默认设置" action={reset}>
-            <RotateCcw />
-          </IconBtn>
-        ) : (
-          action
-        )}
-      </header>
-      {children}
-    </section>
-  )
+  return view.panel(title, icon ?? (reset && <SlidersHorizontal />), action, reset, children, cls)
 }
 export function Stats({ items }: { items: [string, string | number, string?][] }) {
-  return (
-    <div className="stats">
-      {items.map(([k, v, u]) => (
-        <div key={k}>
-          <span>{k}</span>
-          <strong>
-            {typeof v === 'number' ? metric(v) : v} {u && <small>{u}</small>}
-          </strong>
-        </div>
-      ))}
-    </div>
+  return view.stats(
+    items.map(([label, v, unit]) => ({
+      label,
+      value: typeof v === 'number' ? metric(v) : v,
+      unit: unit ?? '',
+    })),
   )
 }
 export function save(name: string, content: string | Blob | Uint8Array, type = 'text/plain;charset=utf-8') {
