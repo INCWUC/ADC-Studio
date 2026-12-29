@@ -159,6 +159,28 @@ async function exercise(url) {
     await button('撤销修改').click()
     pages['FFT reverted'] = await settings.innerText()
     await button('高级设置').click()
+    const scope = p.locator('#spectrum-primary')
+    const readSpectrum = async (label) => {
+      await ready(p)
+      pages[label] = await scope.evaluate((svg) => ({
+        path: svg.querySelector('path[data-trace]').getAttribute('d'),
+        axis: Array.from(svg.querySelectorAll('text'), (node) => node.textContent),
+      }))
+    }
+    await scope.hover({ position: { x: 134, y: 103 } })
+    await readSpectrum('FFT cursor')
+    await scope.click({ position: { x: 255, y: 120 } })
+    await readSpectrum('FFT lock')
+    await button('放大频谱').click()
+    await readSpectrum('FFT zoom')
+    await button('对数').click()
+    await scope.hover({ position: { x: 201, y: 64 } })
+    await readSpectrum('FFT log')
+    await button('功率谱密度').click()
+    await readSpectrum('FFT density')
+    await button('功率谱密度').click()
+    await button('线性').click()
+    await button('重置视图').click()
     pages.metrics = await p.locator('.metrics').innerText()
     const details = p.locator('section.details')
     for (const tab of ['谐波详情', '杂散排行', '噪声分析', '智能诊断']) {

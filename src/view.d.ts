@@ -308,4 +308,20 @@ declare module '*/adc-view.mjs' {
     seven: () => void
     notify: (msg: string) => void
   }): Node
+
+  export function interactiveSpectrum(input: {
+    a: Analysis
+    id: string
+    markers: boolean
+    floor: boolean
+    band: boolean
+    depth: number
+    multi?: Multi
+    focus?: Focus
+    overlay: Float64Array
+    comparison: string
+    overlay_peak: number
+    theory: boolean
+    download: () => void
+  }): Node
 }
