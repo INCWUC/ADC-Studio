@@ -1,30 +1,14 @@
 import * as engine from '../_build/adc-kernel.mjs'
-import {
-  amp,
-  analyze,
-  clamp,
-  dbp,
-  defaults,
-  normal,
-  tau,
-  winTypes,
-  widthFor,
-  type Analysis,
-  type WindowName,
-  type Source,
-} from './dsp'
-import { poly, type RootPoint } from './models'
+import { analyze, clamp, defaults, winTypes, type Analysis, type WindowName, type Source } from './dsp'
+import { type RootPoint } from './models'
 import {
   buildSar,
   checkSar,
-  convertSar,
   defaultSar,
   presetWeights,
-  reconstruct,
   replaceWeights,
   type Network,
   type SarConfig,
-  type Step,
 } from './sarCore'
 
 export type Architecture = 'SAR' | 'EF1' | 'EF2' | 'EF3' | 'Passive' | 'CIFF' | 'CIFF2' | 'Hybrid' | 'Custom'
@@ -90,36 +74,10 @@ export type LoopConfig = {
   design: Design
 }
 export function defaultLoop(): LoopConfig {
-  return {
-    loop: 'EF2',
-    shared: false,
-    fs: 16e6,
-    bits: 8,
-    output: 'nominal',
-    quantized: false,
-    omit: [],
-    osr: 16,
-    n: 16384,
-    win: 'Hann',
-    warm: 512,
-    bin: 0,
-    level: -3,
-    seed: 2099,
-    gain: 1,
-    leak: 0.01,
-    alpha: 0.8,
-    ciGain: 1,
-    noise: 0.025,
-    sampleNoise: 0,
-    jitter: 0,
-    resNoise: 0,
-    limit: 0,
-    thermal: false,
-    temperature: 27,
-    cs: 1000,
-    design: designPreset(2),
-  }
+  const { architecture, ...p } = engine.loopDefaults()
+  return { ...p, loop: architecture as Architecture, design: designPreset(2) }
 }
+const nativeLoop = (p: LoopConfig) => ({ ...p, architecture: p.loop })
 const between = (v: number, a: number, b: number) => Number.isFinite(v) && v >= a && v <= b
 const integer = (v: number, a: number, b: number) => Number.isInteger(v) && between(v, a, b)
 export function checkDesign(d: Design) {
@@ -221,215 +179,30 @@ export function loopArray(p: LoopConfig, shared: SarConfig) {
     fs: p.fs / 1e6,
   })
 }
-export function loopBin(p: LoopConfig) {
-  if (p.bin) return p.bin
-  const end = p.n / (2 * p.osr),
-    r = widthFor(p.win)
-  // Coherent odd bins near 36% of the band. Keep H2 fully in or out,
-  // H3 above the band and at least three independent noise bins.
-  const goal = 2 * Math.round((0.36 * end - 1) / 2) + 1
-  for (let k = Math.max(2 * r + 1, goal); k + r <= end; k += 2) {
-    if (2 * k - r > end) return k
-    if (2 * k + r <= end && 3 * k - r > end && end >= 2 * (2 * r + 1) + 3) return k
-  }
-  // The 16-bin / BH7 combination cannot fit even a single tone plus
-  // three noise bins. Retain a valid excitation and report the reason.
-  return end / 2 + 1
-}
+export const loopBin = (p: LoopConfig) => engine.loopBin(nativeLoop(p))
 export function nearestBin(x: number, n: number, osr: number) {
   return clamp(2 * Math.round((x - 1) / 2) + 1, 1, n / (2 * osr) - 1)
 }
-function factor(g: number, order: number) {
-  if (order === 3) return [1, -3 * g, 3 * g * g, -g * g * g]
-  if (order === 2) return [1, -2 * g, g * g]
-  return order ? [1, -g] : [1]
+function transferView({ ef_num: B, ef_den: A, ...t }: ReturnType<typeof engine.loopTransfer>) {
+  return { ...t, B, A }
 }
-// d = z^-1. u = x + F_EF, v = u + F_CIFF, q = yDAC - v.
-// e = u - yDAC = -q / (1 + C).  NTF = (1 - H_EF) / (1 + C).
-export function loopTransfer(p: LoopConfig) {
-  const a = 1 - p.leak
-  const ciOrder = p.loop === 'CIFF2' ? 2 : p.loop === 'CIFF' || p.loop === 'Hybrid' ? 1 : 0
-  const ciGain = p.loop === 'Hybrid' ? p.ciGain : p.gain
-  const g = p.gain * a * (p.loop === 'Passive' ? p.alpha : 1)
-  const custom = p.loop === 'Custom'
-  const order =
-    p.loop === 'EF3' ? 3 : p.loop === 'EF2' ? 2 : ['EF1', 'Passive', 'Hybrid'].includes(p.loop) ? 1 : 0
-  const B = custom ? poly(p.design.zeros) : factor(g, order)
-  const A = custom ? poly(p.design.poles) : [1]
-  // The CIFF taps correspond to C=G*d/(1-a*d) or 2G*d/(1-a*d)+G²*d²/(1-a*d)².
-  const numerator = ciOrder ? (p.loop === 'Hybrid' ? [1, -g - a, g * a] : factor(a, ciOrder)) : B
-  const denominator = ciOrder ? factor(a - ciGain, ciOrder) : A
-  const poles = custom
-    ? Math.max(...p.design.poles.map((v) => Math.hypot(v.re, v.im)))
-    : ciOrder
-      ? Math.abs(a - ciGain)
-      : 0
-  return { a, B, A, numerator, denominator, ciOrder, ciGain, poles }
-}
+export const loopTransfer = (p: LoopConfig) => transferView(engine.loopTransfer(nativeLoop(p)))
 export type LoopTransfer = ReturnType<typeof loopTransfer>
-// Squared magnitude of a real polynomial in z^-1. Horner evaluation avoids
-// subtracting nearly equal powers when the DC zero is repeated.
-function mag2(y: number[], x: number, z: number) {
-  let r = 0,
-    i = 0
-  for (let j = y.length - 1; j >= 0; j--) {
-    const prev = r
-    r = r * x - i * z + y[j]
-    i = prev * z + i * x
-  }
-  return r * r + i * i
-}
-export function loopPower(t: LoopTransfer, f: number) {
-  const w = tau * f,
-    x = Math.cos(w),
-    z = -Math.sin(w)
-  return mag2(t.numerator, x, z) / Math.max(1e-32, mag2(t.denominator, x, z))
-}
+export const loopPower = (t: LoopTransfer, f: number) => engine.loopPower(t.numerator, t.denominator, f)
 export function loopTheory(p: LoopConfig, bits: number, enbw = 1) {
-  const t = loopTransfer(p)
-  const steps = 4096
-  let energy = 0,
-    peak = 0
-  for (let k = 0; k <= steps; k++) {
-    peak = Math.max(peak, loopPower(t, k / (2 * steps)))
-    if (k < steps) energy += loopPower(t, (k + 0.5) / (2 * steps * p.osr))
-  }
-  const lsb = 2 / 2 ** bits
-  const variance = energy / (12 * p.osr * steps)
-  // Relative to the RMS power of a full-scale sine. DC is removed in the FFT.
-  const expected = Float64Array.from({ length: p.n / 2 + 1 }, (_, k) => {
-    const scale = k === p.n / 2 ? 2 : 4
-    return k ? dbp((loopPower(t, k / p.n) * scale * lsb * lsb * enbw) / (12 * p.n)) : -300
-  })
-  return {
-    t,
-    peak: Math.sqrt(peak),
-    expected,
-    noise: Math.sqrt(variance),
-    sqnr: p.level + dbp(0.5 / (variance * lsb * lsb)),
-  }
+  const result = engine.loopTheory(nativeLoop(p), bits, enbw)
+  if (!result) throw Error('闭环传递函数参数无效。')
+  return { ...result, t: transferView(result.t) }
 }
-// Different deterministic streams for sampling, jitter, residue and per-bit
-// comparisons. Random access permits exact replay of a single conversion.
-function mix(n: number) {
-  n = Math.imul(n ^ (n >>> 16), 0x7feb352d)
-  n = Math.imul(n ^ (n >>> 15), 0x846ca68b)
-  return n ^ (n >>> 16) || 1
-}
-function comparison(p: LoopConfig, i: number) {
-  if (!p.noise) return
-  const draw = normal(mix(Math.imul(p.seed, 0x9e3779b1) + i))
-  return () => draw() * p.noise
-}
-export function ktc(p: LoopConfig, a: Network) {
-  return (Math.sqrt((1.380649e-23 * (p.temperature + 273.15)) / (p.cs * 1e-15)) * a.M) / a.c.vref
-}
+export const ktc = (p: LoopConfig, a: Network) => engine.ktc(nativeLoop(p), a)
 export function simulateLoop(p: LoopConfig, shared: SarConfig) {
   checkLoop(p)
   const a = loopArray(p, shared),
-    { c, M } = a
-  const t = loopTransfer(p)
-  if (t.poles >= 1) throw Error('线性闭环极点位于单位圆上或圆外。请降低积分增益、减小泄漏或调整 NTF。')
-  if (p.output === 'calibrated' && (!p.shared || c.fit !== 'manual'))
-    throw Error('请先在「数字校准」中转入手动微调，或改用标称位权。')
-  const { n, osr } = p
-  const bin = loopBin(p),
+    c = a.c
+  const { samples, ...run } = engine.simulateLoop(nativeLoop(p), a)
+  const { n, osr } = p,
     fs = c.fs * 1e6,
-    fin = (fs * bin) / n
-  const input = new Float64Array(n),
-    dac = new Float64Array(n),
-    residue = new Float64Array(n),
-    ef = new Float64Array(n),
-    ci = new Float64Array(n),
-    masks = new Uint32Array(n),
-    flags = new Uint8Array(n),
-    samples = new Float64Array(n),
-    firstState = new Float64Array(n),
-    secondState = new Float64Array(n),
-    stored = new Float64Array(n)
-  const { A, B, a: retention, ciOrder, ciGain } = t
-  const history = new Float64Array(3),
-    past = new Float64Array(3)
-  const sigma = Math.hypot(p.sampleNoise, p.thermal ? ktc(p, a) : 0)
-  const read = normal(mix(p.seed + 397)),
-    clock = normal(mix(p.seed + 9421)),
-    store = normal(mix(p.seed + 703))
-  const amplitude = (M * amp(p.level)) / 2
-  let s1 = 0,
-    s2 = 0,
-    clips = 0,
-    limited = 0,
-    startup = 0,
-    rail = 0,
-    peak = 0,
-    power = 0
-  let hit = false
-  function bound(x: number) {
-    if (p.limit && Math.abs(x) > p.limit) {
-      hit = true
-      return Math.sign(x) * p.limit
-    }
-    if (!Number.isFinite(x) || Math.abs(x) > 32 * M)
-      throw Error('反馈或积分状态超过 32 倍满量程，已中止本次仿真。请降低幅度或增益。')
-    return x
-  }
-  for (let i = -p.warm; i < n; i++) {
-    hit = false
-    const theta = tau * ((bin * i) / n + (p.jitter ? clock() * p.jitter * 1e-12 * fin : 0))
-    const x = M / 2 + amplitude * Math.sin(theta) + (sigma ? read() * sigma : 0)
-    let f = 0
-    for (let k = 1; k < B.length; k++) f += ((A[k] ?? 0) - B[k]) * history[k - 1] - (A[k] ?? 0) * past[k - 1]
-    f = bound(f)
-    const h = bound(ciOrder === 2 ? 2 * ciGain * s1 + ciGain * ciGain * s2 : ciOrder ? ciGain * s1 : 0)
-    const u = x + f,
-      v = u + h
-    const decision = convertSar(a, v, undefined, comparison(p, i))
-    // The quantizer output is the settled retained DAC plus half a target LSB.
-    // Neither comparator noise nor digital correction enters the stored residue.
-    const analog = decision.dac + 0.5
-    const e = u - analog + (p.resNoise && p.loop !== 'SAR' ? store() * p.resNoise : 0)
-    const raw =
-      p.output === 'physical'
-        ? decision.dac
-        : p.output === 'calibrated'
-          ? reconstruct(decision.mask, c.correction)
-          : decision.word
-    const w = p.quantized ? Math.round(raw) : raw
-    const clipped = v < 0 || v >= M
-    const old1 = s1,
-      old2 = s2
-    if (ciOrder === 2) s2 = bound(retention * s2 + s1)
-    if (ciOrder) s1 = bound(retention * s1 + e)
-    if (B.length > 1) {
-      for (let j = B.length - 2; j > 0; j--) {
-        history[j] = history[j - 1]
-        past[j] = past[j - 1]
-      }
-      history[0] = e
-      past[0] = f
-    }
-    if (i < 0) {
-      if (hit || clipped) startup++
-      continue
-    }
-    const saturated = w < 0 || w > M - 1
-    clips += Number(clipped)
-    limited += Number(hit)
-    rail += Number(saturated)
-    flags[i] = Number(clipped) + 2 * Number(hit) + 4 * Number(saturated)
-    masks[i] = decision.mask
-    samples[i] = (2 * (clamp(w, 0, M - 1) + 0.5)) / M - 1
-    input[i] = x
-    ef[i] = f
-    ci[i] = h
-    firstState[i] = old1
-    secondState[i] = old2
-    dac[i] = analog
-    residue[i] = v - analog
-    stored[i] = e
-    power += residue[i] * residue[i]
-    peak = Math.max(peak, Math.abs(f + h))
-  }
+    fin = run.fin
   const source: Source = {
     name: 'NS_' + p.loop + '_' + c.bits + 'b_OSR' + p.osr + '.csv',
     samples,
@@ -437,35 +210,14 @@ export function simulateLoop(p: LoopConfig, shared: SarConfig) {
     note: 'NS-SAR 逐拍闭环模拟 · ' + c.bits + ' bit · ' + a.n + ' 拍 · ' + p.output + ' · 码中心归一化',
     params: { ...defaults, n, osr, fs, win: p.win, search: 'manual', fin },
   }
-  return {
-    source,
-    bin,
-    fin,
-    input,
-    ef,
-    ci,
-    residue,
-    stored,
-    dac,
-    firstState,
-    secondState,
-    masks,
-    flags,
-    clips,
-    limited,
-    rail,
-    peak,
-    startup,
-    sigma,
-    rms: Math.sqrt(power / n),
-  }
+  return { source, ...run }
 }
 export type LoopRun = ReturnType<typeof simulateLoop>
 export function replay(p: LoopConfig, a: Network, r: LoopRun, index: number) {
-  const rows: Step[] = []
   const v = r.input[index] + r.ef[index] + r.ci[index]
-  convertSar(a, v, rows, comparison(p, index))
-  return rows.map((row, k) => ({ ...row, margin: v + a.c.offset + row.noise - row.settled - a.shift[k] }))
+  return engine
+    .replay(nativeLoop(p), a, index, v)
+    .map((row, k) => ({ ...row, margin: v + a.c.offset + row.noise - row.settled - a.shift[k] }))
 }
 export type ScanMode = 'architecture' | 'level' | 'gain' | 'osr' | 'ablation' | 'grid' | 'repeat'
 export const gains = Array.from({ length: 11 }, (_, i) => (60 + 4 * i) / 100)

@@ -580,4 +580,54 @@ declare module '*/adc-kernel.mjs' {
     level: number,
     n: number,
   ): { samples: Float64Array<ArrayBuffer>; clipped: number; peak: number } | undefined
+
+  type Loop = Omit<import('./nsLoop').LoopConfig, 'loop'> & { architecture: string }
+  type Transfer = {
+    a: number
+    ef_num: number[]
+    ef_den: number[]
+    numerator: number[]
+    denominator: number[]
+    ciOrder: number
+    ciGain: number
+    poles: number
+  }
+  export function loopDefaults(): Loop
+  export function loopBin(p: Loop): number
+  export function loopTransfer(p: Loop): Transfer
+  export function loopPower(numerator: number[], denominator: number[], f: number): number
+  export function loopTheory(
+    p: Loop,
+    bits: number,
+    enbw: number,
+  ):
+    | { t: Transfer; peak: number; expected: Float64Array<ArrayBuffer>; noise: number; sqnr: number }
+    | undefined
+  export function ktc(p: Loop, a: SarNetwork): number
+  export function replay(p: Loop, a: SarNetwork, index: number, input: number): import('./sarCore').Step[]
+  export function simulateLoop(
+    p: Loop,
+    a: SarNetwork,
+  ): {
+    samples: Float64Array<ArrayBuffer>
+    bin: number
+    fin: number
+    input: Float64Array<ArrayBuffer>
+    ef: Float64Array<ArrayBuffer>
+    ci: Float64Array<ArrayBuffer>
+    residue: Float64Array<ArrayBuffer>
+    stored: Float64Array<ArrayBuffer>
+    dac: Float64Array<ArrayBuffer>
+    firstState: Float64Array<ArrayBuffer>
+    secondState: Float64Array<ArrayBuffer>
+    masks: Uint32Array<ArrayBuffer>
+    flags: Uint8Array<ArrayBuffer>
+    clips: number
+    limited: number
+    rail: number
+    peak: number
+    startup: number
+    sigma: number
+    rms: number
+  }
 }

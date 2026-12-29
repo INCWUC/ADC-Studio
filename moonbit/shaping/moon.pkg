@@ -1,4 +1,5 @@
 import {
+  "incwuc/adc_studio/sar",
   "moonbitlang/core/math",
   "incwuc/adc_studio/dsp",
 }

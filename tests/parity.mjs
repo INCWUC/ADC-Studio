@@ -282,5 +282,33 @@ for (const order of [1, 2, 3]) {
     1e-12,
   )
 }
+for (const [loop] of old.architectures)
+  for (const shared of [true, false]) {
+    const p = {
+      ...old.defaultLoop(),
+      n: 4096,
+      warm: 256,
+      loop,
+      shared,
+      thermal: true,
+      sampleNoise: 0.012,
+      jitter: 0.85,
+      resNoise: 0.01,
+    }
+    const sar = old.defaultSar()
+    const a = old.simulateLoop(p, sar),
+      b = now.simulateLoop(p, sar)
+    same('NS-SAR sample state', a, b, 1e-10, 1e-12)
+    same('NS-SAR theory', old.loopTheory(p, p.bits), now.loopTheory(p, p.bits), 1e-9, 1e-12)
+    for (const index of [0, 137, 4095]) {
+      same(
+        'decision replay',
+        old.replay(p, old.loopArray(p, sar), a, index),
+        now.replay(p, now.loopArray(p, sar), b, index),
+        1e-10,
+        1e-12,
+      )
+    }
+  }
 console.log('Reference commit:', baseline)
 console.table(results)
