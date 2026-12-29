@@ -324,4 +324,18 @@ declare module '*/adc-view.mjs' {
     theory: boolean
     download: () => void
   }): Node
+
+  type Settings = import('./capture').CaptureSettings
+  type FileInfo = import('./capture').FileInfo
+  export function captureFields(io: {
+    columns: (import('./capture').Channel & { fs: number; kind: string })[]
+    buses: FileInfo['buses']
+    settings: Settings & { startSec: number; endSec: number }
+    modes: OptionItem[]
+    sampling: OptionItem[]
+    windows: OptionItem[]
+    time_units: OptionItem[]
+    change: (s: Partial<Settings>) => void
+    reset: () => void
+  }): Node
 }

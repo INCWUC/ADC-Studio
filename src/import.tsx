@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { captureFields } from '../_build/adc-view.mjs'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,14 +11,11 @@ import {
   ArrowLeftRight,
   Download,
   FolderOpen,
-  RotateCcw,
   Activity,
-  Waves,
   Cpu,
   Binary,
   ShieldCheck,
   X,
-  Clock3,
 } from 'lucide-react'
 import { formats, formatTitle, type Format } from './cadence'
 import {
@@ -25,26 +23,23 @@ import {
   timeScales,
   modeNames,
   samplingNames,
-  axisId,
-  indexedBits,
-  useIds,
   type CaptureSettings,
   type FileInfo,
   type InspectResult,
-  type InputMode,
-  type Sampling,
 } from './capture'
 import { cadenceSample, examples } from './cadenceExamples'
 import { type Source, type Params, hz, num, short, metric, winTypes, windowNames, defaults } from './dsp'
-import { Modal, Field, NumberBox, Select, Seg, Toggle, save, IconBtn } from './ui'
+import { Modal, NumberBox, Select, save, IconBtn } from './ui'
 import { workerURL } from './jobs'
 type Props = { file?: File; previous?: Source; add: (s: Source) => void; close: () => void; current: Params }
 type Selection = { file: File; fmt: Format; example: boolean; settings?: CaptureSettings }
 type Update = (update: Partial<CaptureSettings>) => void
-const round = (v: number) => +v.toPrecision(12)
-const opts = (fields: Record<string, string>) => Object.entries(fields)
-const fileName = (c: FileInfo['channels'][number], info: FileInfo) =>
-  info.channels.some((k) => k.id !== c.id && k.name === c.name) ? c.name + ' · 列 ' + (c.id + 1) : c.name
+const options = (items: Record<string, string>) =>
+  Object.entries(items).map(([value, label]) => ({ value, label }))
+const modes = options(modeNames),
+  sampling = options(samplingNames)
+const windows = winTypes.map((value) => ({ value, label: windowNames[value] }))
+const time_units = timeScales.map(([unit, label]) => ({ value: String(unit), label }))
 function Preview({
   view,
   seek,
@@ -360,52 +355,6 @@ function Preview({
     </div>
   )
 }
-function OptionalTime({
-  label,
-  placeholder,
-  sec,
-  set,
-  unit,
-}: {
-  label: string
-  placeholder: string
-  sec: number | null
-  set: (sec: number | null) => void
-  unit: number
-}) {
-  const current = sec === null ? '' : String(round(sec / unit))
-  const editing = useRef(false)
-  const [draft, write] = useState(current)
-  useEffect(() => {
-    if (!editing.current) write(current)
-  }, [current])
-  return (
-    <Field label={label}>
-      <label className="numberbox">
-        <input
-          type="number"
-          step="any"
-          aria-label={label}
-          placeholder={placeholder}
-          value={draft}
-          onFocus={() => {
-            editing.current = true
-          }}
-          onBlur={() => {
-            editing.current = false
-            write(current)
-          }}
-          onChange={(e) => {
-            const x = e.target.value
-            write(x)
-            set(x === '' ? null : +x * unit)
-          }}
-        />
-        <span>{timeScales.find(([k]) => k === unit)?.[1]}</span>
-      </label>
-    </Field>
-  )
-}
 function Fields({
   info,
   s,
@@ -417,427 +366,22 @@ function Fields({
   change: Update
   reset: () => void
 }) {
-  const [more, expand] = useState(
-    s.startSec !== null || s.endSec !== null || !!s.skip || !!s.n || s.osr > 1 || s.scale !== 0,
+  const columns = useMemo(
+    () => info.channels.map((c) => ({ ...c, kind: c.kind ?? 'real', fs: c.fs ?? 0 })),
+    [info],
   )
-  const [manual, edit] = useState(false)
-  const [timeUnit, display] = useState(1e-6)
-  const { channels } = info
-  const signals = channels.filter((c) => c.kind !== 'time')
-  const columns = channels.map((c) => [c.id, fileName(c, info)] as [number, string])
-  const options = signals.map((c) => [c.id, fileName(c, info)] as [number, string])
-  const main = channels[s.index],
-    axis = channels[axisId(info, s, s.index)]
-  const noTime = s.time === -1 || !axis
-  const common = axis?.kind === 'time'
-  const isBits = s.mode === 'bits'
-  const digital = !['diff', 'volt'].includes(s.mode)
-  const row = s.sampling === 'rows',
-    grid = s.sampling === 'grid',
-    edge = s.sampling === 'edge'
-  // A differential pair or an expanded bit map is more specific than its clock source.
-  const helpView =
-    s.mode === 'diff' ? 'diff' : isBits && manual ? 'bus' : edge ? 'edge' : digital ? 'bus' : undefined
-  const ids = useIds(info, s)
-  const indices = s.mapping.length ? s.mapping : indexedBits(info, s.index, s.bits)
-  const grouped = info.buses.find((b) => b.complete && JSON.stringify(b.bits) === JSON.stringify(s.mapping))
-  const chooseMode = (mode: InputMode) => {
-    const bus = info.buses.find((b) => b.complete)
-    let index = s.index,
-      mapping: number[] = [],
-      bits = s.bits
-    if (mode === 'bits' && bus) {
-      index = bus.bits[0]
-      mapping = bus.bits
-      bits = mapping.length
-    }
-    change({ mode, index, mapping, bits, twos: false, msb: true })
-    edit(false)
-  }
-  const selectIndex = (index: number) => {
-    const c = channels[index]
-    const isAnalog = c.max > c.min && Number.isFinite(c.min + c.max)
-    const time = s.time === -2 || (s.time === -1 && main.axis < 0) ? (c.axis >= 0 ? -2 : -1) : s.time
-    change({ index, time, mapping: [], logic: isAnalog ? round((c.min + c.max) / 2) : s.logic })
-  }
-  const chooseClock = (clock: number) => {
-    const c = channels[clock]
-    change({ clock, threshold: c.max > c.min ? round((c.max + c.min) / 2) : 0.5 })
-  }
-  return (
-    <section className="capture-fields" data-manual-view={helpView}>
-      <div className="capture-heading">
-        <h3>
-          <Waves />
-          信号设置
-        </h3>
-        <IconBtn
-          label="重置导入选项"
-          action={() => {
-            reset()
-            edit(false)
-            expand(false)
-          }}
-        >
-          <RotateCcw />
-        </IconBtn>
-      </div>
-      <div className="capture-grid">
-        <Field label="信号格式">
-          <Select
-            label="信号格式"
-            value={s.mode}
-            change={chooseMode}
-            items={opts(modeNames) as [InputMode, string][]}
-          />
-        </Field>
-        <Field label={s.mode === 'diff' ? '正端信号 P' : isBits ? '起始位列' : '信号列'}>
-          <Select label="信号列" value={s.index} change={selectIndex} items={options} />
-        </Field>
-        {s.mode === 'diff' && (
-          <Field label="负端信号 N">
-            <Select
-              label="负端信号"
-              value={s.minus}
-              change={(minus) => change({ minus })}
-              items={s.minus === -1 ? [[-1, '请选择'], ...options] : options}
-            />
-          </Field>
-        )}
-        {digital ? (
-          <Field label="码字位宽">
-            <NumberBox
-              label="码字位宽"
-              min={1}
-              max={24}
-              step={1}
-              value={s.bits}
-              unit="bit"
-              change={(bits) => change({ bits, ...(bits === s.bits ? {} : { mapping: [] }) })}
-            />
-          </Field>
-        ) : (
-          <Field
-            label="满量程峰值"
-            tip="与输入信号同单位。满量程差分信号 2 Vpp 对应峰值 1 V。带电压单位的列会换算为 V。"
-          >
-            <NumberBox
-              unit={main.unit === 'V' || s.mode === 'diff' ? 'V' : ''}
-              label="满量程峰值"
-              value={s.normalizedBy}
-              min={1e-15}
-              change={(normalizedBy) => change({ normalizedBy })}
-            />
-          </Field>
-        )}
-        {!digital && (
-          <Field label="直流中点" tip="归一化前减去此值。0–1 V 单端输出可填 0.5 V，满量程峰值填 0.5 V。">
-            <NumberBox
-              label="直流中点"
-              value={s.offset}
-              unit={main.unit === 'V' || s.mode === 'diff' ? 'V' : ''}
-              change={(offset) => change({ offset })}
-            />
-          </Field>
-        )}
-        {digital && s.mode !== 'signed' && (
-          <Field label="输出编码">
-            <Select
-              label="输出编码"
-              items={[
-                [0, '偏移二进制'],
-                [1, '二进制补码'],
-              ]}
-              value={s.twos ? 1 : 0}
-              change={(v) => change({ twos: !!v })}
-            />
-          </Field>
-        )}
-        {isBits && (
-          <Field label="高电平阈值">
-            <NumberBox label="高电平阈值" value={s.logic} unit="V" change={(logic) => change({ logic })} />
-          </Field>
-        )}
-        {isBits && (
-          <div style={{ alignSelf: 'end' }}>
-            <Toggle name="最高位在前 (MSB)" checked={s.msb} change={(msb) => change({ msb })} />
-          </div>
-        )}
-      </div>
-      {isBits && (
-        <div className="map-bits">
-          <button className="plain" aria-expanded={manual} onClick={() => edit(!manual)}>
-            <Binary />
-            {grouped ? '已按位号排序' : '位序设置'} · {ids.length} 位
-            <span>
-              检查映射
-              <ChevronDown />
-            </span>
-          </button>
-          <p>
-            MSB　{channels[ids[0]]?.name}　→　{channels[ids.at(-1) ?? -1]?.name}　LSB
-          </p>
-          {manual && (
-            <>
-              {info.buses.length > 0 && (
-                <div className="bus-choice">
-                  {info.buses.map((b) => (
-                    <button
-                      key={b.name}
-                      disabled={!b.complete}
-                      onClick={() =>
-                        change({ index: b.bits[0], bits: b.bits.length, mapping: b.bits, msb: true })
-                      }
-                    >
-                      {b.name} · {b.complete ? b.bits.length + ' bit' : '位号不全'}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="bit-assign">
-                {Array.from({ length: s.bits }, (_, i) => {
-                  const b = s.msb ? s.bits - 1 - i : i
-                  return (
-                    <label key={i}>
-                      <b>D{b}</b>
-                      <Select
-                        label={'D' + b + ' 位信号'}
-                        value={indices[i] ?? -1}
-                        items={[[-1, '请选择'], ...options]}
-                        change={(value) => {
-                          const mapping = Array.from({ length: s.bits }, (_, j) => indices[j] ?? -1)
-                          mapping[i] = value
-                          change({ mapping, index: mapping[0] >= 0 ? mapping[0] : s.index })
-                        }}
-                      />
-                    </label>
-                  )
-                })}
-              </div>
-            </>
-          )}
-        </div>
-      )}
-      <hr />
-      <div className="capture-heading">
-        <h3>
-          <Clock3 />
-          采样设置
-        </h3>
-        {common && (
-          <span className="time-status">
-            {axis.fs ? '等步长' : '变步长'} ·{' '}
-            {axis.fs ? hz((axis.fs * axis.scale) / (s.scale || axis.scale), 4) : num(axis.n) + ' 点'}
-          </span>
-        )}
-      </div>
-      <Seg
-        active={s.sampling}
-        set={(sampling) => change({ sampling, phaseSec: 0 })}
-        items={opts(samplingNames) as [Sampling, string][]}
-      />
-      <div className="capture-grid">
-        <Field label="时间列">
-          <Select
-            label="时间列"
-            value={s.time}
-            items={[
-              ...(main.axis >= 0
-                ? [
-                    [
-                      -2,
-                      new Set(signals.map((c) => c.axis)).size > 1
-                        ? '自动 · 各自 X 列'
-                        : '自动 · ' + channels[main.axis].name,
-                    ] as [number, string],
-                  ]
-                : []),
-              [-1, '无 · 使用样本顺序'],
-              ...columns,
-            ]}
-            change={(time) =>
-              change({ time, scale: 0, ...(time === -1 ? { sampling: 'rows' as const } : {}) })
-            }
-          />
-        </Field>
-        {!noTime && (
-          <Field label="时间单位">
-            <Select
-              label="时间单位"
-              items={[
-                [0, '自动 · ' + (timeScales.find(([k]) => k === axis?.scale)?.[1] ?? 's')],
-                ...timeScales,
-              ]}
-              value={s.scale}
-              change={(scale) => change({ scale })}
-            />
-          </Field>
-        )}
-        {(noTime || grid) && (
-          <Field label={grid ? '目标采样率' : '采样频率'} tip="请填 ADC 实际输出采样率，单位 MHz。">
-            <NumberBox
-              label="导入采样频率"
-              min={1e-9}
-              max={1e8}
-              value={round(s.fs / 1e6)}
-              unit="MHz"
-              change={(fs) => change({ fs: fs * 1e6 })}
-            />
-          </Field>
-        )}
-        {edge && (
-          <>
-            <Field label="时钟 / EOC">
-              <Select
-                label="时钟信号"
-                items={[[-1, '请选择'], ...options]}
-                value={s.clock}
-                change={chooseClock}
-              />
-            </Field>
-            <Field label="触发方向">
-              <Select
-                label="触发方向"
-                items={[
-                  [0, '上升沿'],
-                  [1, '下降沿'],
-                ]}
-                value={s.falling ? 1 : 0}
-                change={(v) => change({ falling: !!v })}
-              />
-            </Field>
-            <Field label="时钟阈值">
-              <NumberBox
-                label="时钟阈值"
-                value={s.threshold}
-                unit="V"
-                change={(threshold) => change({ threshold })}
-              />
-            </Field>
-          </>
-        )}
-        {!row && (
-          <Field
-            label={edge ? '边沿相对延时' : '首点延时'}
-            tip={
-              edge
-                ? '正数表示边沿之后，负数表示边沿之前。请选择输出已经稳定的时刻。'
-                : '相对起始时间，后续每隔 1/Fs 取样。'
-            }
-          >
-            <NumberBox
-              label="采样延时"
-              value={round(s.phaseSec * 1e9)}
-              min={grid ? 0 : -1e12}
-              unit="ns"
-              change={(v) => change({ phaseSec: v * 1e-9 })}
-            />
-          </Field>
-        )}
-        {edge && (
-          <Field label="每隔 N 个边沿取样">
-            <NumberBox
-              label="边沿间隔"
-              min={1}
-              max={65536}
-              step={1}
-              value={s.stride}
-              change={(stride) => change({ stride })}
-            />
-          </Field>
-        )}
-        {!row && (!digital || isBits) && (
-          <Field label="插值方式" tip="逻辑型信号、整数和总线码字始终使用前值保持。">
-            <Select
-              label="插值方式"
-              value={s.linear ? 1 : 0}
-              items={[
-                [1, '线性插值'],
-                [0, '前值保持'],
-              ]}
-              change={(v) => change({ linear: !!v })}
-            />
-          </Field>
-        )}
-      </div>
-      {edge && (
-        <p className="capture-explain">在所选边沿加上延时后读取输出。请核对 CLK 或 EOC 对应的转换相位。</p>
-      )}
-      {grid && (
-        <p className="capture-explain">在波形交集内等距取样。插值会影响噪声与失真，未执行抗混叠滤波。</p>
-      )}
-      <button className="capture-more plain" aria-expanded={more} onClick={() => expand(!more)}>
-        截取时间与 FFT 设置
-        <ChevronDown />
-      </button>
-      {more && (
-        <div className="capture-grid scope-fields">
-          <div className="capture-unit">
-            <span>绝对时间范围</span>
-            <Select label="截取时间单位" items={timeScales} value={timeUnit} change={display} />
-          </div>
-          <OptionalTime
-            label="起始时间"
-            placeholder="最早"
-            sec={s.startSec}
-            set={(startSec) => change({ startSec })}
-            unit={timeUnit}
-          />
-          <OptionalTime
-            label="结束时间"
-            placeholder="最晚"
-            sec={s.endSec}
-            set={(endSec) => change({ endSec })}
-            unit={timeUnit}
-          />
-          <Field label="跳过启动样本">
-            <NumberBox
-              label="跳过启动样本"
-              min={0}
-              max={8388608}
-              step={1}
-              value={s.skip}
-              unit="点"
-              change={(skip) => change({ skip })}
-            />
-          </Field>
-          <Field label="FFT 点数">
-            <Select
-              label="导入 FFT 点数"
-              items={[
-                [0, '最长 2 的幂'],
-                [-1, '全部取样点'],
-                ...Array.from(
-                  { length: 15 },
-                  (_, i) => [2 ** (i + 6), num(2 ** (i + 6))] as [number, string],
-                ),
-              ]}
-              value={s.n}
-              change={(n) => change({ n })}
-            />
-          </Field>
-          <Field label="过采样率 OSR">
-            <Select
-              label="导入 OSR"
-              items={[1, 2, 4, 8, 16, 32, 64, 128, 256, 512]}
-              value={s.osr}
-              change={(osr) => change({ osr })}
-            />
-          </Field>
-          <Field label="窗函数">
-            <Select
-              label="导入窗函数"
-              items={winTypes.map((w) => [w, windowNames[w]])}
-              value={s.win}
-              change={(win) => change({ win })}
-            />
-          </Field>
-        </div>
-      )}
-    </section>
-  )
+  return captureFields({
+    columns,
+    buses: info.buses,
+    settings: { ...s, startSec: s.startSec ?? NaN, endSec: s.endSec ?? NaN },
+    modes,
+    sampling,
+    windows,
+    time_units,
+    change,
+    reset,
+  })
 }
-
 function WaveFolder() {
   return (
     <svg className="wave-folder" viewBox="0 0 118 78" fill="none" aria-hidden="true">
