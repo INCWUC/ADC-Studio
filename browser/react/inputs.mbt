@@ -42,3 +42,10 @@ extern "js" fn on_value(value : Opaque, callback : () -> Unit) -> Unit =
 pub fn[T] sync(value : T, callback : () -> Unit) -> Unit {
   on_value(pack(value), callback)
 }
+
+///|
+pub extern "js" fn copy_text(content : String, done : (Bool) -> Unit) -> Unit =
+  #| (text,done) => {
+  #|   Promise.resolve().then(()=>navigator.clipboard.writeText(text))
+  #|     .then(()=>done(true),()=>done(false))
+  #| }

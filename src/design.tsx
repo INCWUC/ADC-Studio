@@ -1,21 +1,18 @@
-import { budgetPage as Budget, powerPage as Power } from '../_build/adc-view.mjs'
+import { samplingPage, budgetPage as Budget, powerPage as Power } from '../_build/adc-view.mjs'
 import { useEffect, useState, useMemo } from 'react'
 import {
-  AlertTriangle,
   ArrowRight,
   ArrowLeft,
   Binary,
   CircuitBoard,
-  Copy,
-  Crosshair,
   Download,
   Info,
   Pause,
   Play,
   SlidersHorizontal,
 } from 'lucide-react'
-import { hz, metric, short, num, type Analysis, analyze, type Source } from './dsp'
-import { coherent, sar, capArray, cdacStream, centroid, switchTrace, type CapModel } from './models'
+import { metric, short, type Analysis, analyze, type Source } from './dsp'
+import { sar, capArray, cdacStream, centroid, switchTrace, type CapModel } from './models'
 import { Plot, minMax, colors } from './charts'
 import {
   useToolState,
@@ -33,9 +30,6 @@ import {
 
 type Props = { id: string; a: Analysis; notify: Notify }
 type ToolProps = Omit<Props, 'id'>
-const countOptions = [
-  64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576,
-]
 function downloadBtn(what: string, click: () => void) {
   return (
     <button className="plain" onClick={click}>
@@ -53,147 +47,8 @@ export function DesignTools({ id, a, notify, add }: Props & { add: (s: Source) =
   return <Power />
 }
 function Sampling({ a, notify }: ToolProps) {
-  const [fs, f] = useToolState('co-fs', a.p.fs),
-    [n, size] = useToolState('co-n', a.p.n),
-    [target, v] = useToolState('co-input', a.tones[0].freq)
-  const { m, fin, time, df, neighbors } = coherent(fs, n, target)
-  const points = Math.min(n, Math.max(32, Math.min(1024, Math.ceil((4 * fs) / Math.max(fin, target)))))
-  const signal = (freq: number) =>
-    Array.from({ length: points }, (_, i) => Math.sin((i * 2 * Math.PI * freq) / fs))
-  const copy = async (freq: number) => {
-    try {
-      await navigator.clipboard.writeText(String(+freq.toPrecision(14)))
-      notify('频率已复制，单位 Hz')
-    } catch {
-      save('frequency_Hz.txt', String(freq))
-      notify('无法访问剪贴板，已生成频率文件')
-    }
-  }
-  return (
-    <div className="tool-layout">
-      <div className="tool-main">
-        <Stats
-          items={[
-            ['推荐输入频率', short(fin / 1e3, 5), 'kHz'],
-            ['互质周期数 M', num(m)],
-            ['频率分辨率', hz(df)],
-            ['分析时长', short(time * 1e3, 5), 'ms'],
-          ]}
-        />
-        {target >= fs / 2 && (
-          <div className="hint warning">
-            <AlertTriangle />
-            目标频率超出第一奈奎斯特区，已选择低于 Fs/2 的最近频点。
-          </div>
-        )}
-        <Panel
-          title="相干采样设置"
-          icon={<Crosshair />}
-          action={downloadBtn('下载参数', () =>
-            saveCSV('coherent.csv', [
-              ['fs_Hz', 'N', 'm', 'fin_Hz', 'duration_s', 'step_s'],
-              [fs, n, m, fin, time, 1 / fs],
-            ]),
-          )}
-        >
-          <div className="formula">
-            <span>fᵢₙ = fₛ × M / N</span>
-            <b>{short(fin, 8)} Hz</b>
-            <button className="button sm" onClick={() => copy(fin)}>
-              <Copy />
-              复制
-            </button>
-          </div>
-          <p className="card-text" style={{ margin: '14px 0' }}>
-            按周期数 M 与采样点数 N 的最大公约数为 1 筛选相干频点。仿真稳定后保留 {num(n)}{' '}
-            个等间隔样本，采样周期为 {short(1e9 / fs, 6)} ns，不重复记录终点。启动时间另计。
-          </p>
-          <div className="scroll-table tabular coherent">
-            <table>
-              <thead>
-                <tr>
-                  <th>M</th>
-                  <th>输入频率 (Hz)</th>
-                  <th>偏差 (Hz)</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {neighbors.map((k) => (
-                  <tr key={k} className={k === m ? 'selected-row' : ''}>
-                    <td>{k}</td>
-                    <td>{short((fs * k) / n, 7)}</td>
-                    <td>{short((fs * k) / n - target, 4)}</td>
-                    <td>
-                      <button onClick={() => copy((fs * k) / n)}>复制</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-        <Panel title="采样点预览">
-          <Plot
-            lines={[
-              { label: '推荐频率', y: signal(fin) },
-              { label: '目标频率', y: signal(target), color: colors[3] },
-            ]}
-            points
-            xLabel="样本序号"
-            yLabel="归一化幅度"
-          />
-        </Panel>
-      </div>
-      <div className="tool-controls">
-        <Panel
-          title="输入参数"
-          icon={<SlidersHorizontal />}
-          reset={() => {
-            f(a.p.fs)
-            size(a.p.n)
-            v(a.tones[0].freq)
-          }}
-        >
-          <Field label="采样频率">
-            <NumberBox
-              label="采样频率"
-              value={fs / 1e6}
-              unit="MHz"
-              min={1e-9}
-              max={1e8}
-              change={(x) => f(x * 1e6)}
-            />
-          </Field>
-          <Field label="采样点数 N">
-            <Select
-              label="采样点数"
-              value={n}
-              items={Array.from(new Set([...countOptions, n, a.p.n]))
-                .sort((a, b) => a - b)
-                .map((n) => [n, num(n)] as [number, string])}
-              change={size}
-            />
-          </Field>
-          <Field label="目标输入频率">
-            <NumberBox
-              label="目标输入频率"
-              min={0}
-              unit="kHz"
-              value={+(target / 1e3).toPrecision(10)}
-              change={(x) => v(x * 1e3)}
-            />
-          </Field>
-          <div className="hint">
-            <Info />
-            点击右上角恢复按钮可读取当前频谱参数。计算结果不会改变原数据的采样率。
-          </div>
-        </Panel>
-      </div>
-    </div>
-  )
+  return samplingPage(a.p.fs, a.p.n, a.tones[0].freq, notify)
 }
-
 function LayoutGrid({ bits }: { bits: number }) {
   const { grid, rows, cols } = useMemo(() => centroid(bits), [bits])
   const [focus, pick] = useState('')

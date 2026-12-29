@@ -1,9 +1,12 @@
 // Statically imported icons keep the offline bundle tree-shakeable.
 import {
+  AlertTriangle,
   BookOpen,
   Check,
   ChevronDown,
   CircleHelp,
+  Copy,
+  Crosshair,
   Download,
   FlaskConical,
   Gauge,
@@ -16,10 +19,13 @@ import {
   Zap,
 } from 'lucide-react'
 export const icons = {
+  AlertTriangle,
   BookOpen,
   Check,
   ChevronDown,
   CircleHelp,
+  Copy,
+  Crosshair,
   Download,
   FlaskConical,
   Gauge,

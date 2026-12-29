@@ -465,3 +465,54 @@ pub fn plot(o : Chart) -> @r.Node {
     div("plot-keys", keys),
   ])
 }
+
+///|
+fn line_data(
+  label : String,
+  data : FixedArray[Double],
+  color~ : String = "",
+) -> Series {
+  { label, y: data, color, }
+}
+
+///|
+/// Render as a child component. A chart owns its resize observer and
+/// pointer state independently of the tool that computes the series.
+fn graph(
+  lines : FixedArray[Series],
+  xLabel : String,
+  yLabel : String,
+  x0~ : Double = 0,
+  x1~ : Double = @double.not_a_number,
+  min~ : Double = @double.not_a_number,
+  max~ : Double = @double.not_a_number,
+  bars~ : Bool = false,
+  points~ : Bool = false,
+  step~ : Bool = false,
+  log~ : Bool = false,
+  integerTicks~ : Bool = false,
+  unit~ : String = "",
+  digits~ : Int32 = 4,
+  selected~ : Int32 = -1,
+  onSelect? : (Int32) -> Unit,
+) -> @r.Node {
+  let chart : Chart = {
+    lines,
+    xLabel,
+    yLabel,
+    x0,
+    x1,
+    min,
+    max,
+    bars,
+    points,
+    step,
+    log,
+    integerTicks,
+    unit,
+    digits,
+    selected,
+    onSelect,
+  }
+  @r.render(plot, chart)
+}

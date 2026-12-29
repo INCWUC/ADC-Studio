@@ -112,4 +112,5 @@ declare module '*/adc-view.mjs' {
     selected: number
     onSelect?: (index: number) => void
   }): Node
+  export function samplingPage(fs: number, n: number, input: number, notify: (s: string) => void): Node
 }

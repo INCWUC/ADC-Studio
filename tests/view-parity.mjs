@@ -107,6 +107,14 @@ async function exercise(url) {
         ticks: await chart.locator('text').allTextContents(),
       }
     }
+    await p.setViewportSize({ width: 1440, height: 920 })
+    await p.mouse.move(0, 0)
+    await field('采样点数').selectOption('1024')
+    await enter('目标输入频率', 6900)
+    await snapshot('sampling-nyquist')
+    await enter('目标输入频率', 612.412)
+    await snapshot('sampling-custom')
+    await download('下载参数')
     return pages
   } finally {
     await p.context().close()
