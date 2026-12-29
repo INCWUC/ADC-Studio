@@ -858,4 +858,13 @@ declare module '*/adc-kernel.mjs' {
   export function drawPDF(items: Graphics, w: number, h: number): string
   export function printPalette(): string[]
   export function screenInk(c: string): string
+
+  type FigureStyle = import('./figure').Style
+  export function printStyle(fs: number, osr: number): FigureStyle
+  export function chartIssue(fs: number, df: number, style: FigureStyle): string
+  export function spectrumFigure(
+    traces: (import('./figure').Trace & { color: string })[],
+    style: FigureStyle,
+    screen: boolean,
+  ): { width: number; height: number; items: Graphics }
 }

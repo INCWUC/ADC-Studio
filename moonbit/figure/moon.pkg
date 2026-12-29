@@ -1,3 +1,6 @@
 import {
+  "incwuc/adc_studio/dsp",
+  "moonbitlang/core/math",
+  "moonbitlang/core/double",
   "incwuc/adc_studio/report",
 }
