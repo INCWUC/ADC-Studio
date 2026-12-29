@@ -465,4 +465,28 @@ declare module '*/adc-view.mjs' {
     send: (rows: Point[], base: number, replace: boolean) => void,
     close: () => void,
   ): Node
+
+  export function benchmarkShortcut(dirty: boolean, dialog: (close: () => void) => Child): Node
+  export function designEditor(p: {
+    spectrum: Point
+    current?: Point
+    replacing: string
+    append: boolean
+    close: () => void
+    remove: () => void
+    save: (d: Point, append: boolean) => void
+  }): Node
+  export function designSummary(p: {
+    point: Point
+    axis: string
+    reference: number
+    count: number
+    median: number
+    label: string
+    view: string
+    factor: number
+    factors: number[]
+    edit: () => void
+    update: (view: import('./benchmark').Benchmark['view'], factor: number) => void
+  }): Node
 }
