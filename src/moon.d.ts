@@ -829,4 +829,21 @@ declare module '*/adc-kernel.mjs' {
     time: number,
     axis: string,
   ): { ids: number[]; time: number; clock: number }
+
+  export function projectReader(
+    header: Uint8Array,
+    size: number,
+  ):
+    | {
+        begin: number
+        modern: boolean
+        allows: (index: number) => boolean
+        take: (kind: string, offset: number, size: number, sum: number, known: boolean) => number
+        empty: () => boolean
+        complete: () => boolean
+      }
+    | undefined
+  export function projectChecksum(bytes: Uint8Array): number
+  export function sameSamples(a: Float64Array, b: Float64Array): boolean
+  export function validTrace(data: Float64Array, ordered: boolean): boolean
 }

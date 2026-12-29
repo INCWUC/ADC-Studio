@@ -548,5 +548,35 @@ for (const name of ['ViVA_DOUT_EOC.vcsv', 'ViVA_Differential.csv', 'Spectre_12bi
   }
   same('PVT column remap', old.remap(reordered, capture), now.remap(reordered, capture))
 }
+{
+  for (const n of [64, 128, 694, 695, 4096, 65536]) {
+    const source = {
+      name: '本地.csv',
+      params: { ...old.defaults, n },
+      samples: Float64Array.from({ length: n }, (_, i) => (i % 43 === 0 ? -0 : Math.sin(i))),
+      times: Float64Array.from({ length: n }, (_, i) => i / 1e7),
+    }
+    const file = new File(['data'], 'local.csv')
+    source.localFile = file
+    const s = {
+      sources: [source, { ...source, alias: 'copy' }],
+      active: 0,
+      page: 'fft',
+      options: old.defaultDensity,
+      tools: {},
+    }
+    const a = old.encodeProject(s),
+      b = now.encodeProject(s)
+    same('ADCP archive bytes', new Uint8Array(await a.arrayBuffer()), new Uint8Array(await b.arrayBuffer()))
+    const recovered = await now.decodeProject(a)
+    assert.equal(recovered.sources[0].localFile, recovered.sources[1].localFile)
+    assert.equal(recovered.sources[0].samples, recovered.sources[1].samples)
+    const legacy = await old.decodeProject(b)
+    for (const k of ['samples', 'times']) {
+      same('ADCP Float64 round-trip', legacy.sources[0][k], recovered.sources[0][k])
+      assert.deepEqual(recovered.sources[0][k], source[k])
+    }
+  }
+}
 console.log('Reference commit:', baseline)
 console.table(results)

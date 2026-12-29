@@ -1,4 +1,4 @@
-import { adler32 } from '../scripts/codec.mjs'
+import { projectChecksum, projectReader, sameSamples, validTrace } from '../_build/adc-kernel.mjs'
 import { makeDemo, valid, winTypes, type Source, type Params } from './dsp'
 import { maxSamples } from './data'
 import { modeNames, samplingNames, type CaptureRecord } from './capture'
@@ -21,7 +21,7 @@ export type Snapshot = {
   template?: Plan
   compact?: true
 }
-const checksum = (v: Float64Array) => adler32(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))
+const checksum = (v: Float64Array) => projectChecksum(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))
 const signature = 'ADCP06\r\n'
 const limit = 8 * 1024 * 1024
 // These generators belong to the demo1 format. A new sequence needs a new ID.
@@ -33,8 +33,7 @@ function matchingDemo(s: Source) {
     if (example.name !== s.name) continue
     // Older projects store whole arrays. The name is only a candidate hint.
     const original = example.samples
-    if (s.samples.length === original.length && s.samples.every((x, i) => Object.is(x, original[i])))
-      return id
+    if (sameSamples(s.samples, original)) return id
   }
 }
 function check(ok: unknown): asserts ok {
@@ -250,52 +249,42 @@ function validateTools(tools: Record<string, unknown>) {
 }
 export async function decodeProject(file: Blob): Promise<Snapshot> {
   const head = await file.slice(0, 12).arrayBuffer()
-  const magic = new TextDecoder().decode(head.slice(0, 8))
-  check(head.byteLength === 12 && (magic === signature || magic === 'ADCP04\r\n'))
-  const size = new DataView(head).getUint32(8, true)
-  check(size > 0 && size <= limit && file.size >= 12 + size)
-  let offset = 12 + size,
-    entries = 0
+  const reader = projectReader(new Uint8Array(head), file.size)
+  check(reader)
   const pending: { chunk: Blob; arr: Float64Array; sum?: number }[] = []
   const parts: (File | Float64Array)[] = []
   const demos = new Map<number, Float64Array>()
-  const s: Snapshot = JSON.parse(await file.slice(12, offset).text(), (key, v) => {
+  const s: Snapshot = JSON.parse(await file.slice(12, reader.begin).text(), (key, v) => {
     check(!['__proto__', 'prototype', 'constructor'].includes(key))
     if (!v?.adcBlock) return v
     if (v.adcBlock === 'nan') return NaN
     if (v.adcBlock === 'demo1') {
-      check(magic === signature && Number.isInteger(v.id) && v.id >= 0 && v.id < demoV1.length)
+      check(reader.modern && Number.isInteger(v.id) && v.id >= 0 && v.id < demoV1.length)
       if (!demos.has(v.id)) demos.set(v.id, demoV1[v.id]().samples)
       return demos.get(v.id)
     }
     if (v.adcBlock === 'ref') {
-      check(magic === signature && Number.isSafeInteger(v.index) && v.index >= 0 && v.index < parts.length)
+      check(Number.isSafeInteger(v.index) && reader.allows(v.index))
       return parts[v.index]
     }
-    check(
-      ++entries <= 10000 &&
-        Number.isSafeInteger(v.size) &&
-        v.size >= 0 &&
-        v.offset === offset - 12 - size &&
-        offset + v.size <= file.size,
-    )
+    check(typeof v.adcBlock === 'string' && Number.isSafeInteger(v.size) && Number.isSafeInteger(v.offset))
+    if (v.adcBlock === 'f64') check(v.sum === undefined || Number.isInteger(v.sum))
+    const offset = reader.take(v.adcBlock, v.offset, v.size, v.sum ?? 0, v.sum !== undefined)
+    check(offset >= 0)
     const chunk = file.slice(offset, offset + v.size)
-    offset += v.size
     if (v.adcBlock === 'file') {
       check(typeof v.name === 'string' && v.name.length <= 1024)
       const file = new File([chunk], v.name)
       parts.push(file)
       return file
     }
-    check(v.adcBlock === 'f64' && v.size % 8 === 0 && v.size <= maxSamples * 8 && pending.length < 30)
-    check(v.sum === undefined || (Number.isInteger(v.sum) && v.sum >= 0 && v.sum <= 0xffffffff))
     const arr = new Float64Array(v.size / 8)
     parts.push(arr)
     pending.push({ chunk, arr, sum: v.sum })
     return arr
   })
   check(
-    offset === file.size &&
+    reader.complete() &&
       s &&
       Array.isArray(s.sources) &&
       s.sources.length <= 11 &&
@@ -324,7 +313,7 @@ export async function decodeProject(file: Blob): Promise<Snapshot> {
     ) && Number.isFinite(o.center),
   )
   if (s.template) {
-    check(!s.sources.length && !entries && !demos.size && !s.tools['pvt-data'])
+    check(!s.sources.length && reader.empty() && !demos.size && !s.tools['pvt-data'])
     validateParams(s.template.params)
     validateCapture(s.template.capture)
   } else check(Number.isInteger(s.active) && !!s.sources[s.active])
@@ -382,9 +371,9 @@ export async function decodeProject(file: Blob): Promise<Snapshot> {
       throw Error('工程的采样值或时间轴校验失败，文件可能损坏。请使用其他副本。')
   }
   for (const src of s.sources) {
-    check(src.samples.every(Number.isFinite))
+    check(validTrace(src.samples, false))
     const t = src.times
-    if (t) check(t.every((v, i) => Number.isFinite(v) && (!i || v > t[i - 1])))
+    if (t) check(validTrace(t, true))
   }
   return s
 }
