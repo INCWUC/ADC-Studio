@@ -245,6 +245,16 @@ function corners(api) {
   return {
     rows,
     grades: rows.map((r) => api.grade(r, limits)),
+    table: api.batchTable(
+      [
+        ...rows,
+        { ...rows[0], name: 'tie.csv', index: rows.length },
+        { index: rows.length + 1, name: 'failed', process: '', error: 'invalid' },
+      ],
+      limits,
+      { params: { ...api.defaults, n: 4096, frames: 1 } },
+    ),
+    noPlan: api.batchTable(rows, limits),
     summary: ['sndr', 'sfdr', 'enob'].map((k) => api.statistics(rows, k)),
   }
 }

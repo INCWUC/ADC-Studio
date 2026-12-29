@@ -251,75 +251,23 @@ export function statistics(rows: BatchRow[], key: Kpi) {
   const { index, ...result } = engine.statistics(rows.map((row) => row.result?.[key] ?? NaN))
   return { ...result, worst: rows[index] }
 }
+// Keep absent cells out of the project manifest. Normalize only the rows
+// crossing the numeric ABI, where a missing double is represented by NaN.
+export function conditionRows(rows: BatchRow[]) {
+  return rows.map((r) => ({
+    ...r,
+    problem: r.error ?? '',
+    run: r.run ?? '',
+    temp: r.temp ?? NaN,
+    vdd: r.vdd ?? NaN,
+    result: r.result
+      ? { ...r.result, acquisition: r.result.method, unstable: !!r.result.unstable, clip: r.result.clip ?? 0 }
+      : undefined,
+  }))
+}
 export function batchTable(rows: BatchRow[], limits: Limits, plan?: Plan) {
   const p = plan?.params
-  const keys: Kpi[] = ['sndr', 'sfdr', 'enob']
-  const minima = keys.map((k) => statistics(rows, k).min)
-  return [
-    [
-      '文件',
-      '工艺角',
-      'VDD (V)',
-      '温度 (°C)',
-      'MC',
-      '判定',
-      'SNDR (dB)',
-      'SFDR (dBc)',
-      'ENOB (bit)',
-      'SNR (dB)',
-      'THD (dBc)',
-      '输入频率 (Hz)',
-      '基波 (dBFS)',
-      '采样率 (Hz)',
-      'FFT 点数',
-      '窗函数',
-      'OSR',
-      '段数',
-      '起点',
-      '信号',
-      '取样方式',
-      '诊断 / 失败原因',
-      'SNDR 下限',
-      'SFDR 下限',
-      'ENOB 下限',
-      '最低指标',
-    ],
-    ...rows.map((r) => {
-      const v = r.result
-      const worst = keys
-        .filter((k, i) => v?.[k] === minima[i])
-        .join(' / ')
-        .toUpperCase()
-      return [
-        r.name,
-        r.process,
-        r.vdd,
-        r.temp,
-        r.run,
-        grade(r, limits),
-        v?.sndr,
-        v?.sfdr,
-        v?.enob,
-        v?.snr,
-        v?.thd,
-        v?.fin,
-        v?.level,
-        v?.fs,
-        p?.n,
-        p?.win,
-        p?.osr,
-        p?.frames ?? 1,
-        p?.start,
-        v?.signal,
-        v?.method,
-        r.error || v?.notes,
-        limits.sndr,
-        limits.sfdr,
-        limits.enob,
-        worst,
-      ].map((x) => (typeof x === 'number' && !Number.isFinite(x) ? undefined : x))
-    }),
-  ]
+  return engine.batchTable(conditionRows(rows), limits, p ? { ...p, frames: p.frames ?? 1 } : undefined)
 }
 export type Job =
   | { type: 'fir'; input: FirInput }
