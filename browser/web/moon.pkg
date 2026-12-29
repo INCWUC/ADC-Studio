@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/double",
   "incwuc/adc_studio/report",
   "incwuc/adc_studio/session",
   "incwuc/adc_studio/mat",

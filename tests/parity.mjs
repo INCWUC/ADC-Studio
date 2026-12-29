@@ -521,5 +521,32 @@ for (const shared of [false, true]) {
 }
 for (const value of [undefined, null, '10e6'])
   for (const fn of ['metric', 'hz', 'short']) same('Missing values', old[fn](value), now[fn](value))
+for (const process of ['TT', 'SLOW', 'FF', 'TYP', 'UNKNOWN', 'OFFSET'])
+  for (const mv of ['1P8V', '1.80V', '1800mV', 'VDD0P982V'])
+    for (const t of ['-40°C', '+25.5C', '27C', '125p4C'])
+      for (const seed of ['MC_0007', 'Run=003', 'Seed-100', 'MONTECARLO09', 'MC3XX']) {
+        const file = [process, mv, t, seed].join('_') + '.vcsv'
+        same('PVT filename fields', old.corner(file), now.corner(file))
+      }
+same('Delay tutorial', old.delayExample(), now.delayExample())
+const oldBatch = old.pvtExamples()
+const newBatch = now.pvtExamples()
+for (let j = 0; j < oldBatch.length; j++) {
+  same('PVT tutorial files', oldBatch[j].name, newBatch[j].name)
+  same('PVT tutorial files', await oldBatch[j].text(), await newBatch[j].text())
+}
+for (const name of ['ViVA_DOUT_EOC.vcsv', 'ViVA_Differential.csv', 'Spectre_12bit.csv']) {
+  const raw = now.parseWaveText(readFileSync('examples/' + name, 'utf8'))
+  const info = now.describe(raw, now.defaults)
+  const capture = now.extract(raw, info, info.initial, now.defaults).source.capture
+  const reordered = {
+    ...info,
+    channels: info.channels
+      .slice()
+      .reverse()
+      .map((ch, id) => ({ ...ch, id })),
+  }
+  same('PVT column remap', old.remap(reordered, capture), now.remap(reordered, capture))
+}
 console.log('Reference commit:', baseline)
 console.table(results)

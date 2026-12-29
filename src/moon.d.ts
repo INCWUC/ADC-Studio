@@ -817,4 +817,16 @@ declare module '*/adc-kernel.mjs' {
     rail: number
     error: string
   }
+
+  export function corner(s: string): { process: string; vdd: number; temp: number; run: string }
+  export function delayExample(): string
+  export function pvtExamples(): { name: string; text: string }[]
+  export function remap(
+    channels: import('./capture').Channel[],
+    names: string[],
+    edge: boolean,
+    clock: string,
+    time: number,
+    axis: string,
+  ): { ids: number[]; time: number; clock: number }
 }

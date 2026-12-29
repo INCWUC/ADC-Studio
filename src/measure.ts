@@ -1,6 +1,6 @@
 import * as engine from '../_build/adc-kernel.mjs'
 import { scopeChannels, type Lane } from './scope'
-import { type Source, type Params, analyze, type Analysis, normal, tau, hz, valid } from './dsp'
+import { type Source, type Params, analyze, type Analysis, hz, valid } from './dsp'
 import {
   describe,
   extract,
@@ -162,75 +162,37 @@ export function sweepDelay(
 export type DelayResult = ReturnType<typeof sweepDelay>
 
 // Staggered bit transitions model a bus settling after EOC. This is a synthetic fixture.
-export function delayExample() {
-  const lines = ['time_ns,EOC,DOUT<11:0>']
-  const code = (i: number) => Math.floor(2048 * (1 + 0.95 * Math.sin((tau * 83 * i) / 1024)))
-  for (let i = 0; i < 1024; i++) {
-    const v = code(i),
-      old = code(i - 1)
-    for (const [t, level, mask] of [
-      [0, 0, 0],
-      [9, 0, 15],
-      [11, 1, 63],
-      [14, 1, 255],
-      [18, 1, 1023],
-      [22, 1, 4095],
-      [45, 1, 4095],
-      [47, 0, 4095],
-      [99, 0, 4095],
-    ]) {
-      lines.push([100 * i + t, level, (v & mask) | (old & ~mask)].join(','))
-    }
-  }
-  return lines.join('\n')
-}
+export const delayExample = engine.delayExample
 export function corner(name: string) {
-  const s = name.replace(/\.[^.]+$/, '').toUpperCase()
-  const process = s.match(/(?:^|[^A-Z0-9])(TT|FF|SS|FS|SF|TYP|SLOW|FAST)(?=$|[^A-Z0-9])/i)?.[1] ?? ''
-  const voltage = s.match(/(?:^|[^0-9])(\d+(?:[P.]\d+)?)(M?V)(?=$|[^A-Z0-9])/i)
-  const vdd = voltage ? Number(voltage[1].replace('P', '.')) / (voltage[2] === 'MV' ? 1000 : 1) : undefined
-  const temp = s.match(/(?:^|[^0-9.])([+-]?\d+(?:[P.]\d+)?)°?C(?=$|[^A-Z0-9])/i)?.[1]
-  const run = s.match(/(?:^|[^A-Z0-9])(?:MC|MONTECARLO|RUN|SEED)[_=-]?(\d+)(?=$|[^A-Z0-9])/i)?.[1]
-  return { process, vdd, temp: temp ? Number(temp.replace('P', '.')) : undefined, run }
+  const { process, vdd, temp, run } = engine.corner(name)
+  return {
+    process,
+    vdd: Number.isFinite(vdd) ? vdd : undefined,
+    temp: Number.isFinite(temp) ? temp : undefined,
+    run: run || undefined,
+  }
 }
 export function pvtExamples() {
-  const rng = normal(320)
-  return ['TT_1.8V_27C', 'SS_1.62V_125C', 'FF_1.98V_-40C', 'FS_1.8V_27C', 'SF_1.8V_27C'].map((name, k) => {
-    const lines = ['time_ns,DOUT<11:0>']
-    for (let i = 0; i < 4096; i++) {
-      const x = (tau * 251 * i) / 4096
-      lines.push(
-        i * 100 +
-          ',' +
-          Math.floor(
-            2048 *
-              (1 +
-                0.94 * Math.sin(x) +
-                [0.00006, 0.00052, 0.00019, 0.00012, 0.00013][k] * rng() +
-                [0.00006, 0.00046, 0.00013, 0.00009, 0.00024][k] * Math.sin(2 * x)),
-          ),
-      )
-    }
-    return new File([lines.join('\n')], name + '.csv', { type: 'text/csv' })
-  })
+  return engine.pvtExamples().map(({ name, text }) => new File([text], name, { type: 'text/csv' }))
 }
 export function remap(info: FileInfo, c: CaptureRecord): CaptureSettings {
-  const find = (name?: string) => {
-    const match = info.channels.filter((ch) => ch.name === name)
-    if (match.length !== 1) throw Error('找不到唯一的信号列 ' + name + '，请核对表头。')
-    return match[0].id
-  }
-  const s = { ...c.settings },
-    ids = c.channels.map(find)
+  const s = { ...c.settings }
+  const { ids, time, clock } = engine.remap(
+    info.channels,
+    c.channels,
+    s.sampling === 'edge',
+    c.clock ?? 'undefined',
+    s.time,
+    c.timeColumn ?? 'undefined',
+  )
   s.index = ids[0]
+  s.time = time
   if (s.mode === 'bits') {
     s.mapping = ids
     s.msb = true
   }
   if (s.mode === 'diff') s.minus = ids[1]
-  if (s.sampling === 'edge') s.clock = find(c.clock)
-  if (s.time >= 0) s.time = find(c.timeColumn)
-  if (s.time === -2 && ids.some((i) => info.channels[i].axis < 0)) throw Error('缺少原始时间轴。')
+  if (s.sampling === 'edge') s.clock = clock
   return s
 }
 export type BatchOptions = { params: Params; template?: Plan; automatic: boolean }
