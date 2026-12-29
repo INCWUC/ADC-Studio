@@ -373,4 +373,17 @@ declare module '*/adc-kernel.mjs' {
     a: SarNetwork,
     n: number,
   ): undefined | { samples: Float64Array<ArrayBuffer>; residual: Float64Array<ArrayBuffer> }
+
+  type Records = import('./sarFit').Records
+  export function sarRecords(a: SarNetwork, n: number, sine: boolean): Records | undefined
+  export function packDecisions(
+    a: SarNetwork,
+    columns: Float64Array[],
+    vin: Float64Array,
+    withInput: boolean,
+    name: string,
+  ): Records
+  export function calibrate(a: SarNetwork, r: Records, onlyLs: boolean): Coeff | undefined
+  export function reconstructed(a: SarNetwork, r: Records, c: Coeff): Float64Array<ArrayBuffer>
+  export function errorRms(r: Records, c: Coeff): number
 }

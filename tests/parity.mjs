@@ -183,5 +183,21 @@ for (const bits of [4, 8, 10, 14])
     }
 for (let i = 0; i < 64; i++)
   same('yield records', old.yieldRow(old.defaultSar(), i), now.yieldRow(now.defaultSar(), i), 1e-10, 1e-12)
+for (const fit of ['ls', 'lms', 'gain', 'manual']) {
+  const c = { ...old.defaultSar(), fit }
+  const a = old.buildSar(c),
+    b = now.buildSar(c)
+  const table = (name) => readFileSync('examples/SAR/SAR_' + name + '.csv', 'utf8')
+  const trainA = old.recordsFromFile(old.parseWaveText(table('train')), a)
+  const trainB = now.recordsFromFile(now.parseWaveText(table('train')), b)
+  const testA = old.recordsFromFile(old.parseWaveText(table('test')), a, false)
+  const testB = now.recordsFromFile(now.parseWaveText(table('test')), b, false)
+  same('training records', trainA, trainB)
+  same('test records', testA, testB)
+  const ca = old.calibrate(a, trainA),
+    cb = now.calibrate(b, trainB)
+  same('calibration weights', ca, cb, 1e-10, 1e-12)
+  same('validation codes', old.evaluateFit(a, testA, ca).after.x, now.evaluateFit(b, testB, cb).after.x)
+}
 console.log('Reference commit:', baseline)
 console.table(results)
