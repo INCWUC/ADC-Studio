@@ -1,4 +1,5 @@
-import { clamp, dbp, tau, amp, normal, defaults, type Source, offsetCode } from './dsp'
+import * as kernel from '../_build/adc-kernel.mjs'
+import { clamp, dbp, tau, amp, normal, defaults, type Source } from './dsp'
 
 export function coherent(fs: number, n: number, target: number) {
   const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
@@ -44,26 +45,14 @@ export function settling(fs: number, bits: number, allocation: number) {
   return { duration, tauMax, bandwidth: 1 / (tau * tauMax) }
 }
 export function histogram(samples: Float64Array, bits: number) {
-  const n = 2 ** bits,
-    counts = new Float64Array(n)
-  for (const v of samples) counts[offsetCode(v, bits)]++
-  return counts
+  const count = kernel.histogram(samples, bits)
+  if (!count) throw Error('静态分析支持 1 到 16 位。')
+  return count
 }
 export function staticDNL(counts: Float64Array) {
-  // Interior codes only. INL is evaluated at code transitions.
-  const size = counts.length - 2
-  let total = 0
-  for (let i = 1; i <= size; i++) total += counts[i]
-  const mean = total / size,
-    dnl = new Float64Array(size),
-    inl = new Float64Array(size + 1)
-  let missing = 0
-  for (let i = 0; i < size; i++) {
-    dnl[i] = mean ? counts[i + 1] / mean - 1 : 0
-    inl[i + 1] = inl[i] + dnl[i]
-    if (!counts[i + 1]) missing++
-  }
-  return { dnl, inl, mean, missing }
+  const result = kernel.staticDNL(counts)
+  if (!result) throw Error('内部码不能为空')
+  return result
 }
 export function sar(bits: number, value: number) {
   const size = 2 ** bits

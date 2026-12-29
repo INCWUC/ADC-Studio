@@ -78,5 +78,23 @@ for (const win of old.winTypes)
       }
     }
   }
+for (const mode of [0, 1, 2]) same('demo1 samples', old.makeDemo(mode).samples, now.makeDemo(mode).samples)
+for (const bits of [2, 6, 10, 16])
+  for (const mode of ['dc', 'ramp', 'sine'])
+    for (const fit of ['end', 'best']) {
+      const o = { ...old.defaultDensity, bits, mode, fit, known: true }
+      const a = old.exampleCounts(o),
+        b = now.exampleCounts(o)
+      same('histograms', a, b)
+      if (bits === 6) {
+        a[3] = b[3] = 0
+        a[0] = b[0] = 0
+      }
+      const prev = old.density(a, o),
+        cur = now.density(b, o)
+      for (const key of Object.keys(prev))
+        if (key !== 'grade') same('static linearity', prev[key], cur[key], 1e-10, 1e-12)
+      for (const n of [-1, 0, 1, NaN]) assert.equal(prev.grade(n, 1), cur.grade(n, 1))
+    }
 console.log('Reference commit:', baseline)
 console.table(results)

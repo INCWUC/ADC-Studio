@@ -87,3 +87,46 @@ pub fn analyze_spectrum(
   }
   @dsp.analyze(x, config)
 }
+
+///|
+#export_name("normal")
+pub fn normal(seed : Int32) -> () -> Double {
+  @dsp.normal(seed)
+}
+
+///|
+#export_name("demoValues")
+pub fn demo_values(mode : Int32) -> FixedArray[Double] {
+  @dsp.demo_samples(mode)
+}
+
+///|
+#export_name("histogram")
+pub fn histogram(
+  samples : FixedArray[Double],
+  bits : Int32,
+) -> FixedArray[Double]? {
+  @linearity.histogram(samples, bits)
+}
+
+///|
+#export_name("staticDNL")
+pub fn interior(counts : FixedArray[Double]) -> @linearity.Interior? {
+  @linearity.interior(counts)
+}
+
+///|
+#export_name("exampleCounts")
+pub fn example_counts(bits : Int32, mode : String) -> FixedArray[Double]? {
+  @linearity.example_counts(bits, mode)
+}
+
+///|
+#export_name("measureDensity")
+pub fn measure_density(
+  counts : FixedArray[Double],
+  o : @linearity.Options,
+  valid : Bool,
+) -> @linearity.Density? {
+  @linearity.measure(counts, o, valid)
+}

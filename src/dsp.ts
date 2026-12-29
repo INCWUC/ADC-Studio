@@ -1,5 +1,7 @@
 import {
   dbp,
+  normal as noiseSource,
+  demoValues,
   amp,
   offsetCode,
   planFft as transformFor,
@@ -70,16 +72,7 @@ export function capturedRate(s: Source) {
 export const clamp = (n: number, l: number, h: number) => Math.min(h, Math.max(l, n))
 export const pow2floor = (n: number) => 2 ** Math.floor(Math.log2(n))
 export const tau = 2 * Math.PI
-export function normal(seed = 3141592) {
-  let x = seed | 0
-  function u() {
-    x ^= x << 13
-    x ^= x >>> 17
-    x ^= x << 5
-    return ((x >>> 0) + 0.5) / 4294967296
-  }
-  return () => Math.sqrt(-2 * Math.log(u())) * Math.cos(tau * u())
-}
+export const normal = (seed = 3141592) => noiseSource(seed | 0)
 export function metric(x: number, d = 2) {
   if (!Number.isFinite(x)) return '—'
   const value = x.toFixed(d)
@@ -99,30 +92,6 @@ export function hz(f: number, d = 3) {
       : magnitude >= 1e3
         ? short(f / 1e3, d) + ' kHz'
         : short(f, d) + ' Hz'
-}
-function demoValues(mode: number) {
-  const samples = new Float64Array(262144),
-    rng = normal(71 + mode)
-  const bin = mode === 1 ? 603 : mode === 2 ? 10513 : 5711
-  let prev = 0,
-    older = 0
-  for (let i = 0; i < samples.length; i++) {
-    const x = (tau * bin * i) / 65536
-    const r = rng()
-    let y =
-      amp(-1.05) * Math.sin(x) +
-      amp(-84.2) * Math.sin(2 * x + 0.4) +
-      amp(-79.35) * Math.cos(x * 3) +
-      amp(-93.4) * Math.cos(x * 4) +
-      amp(-88.3) * Math.sin(5 * x)
-    if (mode === 1) y += 0.0011 * (r - 2 * prev + older) + r * 1.8e-5
-    else if (mode === 2) y += 0.00054 * r + 0.00033 * Math.sin(2 * x)
-    else y += 0.000039 * r + 0.000026 * (r - prev) + 0.000012 * (r - 2 * prev + older)
-    samples[i] = y
-    older = prev
-    prev = r
-  }
-  return samples
 }
 export function makeDemo(mode = 0): Source {
   const fs = mode === 1 ? 32e6 : 10e6

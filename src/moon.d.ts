@@ -63,4 +63,53 @@ declare module '*/adc-kernel.mjs' {
         offset_bins: number
         reason: string
       }
+
+  export function demoValues(mode: number): Float64Array<ArrayBuffer>
+  export function normal(seed: number): () => number
+
+  export function histogram(samples: Float64Array, bits: number): Float64Array<ArrayBuffer> | undefined
+  export function staticDNL(
+    counts: Float64Array,
+  ):
+    | { dnl: Float64Array<ArrayBuffer>; inl: Float64Array<ArrayBuffer>; mean: number; missing: number }
+    | undefined
+  export function exampleCounts(bits: number, mode: string): Float64Array<ArrayBuffer> | undefined
+  export function measureDensity(
+    count: Float64Array,
+    o: import('./density').DensityOptions,
+    valid: boolean,
+  ):
+    | undefined
+    | {
+        count: Float64Array<ArrayBufferLike>
+        percent: Float64Array<ArrayBuffer>
+        transition: Float64Array<ArrayBuffer>
+        inl: Float64Array<ArrayBuffer>
+        dnl: Float64Array<ArrayBuffer>
+        expected: Float64Array<ArrayBuffer>
+        first: number
+        last: number
+        lo: number
+        hi: number
+        total: number
+        full: boolean
+        lsb: number
+        mean: number
+        sigma: number
+        empty: number[]
+        suspect: number[]
+        wide: number[]
+        dMin: number
+        dMax: number
+        iMin: number
+        iMax: number
+        dPeak: number
+        iPeak: number
+        offset: number
+        gain: number
+        minExpected: number
+        qualified: boolean
+        grade: (x: number, limit: number) => '需复核' | '未达标' | '达标'
+        status: string
+      }
 }
