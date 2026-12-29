@@ -276,4 +276,101 @@ declare module '*/adc-kernel.mjs' {
     approx: boolean
   }
   export function previewEnvelope(w: Signal, begin: number, end: number): { time: number[]; value: number[] }
+
+  type SarConfig = import('./sarCore').SarConfig
+  type Coeff = import('./sarCore').Coeff
+  type SarNetwork = {
+    c: SarConfig
+    M: number
+    n: number
+    group: number[]
+    units: number[]
+    p: {
+      caps: number[]
+      dummy: number
+      bridges: number[]
+      inv: number[][]
+      mat: number[][]
+      weights: number[]
+      total: number
+    }
+    m: {
+      caps: number[]
+      dummy: number
+      bridges: number[]
+      inv: number[][]
+      mat: number[][]
+      weights: number[]
+      total: number
+    }
+    actual: number[]
+    area: number
+    decay: number
+    shift: number[]
+  }
+  export function buildSar(config: SarConfig, seed: number): Omit<SarNetwork, 'M'> | undefined
+  export function defaultSar(): SarConfig
+  export function presetWeights(bits: number, extra: number): number[]
+  export function quantize(v: number, levels: number): number
+  export function convertSar(
+    a: SarNetwork,
+    x: number,
+    keep: boolean,
+    log: ((v: import('./sarCore').Step) => void) | undefined,
+    noisy: boolean,
+    noise: (() => number) | undefined,
+  ): {
+    mask: number
+    word: number
+    code: number
+    dac: number
+    residual: number
+  }
+  export function reconstruct(mask: number, c: Coeff): number
+  export function transferSar(
+    a: SarNetwork,
+    c: Coeff,
+  ):
+    | undefined
+    | {
+        width: Float64Array<ArrayBuffer>
+        dnl: Float64Array<ArrayBuffer>
+        inl: Float64Array<ArrayBuffer>
+        missing: number
+        dPeak: number
+        iPeak: number
+        reversals: number
+      }
+  export function redundancy(a: SarNetwork): {
+    rows: {
+      nominal: number
+      overlap: number
+      tail: number
+      step: number
+      early: number
+      late: number
+      bound: number
+      margin: number
+      required: number
+    }[]
+    integer: boolean
+    gaps: number[]
+  }
+  export function yieldRow(
+    c: SarConfig,
+    i: number,
+  ):
+    | undefined
+    | {
+        seed: number
+        dnl: number
+        inl: number
+        missing: number
+        reversals: number
+        pass: boolean
+      }
+  export function sarStream(
+    a: SarNetwork,
+    n: number,
+  ): undefined | { samples: Float64Array<ArrayBuffer>; residual: Float64Array<ArrayBuffer> }
 }

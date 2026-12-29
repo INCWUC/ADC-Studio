@@ -154,5 +154,34 @@ for (const { name } of now.examples) {
   }
   same('Cadence records', measure(old), measure(now), 1e-13, 1e-13)
 }
+same('SAR defaults', old.defaultSar(), now.defaultSar())
+for (const bits of [4, 8, 10, 14])
+  for (const extra of [0, 2, 4])
+    for (const sections of [1, 2, 3]) {
+      const init = old.defaultSar()
+      const c = {
+        ...init,
+        ...old.replaceWeights(bits, old.presetWeights(bits, extra)),
+        sections,
+        centered: extra === 2,
+        top: 0.3,
+        bridgePar: 0.12,
+        offset: 0.21,
+      }
+      const a = old.buildSar(c),
+        b = now.buildSar(c)
+      same('CDAC', a, b, 1e-12, 1e-12)
+      same('transfer curves', old.transferSar(a), now.transferSar(b), 1e-9, 1e-12)
+      same('timing budgets', old.redundancy(a), now.redundancy(b), 1e-10, 1e-12)
+      for (let i = 0; i < 32; i++) {
+        const x = ((i + 0.5) * a.M) / 32
+        const sa = [],
+          sb = []
+        same('SAR decisions', old.convertSar(a, x, sa), now.convertSar(b, x, sb))
+        same('SAR steps', sa, sb, 1e-12, 1e-12)
+      }
+    }
+for (let i = 0; i < 64; i++)
+  same('yield records', old.yieldRow(old.defaultSar(), i), now.yieldRow(now.defaultSar(), i), 1e-10, 1e-12)
 console.log('Reference commit:', baseline)
 console.table(results)
