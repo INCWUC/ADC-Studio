@@ -1,4 +1,5 @@
 import {
+  "incwuc/adc_studio/netlist",
   "moonbitlang/core/double",
   "incwuc/adc_studio/report",
   "incwuc/adc_studio/session",

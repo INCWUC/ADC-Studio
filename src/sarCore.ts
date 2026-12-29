@@ -118,37 +118,7 @@ export function buildSar(config: SarConfig, seed = config.seed) {
   return { ...network, M: 2 ** config.bits }
 }
 export type Network = ReturnType<typeof buildSar>
-export function spectreSar(a: Network) {
-  const { c, group, p, m } = a
-  const pins = Array.from({ length: a.n }, (_, i) => 'p' + (i + 1) + ' n' + (i + 1)).join(' ')
-  const lines = [
-    'simulator lang=spectre',
-    '// ADC Studio - drive the bottom ports and add external switches and sampling.',
-    '// Decision order D1 ... D' + a.n + '; all C in fF. P/N mismatch seed ' + c.seed,
-    'subckt sar_cdac (tp tn ' + pins + ' vss)',
-  ]
-  for (const [side, d] of [
-    ['p', p],
-    ['n', m],
-  ] as const) {
-    const top = (k: number) => (k ? side + 'x' + k : 't' + side)
-    const cap = (id: string, x: string, y: string, v: number) => {
-      if (v > 0) lines.push('C' + side + id + ' (' + x + ' ' + y + ') capacitor c=' + v.toPrecision(12) + 'f')
-    }
-    d.caps.forEach((v, i) => {
-      const pin = side + (i + 1)
-      cap('b' + i, top(group[i]), pin, v)
-      cap('bp' + i, pin, 'vss', (v * c.bottom) / 100)
-    })
-    cap('d', top(c.sections - 1), 'vss', d.dummy)
-    cap('t', top(0), 'vss', c.top)
-    d.bridges.forEach((v, k) => {
-      cap('br' + k, top(k), top(k + 1), v)
-      cap('x' + k, top(k + 1), 'vss', c.bridgePar)
-    })
-  }
-  return lines.concat('ends sar_cdac').join('\n')
-}
+export const spectreSar = sar.spectreSar
 export type Step = {
   noise: number
   trial: number

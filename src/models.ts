@@ -38,29 +38,9 @@ export function capArray(
     adjust?.percent ?? 0,
   )
   if (!array) throw Error('请检查 CDAC 参数')
-  const { physical, topN, lsb, transfer, step, inl, dnl, sum, total, dmy, bridge } = array
-  const parts = physical.map((C, i) => ({
-    label: i < topN ? 'B' + i : 'T' + (i - topN),
-    C,
-    node: i < lsb ? 'lo' : 'top',
-  }))
-  const net = [
-    'simulator lang=spectre',
-    '// Capacitive DAC core. Externally drive bottom-plate pins B/T.',
-    'subckt adc_cdac (top ' + parts.map((p) => p.label).join(' ') + ' vss)',
-    ...parts.map(
-      (p) => 'C' + p.label + ' (' + p.node + ' ' + p.label + ') capacitor c=' + p.C.toPrecision(10) + 'f',
-    ),
-    'Cd (' + (lsb ? 'lo' : 'top') + ' vss) capacitor c=' + dmy.toPrecision(10) + 'f',
-    ...(lsb ? ['Cbridge (top lo) capacitor c=' + bridge.toPrecision(10) + 'f'] : []),
-    ...(parasitic
-      ? [
-          'Cp (top vss) capacitor c=' + parasitic + 'f',
-          ...(lsb ? ['Cpl (lo vss) capacitor c=' + parasitic + 'f'] : []),
-        ]
-      : []),
-    'ends adc_cdac',
-  ].join('\n')
+  const { transfer, step, inl, dnl, sum, total, dmy, bridge } = array
+  const { net, parts: raw } = kernel.cdacNetlist(array, parasitic)
+  const parts = raw.map(({ label, node, capacitance: C }) => ({ label, C, node }))
   return { parts, transfer, step, inl, dnl, sum, total, dmy, bridge, net }
 }
 

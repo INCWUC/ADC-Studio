@@ -846,4 +846,10 @@ declare module '*/adc-kernel.mjs' {
   export function projectChecksum(bytes: Uint8Array): number
   export function sameSamples(a: Float64Array, b: Float64Array): boolean
   export function validTrace(data: Float64Array, ordered: boolean): boolean
+
+  export function cdacNetlist(
+    a: NonNullable<ReturnType<typeof capArray>>,
+    parasitic: number,
+  ): { net: string; parts: { label: string; capacitance: number; node: string }[] }
+  export function spectreSar(a: SarNetwork): string
 }

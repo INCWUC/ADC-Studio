@@ -85,3 +85,7 @@ pub extern "js" fn significant(value : Double, digits : Int32) -> Double =
 ///|
 pub extern "js" fn scientific(value : Double, digits : Int32) -> String =
   #| (x,n) => x.toExponential(n)
+
+///|
+pub extern "js" fn precision(value : Double, digits : Int32) -> String =
+  #| (x,n) => x.toPrecision(n)

@@ -578,5 +578,10 @@ for (const name of ['ViVA_DOUT_EOC.vcsv', 'ViVA_Differential.csv', 'Spectre_12bi
     }
   }
 }
+for (const sections of [1, 2, 3])
+  for (const stray of [0, 0.625, 3.5]) {
+    const c = { ...old.defaultSar(), sections, top: stray, bottom: stray, bridgePar: stray }
+    same('Differential Spectre text', old.spectreSar(old.buildSar(c)), now.spectreSar(now.buildSar(c)))
+  }
 console.log('Reference commit:', baseline)
 console.table(results)
