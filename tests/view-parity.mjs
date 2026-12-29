@@ -51,9 +51,10 @@ async function exercise(url) {
       ]),
     }))
   }
-  const download = async (name) => {
+  const download = async (name, key = name) => {
+    assert(!Object.hasOwn(pages, key), key)
     const [file] = await Promise.all([p.waitForEvent('download'), button(name).click()])
-    pages[name] = { name: file.suggestedFilename(), content: readFileSync(await file.path(), 'utf8') }
+    pages[key] = { name: file.suggestedFilename(), content: readFileSync(await file.path(), 'utf8') }
     await file.delete()
   }
   const go = async (page) => {
@@ -143,11 +144,9 @@ async function exercise(url) {
       await button('DNL').click()
       await p.mouse.move(0, 0)
       await snapshot('capacitors-' + type)
-      await download('Spectre 网表')
-      pages['spectre-' + type] = pages['Spectre 网表']
+      await download('Spectre 网表', 'spectre-' + type)
       await button('运行 64 次 Monte Carlo').click()
-      await download('结果')
-      pages['sweep-' + type] = pages['结果']
+      await download('结果', 'sweep-' + type)
     }
     await go('fft')
     await button('高级设置').click()
@@ -187,8 +186,7 @@ async function exercise(url) {
       await button(tab).click()
       pages[tab] = await details.innerText()
       if (tab === '谐波详情' || tab === '杂散排行') {
-        await download('导出 CSV')
-        pages[tab + ' CSV'] = pages['导出 CSV']
+        await download('导出 CSV', tab + ' CSV')
       }
     }
     await download('导出诊断')
@@ -281,6 +279,22 @@ async function exercise(url) {
     await button('开始扫描').click()
     await button('导出扫描 CSV').waitFor()
     pages.phaseResults = await p.locator('.delay-list').innerText()
+    await go('pvt')
+    await p.locator('.pvt-figure svg').waitFor()
+    const saveBatch = async (key) => {
+      await ready(p)
+      const summary = await p.locator('.lab-summary').innerText()
+      const rows = await p.locator('.batch-table table').innerText()
+      const bins = await p.locator('.pvt-hist > div').evaluateAll((list) => list.map((el) => el.title))
+      pages[key] = { summary, rows, bins }
+    }
+    await saveBatch('pvt')
+    await field('统计指标').selectOption('enob')
+    await field('结果排序').selectOption('low')
+    await enter('ENOB 下限', 11.2)
+    await field('结果筛选').selectOption('out')
+    await saveBatch('pvt-sorted')
+    await download('CSV', 'pvt-table')
     return pages
   } finally {
     await p.context().close()

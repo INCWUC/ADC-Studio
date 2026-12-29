@@ -42,3 +42,7 @@ pub extern "js" fn make_file(
   mime : String,
 ) -> File =
   #| (name,content,type) => new File([content],name,{type})
+
+///|
+pub extern "js" fn Event::files(self : Event) -> FixedArray[File] =
+  #| event => {const input=event.currentTarget; const files=Array.from(input.files||[]); input.value="";return files}

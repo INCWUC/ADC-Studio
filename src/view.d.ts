@@ -405,4 +405,53 @@ declare module '*/adc-view.mjs' {
     toggleDemo: () => void,
     open: (again: boolean) => void,
   ): Node
+
+  type Batch = import('./pvt').Batch
+  type BatchRow = import('./measure').BatchRow
+  type Plan = import('./measure').Plan
+  type Trace = import('./figure').Trace
+  export function conditionOverlay(p: {
+    batch: Batch
+    selected: number[]
+    publish: (lines: Trace[]) => void
+    read: (
+      file: File,
+      plan: Plan,
+      label: string,
+      done: (t: Trace) => void,
+      warn: (s: string) => void,
+    ) => () => void
+    draw: (lines: Trace[]) => string
+    colors: string[]
+  }): Node
+  export function pvtPage(p: {
+    a: Analysis
+    active: string
+    has_template: boolean
+    defaults: Params
+    windows: OptionItem[]
+    pending?: File[]
+    consumed: () => void
+    example: () => File[]
+    normalize: typeof import('./measure').conditionRows
+    start: (
+      files: File[],
+      params: Params,
+      automatic: boolean,
+      template: boolean,
+      append: (row: BatchRow, plan?: Plan) => void,
+      done: () => void,
+    ) => void
+    stop: () => void
+    stop_single: () => void
+    busy: boolean
+    reading: boolean
+    error: string
+    read: (file: File, plan: Plan, example: boolean) => void
+    open: () => void
+    download: (batch: Batch, limits: import('./measure').Limits, excel: boolean) => void
+    overlay: (batch: Batch, selected: number[]) => Child
+    to_map: (batch: Batch, indices: number[]) => void
+    benchmark: Child
+  }): Node
 }

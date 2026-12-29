@@ -2,6 +2,7 @@
 /// The applied FFT is shared by the analysis pages. All arrays remain
 /// read-only views of the original buffers held by the browser.
 pub(all) struct Applied {
+  frames : Int32?
   fs : Double
   n : Int32
   osr : Double
