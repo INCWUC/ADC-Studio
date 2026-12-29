@@ -545,4 +545,24 @@ declare module '*/adc-view.mjs' {
     strip: (axis: Axis, status: string[]) => Child
     summary: (axis: Axis) => Child
   }): Node
+
+  type SarConfig = import('./sarCore').SarConfig
+  type Network = import('./sarCore').Network
+  export function sarLab(io: {
+    id: string
+    initial: SarConfig
+    build: (c: SarConfig) => Network
+    classic: Child
+    page: (network: Network, patch: (p: Partial<SarConfig>) => void) => Child
+    editor: (c: SarConfig, save: (d: SarConfig) => void, close: () => void) => Child
+    simulate: () => void
+  }): Node
+  export function sarSettings(io: {
+    c: SarConfig
+    defaults: () => SarConfig
+    commit: (c: SarConfig) => void
+    close: () => void
+    save: (c: SarConfig) => void
+    load: (f: File, apply: (c: SarConfig) => void, warn: (s: string) => void) => void
+  }): Node
 }

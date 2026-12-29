@@ -1,12 +1,10 @@
+import { sarLab, sarSettings } from '../_build/adc-view.mjs'
 import { defaultLoop, type LoopConfig } from './nsLoop'
-import { useMemo, useState, useRef, useEffect, useLayoutEffect } from 'react'
+import { useMemo, useState, useEffect, useLayoutEffect } from 'react'
 import {
   CircuitBoard,
-  SlidersHorizontal,
   ArrowRight,
   Download,
-  Upload,
-  RotateCcw,
   Layers,
   Activity,
   ChevronRight,
@@ -14,7 +12,6 @@ import {
   Play,
   Pause,
   ChartNoAxesCombined,
-  FileDown,
 } from 'lucide-react'
 import { type Analysis, type Source, num, short, metric, analyze, clamp } from './dsp'
 import {
@@ -27,7 +24,6 @@ import {
   save,
   saveCSV,
   Modal,
-  useToolState,
   useSize,
   type Notify,
 } from './ui'
@@ -48,7 +44,7 @@ import {
   type Step,
   type SarConfig,
 } from './sarCore'
-import { type Props, box, timing, useSweep, parseList, messageOf } from './sarWidgets'
+import { type Props, box, timing, useSweep, messageOf } from './sarWidgets'
 import { SwitchPage } from './switchPage'
 import { CalibrationPage } from './calibrationPage'
 import { workbook } from './workbook'
@@ -58,122 +54,34 @@ function bankLayout(count: number) {
 }
 
 function Settings({ c, commit, close }: { c: SarConfig; commit: (d: SarConfig) => void; close: () => void }) {
-  const [v, set] = useState(c)
-  const [text, edit] = useState(c.weights.join(', '))
-  const [error, warn] = useState('')
-  const file = useRef<HTMLInputElement>(null)
-  const patch = (s: Partial<SarConfig>) => set((old) => ({ ...old, ...s }))
-  const replace = (s: SarConfig) => {
-    set(s)
-    edit(s.weights.join(', '))
-    warn('')
-  }
-  const preset = (bits: number, k: number) => {
-    const w = presetWeights(bits, k)
-    replace({ ...v, ...replaceWeights(bits, w) })
-  }
-  function updated() {
-    const w = parseList(text)
-    const changed = w.length !== v.weights.length || w.some((k, i) => k !== v.weights[i])
-    return checkSar(changed ? { ...v, ...replaceWeights(v.bits, w) } : v)
-  }
-  const apply = (exporting = false) => {
-    try {
-      const d = updated()
-      if (exporting) {
-        save(
-          'SAR_design.json',
-          JSON.stringify({ schema: 'adc-sar-1', design: d }, null, 2),
-          'application/json',
-        )
-        return
+  const view = sarSettings({
+    c,
+    commit,
+    close,
+    defaults: defaultSar,
+    save: (d) =>
+      save(
+        'SAR_design.json',
+        JSON.stringify({ schema: 'adc-sar-1', design: d }, null, 2),
+        'application/json',
+      ),
+    async load(f, replace, warn) {
+      try {
+        const j = JSON.parse(await f.text())
+        if (j.schema !== 'adc-sar-1') throw Error('请选择 SAR_design.json。')
+        replace(checkSar(j.design))
+      } catch (e) {
+        warn(messageOf(e))
       }
-      commit(d)
-      close()
-    } catch (e) {
-      warn(messageOf(e))
-    }
-  }
+    },
+  })
   return (
     <Modal title="共享 SAR 设计" usage="design" close={close} wide icon={<CircuitBoard />}>
-      <div className="stack sar-settings">
-        <div className="sar-fields">
-          {box('目标分辨率', v.bits, (bits) => preset(bits, v.weights.length - v.bits), 4, 14, 'bit', true)}
-          {box('参考电压', v.vref, (vref) => patch({ vref }), 0.01, 20, 'V')}
-          {box('采样率', v.fs, (fs) => patch({ fs }), 0.001, 1e5, 'MS/s')}
-        </div>
-        <div className="inline-actions">
-          <b>数字位权 · 从第一拍到最后一拍</b>
-          <div className="lab-actions">
-            {[0, 1, 2, 3, 4].map((k) => (
-              <button className="button sm" key={k} onClick={() => preset(v.bits, k)}>
-                {k ? '+' + k + ' 拍' : '二进制'}
-              </button>
-            ))}
-          </div>
-        </div>
-        <textarea aria-label="自定义位权" value={text} onChange={(e) => edit(e.target.value)} rows={2} />
-        <p className="lab-note">
-          一项对应一次比较，单位为目标 LSB。支持 N 至 N + 4
-          项，顺序即试探顺序。切换预设或重写位权将重置逐位修调、自定义开关序列和手动校准系数。
-        </p>
-        <div className="sar-fields">
-          {box('单位电容', v.cu, (cu) => patch({ cu }), 0.01, 1e4, 'fF')}
-          {box('单位失配 σ', v.sigma, (sigma) => patch({ sigma }), 0, 30, '%')}
-          {box('失配种子', v.seed, (seed) => patch({ seed }), 1, 1e8, '', true)}
-        </div>
-        <div className="hint">
-          六个实验页共用此设计。默认示例为 10 bit、12 次比较，D1 带 +0.3%
-          系统偏差。工程文件会保存设计参数与已导入的实验数据。
-        </div>
-        {error && (
-          <div role="alert" className="error-text">
-            {error}
-          </div>
-        )}
-        <input
-          type="file"
-          hidden
-          aria-label="导入 SAR 设计"
-          accept=".json"
-          ref={file}
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (!f) return
-            try {
-              if (f.size > 65536) throw Error('设计文件过大。')
-              const j = JSON.parse(await f.text())
-              if (j.schema !== 'adc-sar-1') throw Error('请选择 SAR_design.json。')
-              replace(checkSar(j.design))
-            } catch (e) {
-              warn(messageOf(e))
-            }
-          }}
-        />
-        <div className="inline-actions">
-          <button className="plain" onClick={() => replace(defaultSar())}>
-            <RotateCcw />
-            恢复示例
-          </button>
-          <div className="lab-actions">
-            <button className="button sm" onClick={() => file.current?.click()}>
-              <Upload />
-              读取 JSON
-            </button>
-            <button className="button sm" onClick={() => apply(true)}>
-              <FileDown />
-              导出设计
-            </button>
-            <button className="button primary" onClick={() => apply()}>
-              应用设计
-            </button>
-          </div>
-        </div>
-      </div>
+      {view}
     </Modal>
   )
 }
+
 function ArrayPage(p: Props) {
   const { a, patch } = p,
     { c, n, group } = a
@@ -938,91 +846,30 @@ export function SarLab({
   notify: Notify
   add: (s: Source) => void
 }) {
-  const [c, set] = useToolState<SarConfig>('sar-lab', defaultSar)
-  const a = useMemo(() => buildSar(c), [c])
-  const [editing, open] = useState(false),
-    [classic, toggle] = useState(false)
-  const p = { a, notify, add, patch: (change: Partial<SarConfig>) => set((v) => ({ ...v, ...change })) }
-  return (
-    <div className="lab sar-lab" data-manual-view={classic ? 'classic' : undefined}>
-      <div className="card lab-bar">
-        <div className="lab-source">
-          <span className="lab-icon">
-            <CircuitBoard />
-          </span>
-          <div>
-            <strong>
-              {classic
-                ? '独立基础模型'
-                : c.bits + ' bit · ' + a.n + ' 拍 · ' + ['', '单段', '两段桥接', '三段桥接'][c.sections]}
-            </strong>
-            <small>
-              {classic
-                ? '使用独立的参数，用于分段排布或理想转换演示'
-                : c.vref +
-                  ' V · ' +
-                  c.fs +
-                  ' MS/s · Cu ' +
-                  c.cu +
-                  ' fF · σ ' +
-                  c.sigma +
-                  '% · 种子 ' +
-                  c.seed}
-            </small>
-          </div>
-        </div>
-        <div className="lab-actions">
-          {(id === 'cdac' || id === 'sar') && (
-            <button className="button sm" onClick={() => toggle(!classic)}>
-              {classic ? '返回共享设计' : id === 'sar' ? '基础演示' : '温度计与排布'}
-            </button>
-          )}
-          {!classic && (
-            <>
-              {(id === 'cdac' || id === 'sar') && (
-                <button
-                  className="button sm"
-                  onClick={() => {
-                    prepareTool<LoopConfig>('ns-design', defaultLoop, (p) => ({
-                      ...p,
-                      shared: true,
-                      omit: [],
-                      output: 'nominal',
-                    }))
-                    location.hash = 'ns'
-                  }}
-                >
-                  NS-SAR 闭环 <ArrowRight />
-                </button>
-              )}
-              <a className="button sm" href={id === 'calibration' ? '#cdac' : '#calibration'}>
-                {id === 'calibration' ? '查看阵列' : '数字校准'}
-                <ArrowRight />
-              </a>
-              <button className="button primary sm" onClick={() => open(true)}>
-                <SlidersHorizontal />
-                设计参数
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-      {classic ? (
-        <DesignTools id={id} a={analysis} notify={notify} add={add} />
-      ) : id === 'cdac' ? (
-        <ArrayPage {...p} />
-      ) : id === 'sar' ? (
-        <Conversion {...p} />
-      ) : id === 'switching' ? (
-        <SwitchPage {...p} />
-      ) : id === 'redundancy' ? (
-        <Redundancy {...p} />
-      ) : id === 'yield' ? (
-        <YieldPage {...p} />
-      ) : (
-        <CalibrationPage {...p} />
-      )}
-      {editing && <Settings c={c} commit={set} close={() => open(false)} />}
-    </div>
-  )
+  const pages: Record<string, React.ComponentType<Props>> = {
+    cdac: ArrayPage,
+    sar: Conversion,
+    switching: SwitchPage,
+    redundancy: Redundancy,
+    yield: YieldPage,
+    calibration: CalibrationPage,
+  }
+  const Page = pages[id]
+  return sarLab({
+    id,
+    initial: defaultSar(),
+    build: buildSar,
+    classic: <DesignTools id={id} a={analysis} notify={notify} add={add} />,
+    page: (a, patch) => <Page {...{ a, patch, notify, add }} />,
+    editor: (c, commit, close) => <Settings {...{ c, commit, close }} />,
+    simulate() {
+      prepareTool<LoopConfig>('ns-design', defaultLoop, (p) => ({
+        ...p,
+        shared: true,
+        omit: [],
+        output: 'nominal',
+      }))
+      location.hash = 'ns'
+    },
+  })
 }
