@@ -769,4 +769,9 @@ declare module '*/adc-kernel.mjs' {
     mapping: number[],
   ): number[]
   export function clockScore(name: string): number
+
+  export function readMatrix(
+    bytes: Uint8Array,
+    inflate: (bytes: Uint8Array, start: number, length: number, budget: number) => Uint8Array,
+  ): { name: string; v: Float64Array }[]
 }

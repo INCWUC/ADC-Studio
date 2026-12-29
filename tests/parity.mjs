@@ -1,3 +1,4 @@
+import { matSamples } from './mat-samples.mjs'
 import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { reference, baseline } from './reference.mjs'
@@ -475,6 +476,13 @@ for (const names of [
     const p = { ...a.initial, msb }
     same('Channel order', old.useIds(a, p), now.useIds(b, p))
   }
+}
+for (const { data, expected } of matSamples()) {
+  const a = old.parseMat(data),
+    b = now.parseMat(data)
+  same('MAT real matrix decode', a, b)
+  same('MAT expected values', expected, b)
+  assert.throws(() => now.parseMat(data.subarray(0, data.length - 8)))
 }
 console.log('Reference commit:', baseline)
 console.table(results)
