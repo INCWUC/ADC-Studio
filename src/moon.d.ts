@@ -945,4 +945,5 @@ declare module '*/adc-kernel.mjs' {
   export function surveyBounds(b: Bounds): { low: number; high: number; error: string; active: boolean }
   export function convertRange(b: Bounds, unit: number): Bounds
   export function compareSar(a: SarNetwork): number[]
+  export function alignmentExample(rows: import('./sarSwitch').SwitchStep[]): string
 }

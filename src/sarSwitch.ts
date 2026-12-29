@@ -76,17 +76,4 @@ export function alignTrace(data: Dataset, s: AlignOptions, n: number) {
     )
     .map((r) => ({ ...r, decision: r.decision < 0 ? undefined : r.decision }))
 }
-export function alignmentExample(rows: SwitchStep[]) {
-  const lines = ['time_ns,CLK,VP,VN,DEC']
-  rows.forEach((r, i) => {
-    for (const [j, b] of [
-      [0, 0],
-      [1, 0],
-      [3, 1],
-      [6, 1],
-      [8, 0],
-    ])
-      lines.push([i * 10 + j, b, r.vp, r.vn, r.decision].join(','))
-  })
-  return lines.join('\n')
-}
+export const alignmentExample = kernel.alignmentExample
