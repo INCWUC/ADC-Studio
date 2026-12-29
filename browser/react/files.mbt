@@ -46,3 +46,13 @@ pub extern "js" fn make_file(
 ///|
 pub extern "js" fn Event::files(self : Event) -> FixedArray[File] =
   #| event => {const input=event.currentTarget; const files=Array.from(input.files||[]); input.value="";return files}
+
+///|
+/// Give large tabular jobs a bounded working set. The Blob constructor
+/// accepts the individual UTF-8 chunks without a final joined string.
+pub extern "js" fn save_parts(
+  name : String,
+  parts : FixedArray[String],
+  mime : String,
+) -> Unit =
+  #| (name,parts,type)=>ADCSave(name,new Blob(parts,{type}))

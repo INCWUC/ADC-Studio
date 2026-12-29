@@ -657,4 +657,10 @@ declare module '*/adc-view.mjs' {
     noise: boolean,
     sweep: boolean,
   ): Node
+
+  type RunData = Omit<import('./nsLoop').LoopRun, 'source'> & { samples: Float64Array }
+  type LoopTheory = NonNullable<ReturnType<typeof import('../_build/adc-kernel.mjs').loopTheory>>
+  export function probePage(o: { p: NativeLoop; r: RunData; a: Network; fs: number }): Node
+  export function loopNodes(r: RunData, a: Network, fs: number): void
+  export function loopResponse(p: NativeLoop, t: LoopTheory, fs: number): Node
 }
