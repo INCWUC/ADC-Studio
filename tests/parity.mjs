@@ -206,6 +206,18 @@ for (const fit of ['ls', 'lms', 'gain', 'manual']) {
   const ca = old.calibrate(a, trainA),
     cb = now.calibrate(b, trainB)
   same('calibration weights', ca, cb, 1e-10, 1e-12)
+  for (const external of [false, true]) {
+    const ref = old.evaluateFit(a, testA, ca, external)
+    const result = now.evaluateCalibration(b, trainB, testB, external)
+    same('End-to-end fit', ca, result.coef, 1e-10, 1e-12)
+    same('Calibration transfer', old.transferSar(a, ca), result.fitted, 1e-9, 1e-12)
+    same('Training RMS', old.errorRms(trainA, ca), result.rms, 1e-10, 1e-12)
+    for (const key of ['before', 'after']) {
+      same('Validation FFT', ref[key].spectrum, result[key].spectrum, 1e-7, 1e-12)
+      same('Validation SNDR', ref[key].sndr, result[key].sndr, 1e-9, 1e-12)
+      same('Validation waveform', ref[key].x, key === 'before' ? result.raw : result.corrected)
+    }
+  }
   same('validation codes', old.evaluateFit(a, testA, ca).after.x, now.evaluateFit(b, testB, cb).after.x)
 }
 for (const sections of [1, 2, 3]) {

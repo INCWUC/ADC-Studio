@@ -945,4 +945,25 @@ declare module '*/adc-kernel.mjs' {
   export function convertRange(b: Bounds, unit: number): Bounds
   export function compareSar(a: SarNetwork): number[]
   export function alignmentExample(rows: import('./sarSwitch').SwitchStep[]): string
+
+  type FitSpectrum = NonNullable<ReturnType<typeof analyzeSpectrum>>
+  export function evaluateCalibration(
+    a: SarNetwork,
+    training: Records,
+    validation: Records,
+    external: boolean,
+  ): {
+    coef: Coeff
+    raw_rms: number
+    rms: number
+    training_count: number
+    validation_name: string
+    window: 'Rectangular' | 'Hann'
+    raw: Float64Array
+    corrected: Float64Array
+    before: FitSpectrum
+    after: FitSpectrum
+    original: NonNullable<ReturnType<typeof transferSar>>
+    fitted: NonNullable<ReturnType<typeof transferSar>>
+  }
 }

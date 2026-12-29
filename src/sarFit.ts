@@ -42,3 +42,5 @@ export function evaluateFit(a: Network, r: Records, coef: Coeff, external = fals
   }
   return { before: samples(raw(a), 'raw'), after: samples(coef, 'calibrated') }
 }
+
+export const evaluateCalibration = kernel.evaluateCalibration
