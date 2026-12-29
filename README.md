@@ -1,8 +1,12 @@
-# ADC Studio · v0.9.0
+# ADC Studio · v0.10.0
 
-**[下载 v0.9.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.9.0/ADC-Studio-v0.9.0.html)** · [源码、示例和预览 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.9.0/ADC-Studio-v0.9.0.zip) · [English](README.en.md)
+**[下载 v0.10.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.0/ADC-Studio-v0.10.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.0/ADC-Studio-v0.10.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.10.0/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 630 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 632 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.10.0 · SAR 开关能量与数字校准
+
+六种开关策略在相同码中心比较净供能和输出码差。逐拍对齐支持独立时间轴，开关状态与电荷可导出 CSV。MoonBit 统一计算校准位权、训练 RMS、原始与重构频谱以及静态转换曲线，训练和验证分开处理。
 
 ## v0.9.0 · MoonBit 迁移第一阶段
 
