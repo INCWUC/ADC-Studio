@@ -386,4 +386,28 @@ declare module '*/adc-kernel.mjs' {
   export function calibrate(a: SarNetwork, r: Records, onlyLs: boolean): Coeff | undefined
   export function reconstructed(a: SarNetwork, r: Records, c: Coeff): Float64Array<ArrayBuffer>
   export function errorRms(r: Records, c: Coeff): number
+
+  type Lane = Required<import('./scope').Lane>
+  export function scopeLower(lane: Lane, t: number, after: boolean): number
+  export function laneValue(lane: Lane, t: number): number
+  export function observedMargins(lanes: Lane[], t: number): number[]
+  export function displayIndices(l: Lane, t0: number, t1: number, w: number): number[]
+  export function alignTrace(
+    clock: Lane,
+    vp: Lane,
+    vn: Lane,
+    bit: Lane,
+    present: boolean,
+    n: number,
+    skip: number,
+    fall: boolean,
+    threshold: number,
+    ns: number,
+  ): { time: number; vp: number; vn: number; decision: number }[]
+  export function switching(
+    a: SarNetwork,
+    s: string,
+    input: number,
+    record: boolean,
+  ): { rows: import('./sarSwitch').SwitchStep[]; energy: number; q: number[]; code: number }
 }

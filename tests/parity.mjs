@@ -199,5 +199,21 @@ for (const fit of ['ls', 'lms', 'gain', 'manual']) {
   same('calibration weights', ca, cb, 1e-10, 1e-12)
   same('validation codes', old.evaluateFit(a, testA, ca).after.x, now.evaluateFit(b, testB, cb).after.x)
 }
+for (const sections of [1, 2, 3]) {
+  const c = { ...old.defaultSar(), sections, top: 2.3, bridgePar: 0.25, bottom: 5 }
+  const a = old.buildSar(c),
+    b = now.buildSar(c)
+  for (const [strategy] of old.strategies)
+    for (const x of [0, 0.123, 0.5, 0.712, 1]) {
+      same('reference charge', old.switching(a, strategy, x), now.switching(b, strategy, x), 1e-10, 1e-12)
+    }
+}
+const scopeText = readFileSync('examples/SAR/SAR_scope.csv', 'utf8')
+const setting = { clk: 1, vp: 2, vn: 3, bit: 4, fall: false, level: 0.5, delay: 0, skip: 0 }
+same(
+  'waveform alignment',
+  old.alignTrace(old.parseWaveText(scopeText), setting, 12),
+  now.alignTrace(now.parseWaveText(scopeText), setting, 12),
+)
 console.log('Reference commit:', baseline)
 console.table(results)
