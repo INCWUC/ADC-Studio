@@ -1,0 +1,52 @@
+name: ADC Studio verification
+
+on:
+  push:
+    branches: [main, moonbit-migration]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install verified MoonBit toolchain
+        run: bash scripts/ci-moon.sh
+      - name: MoonBit formatting, packages, JS and Wasm GC
+        run: |
+          moon version --all
+          moon fmt --check
+          moon check --target js --deny-warn
+          npm run test:moon
+      - name: Type check and build the offline application
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run build
+      - name: Numerical, importer and project tests
+        run: |
+          npm test
+          node tests/parity.mjs
+      - name: Offline Chromium interaction checks
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          node tests/cadence-ui.mjs
+          node tests/design-group-ui.mjs
+          node tests/survey-map.mjs
