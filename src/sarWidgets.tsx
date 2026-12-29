@@ -1,3 +1,4 @@
+import { parseWeights } from '../_build/adc-kernel.mjs'
 import { useState, useEffect, useRef } from 'react'
 import { Upload, FileCheck2, X, SlidersHorizontal } from 'lucide-react'
 import type { Source } from './dsp'
@@ -145,10 +146,7 @@ export function useSweep<T>(design: Network | string) {
 }
 export const messageOf = (e: unknown) => (e instanceof Error ? e.message : '参数无法使用。')
 export function parseList(text: string) {
-  const values = text
-    .trim()
-    .split(/[\s,，;；]+/)
-    .map(Number)
-  if (!text.trim() || values.some((x) => !Number.isFinite(x))) throw Error('请使用逗号或空格分隔有限数值。')
+  const values = parseWeights(text)
+  if (!values) throw Error('请使用逗号或空格分隔有限数值。')
   return values
 }

@@ -697,5 +697,26 @@ for (const key of ['fs', 'bw']) {
       same('Converted range units', old.convertUnit(range, unit), now.convertUnit(range, unit))
   }
 }
+{
+  const a = old.buildSar(old.defaultSar()),
+    b = now.buildSar(now.defaultSar())
+  for (const sine of [true, false])
+    same(
+      'SAR serialized decisions',
+      old.trainingRows(a, old.sarRecords(a, 1024, sine)),
+      now.trainingRows(b, now.sarRecords(b, 1024, sine)),
+    )
+  for (const invalid of [
+    { bits: '10' },
+    { sigma: '0.2' },
+    { epochs: 101 },
+    { pattern: [] },
+    { trim: [NaN] },
+    { seed: 1.25 },
+    { fit: 'lmsx' },
+  ]) {
+    for (const api of [old, now]) assert.throws(() => api.checkSar({ ...api.defaultSar(), ...invalid }))
+  }
+}
 console.log('Reference commit:', baseline)
 console.table(results)

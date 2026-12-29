@@ -9,28 +9,55 @@ extern "js" fn invalid_records(message : String) -> @sar.Records =
   #| (message) => { throw new Error(message) }
 
 ///|
-#export_name("packDecisions")
-pub fn pack(
+#export_name("readDecisions")
+pub fn read_decisions(
   a : @sar.Network,
-  columns : FixedArray[FixedArray[Double]],
-  vin : FixedArray[Double],
-  with_input : Bool,
+  fields : FixedArray[@sar.DecisionField],
+  reference : Bool,
   name : String,
 ) -> @sar.Records {
-  match
-    @sar.pack_decisions(
-      a,
-      columns,
-      if with_input {
-        Some(vin)
-      } else {
-        None
-      },
-      name,
-    ) {
+  match @sar.read_decisions(a, fields, reference, name) {
     Ok(r) => r
     Err(e) => invalid_records(e)
   }
+}
+
+///|
+#export_name("validCoefficients")
+pub fn valid_coefficients(c : @sar.Coefficients, n : Int32) -> Bool {
+  c.valid(n)
+}
+
+///|
+#export_name("sarIssue")
+pub fn sar_issue(c : @sar.Config) -> String {
+  c.issue()
+}
+
+///|
+#export_name("parseWeights")
+pub fn parse_weights(s : String) -> FixedArray[Double]? {
+  @sar.parse_weights(s, @wave.decimal)
+}
+
+///|
+#export_name("trainingRows")
+pub fn training_rows(
+  a : @sar.Network,
+  r : @sar.Records,
+) -> FixedArray[FixedArray[TableValue]] {
+  let levels = (1 << a.c.bits).to_double()
+  FixedArray::makei(r.x.length() + 1, fn(row) {
+    FixedArray::makei(a.n + 1, fn(col) {
+      if row == 0 {
+        return table_label(if col == 0 { "VIN" } else { "D" + col.to_string() })
+      }
+      if col == 0 {
+        return table_reading(r.x[row - 1] * a.c.vref / levels)
+      }
+      table_reading(((r.masks[row - 1] >> (col - 1)) & 1).to_double())
+    })
+  })
 }
 
 ///|

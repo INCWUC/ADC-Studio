@@ -54,62 +54,55 @@ export function defaultSar(): SarConfig {
 }
 export function validCoeff(c: Coeff, n: number) {
   return (
-    c &&
+    !!c &&
     Array.isArray(c.weights) &&
-    c.weights.length === n &&
-    [...c.weights, c.bias].every((x) => Number.isFinite(x) && Math.abs(x) <= 1e6)
+    c.weights.every(Number.isFinite) &&
+    Number.isFinite(c.bias) &&
+    sar.validCoefficients(c, n)
   )
 }
 export function checkSar(c: SarConfig) {
-  const int = (x: number, min: number, max: number) => Number.isInteger(x) && x >= min && x <= max
-  const valid = (x: number, min: number, max: number) => Number.isFinite(x) && x >= min && x <= max
+  // JSON records must have the expected JS primitives before passing them
+  // to the typed native model. Domain limits live in Config::issue.
   if (
     !c ||
     typeof c.centered !== 'boolean' ||
-    !int(c.bits, 4, 14) ||
+    !Number.isInteger(c.bits) ||
     !Array.isArray(c.weights) ||
-    !int(c.weights.length, c.bits, c.bits + 4) ||
-    !c.weights.every((v) => valid(v, 0.001, 2 ** c.bits))
+    !c.weights.every(Number.isFinite)
   )
     throw Error('目标 4–14 bit，比较次数为位宽至位宽 + 4。各位权需在 0.001 与满量程之间。')
-  const n = c.weights.length
   if (
     !Array.isArray(c.trim) ||
+    !c.trim.every(Number.isFinite) ||
     !Array.isArray(c.pattern) ||
-    c.trim.length !== n ||
-    c.pattern.length !== n ||
-    !c.trim.every((v) => valid(v, -90, 100)) ||
-    !c.pattern.every((v) => ['mcs', 'mono', 'up', 'hold', 'split'].includes(v)) ||
-    !strategies.some(([id]) => c.strategy === id) ||
-    !validCoeff(c.correction, n) ||
-    !['ls', 'lms', 'gain', 'manual'].includes(c.fit)
+    !validCoeff(c.correction, c.weights.length)
   )
     throw Error('请核对 SAR 各位配置和校准系数。')
   if (
-    !(
-      int(c.sections, 1, 3) &&
-      valid(c.cu, 0.01, 1e4) &&
-      valid(c.dummy, 0.001, 1e4) &&
-      valid(c.density, 0.01, 1e4) &&
-      valid(c.top, 0, 1e5) &&
-      valid(c.bridgePar, 0, 1e5) &&
-      valid(c.bottom, 0, 100) &&
-      valid(c.sigma, 0, 30) &&
-      int(c.seed, 1, 1e8) &&
-      valid(c.vref, 0.01, 20) &&
-      valid(c.fs, 0.001, 1e5) &&
-      valid(c.input, 0, 1) &&
-      valid(c.tau, 0, 1e4) &&
-      valid(c.time, 0.001, 1e5) &&
-      valid(c.offset, -100, 100) &&
-      int(c.runs, 1, 1024) &&
-      valid(c.dLimit, 0.001, 1e5) &&
-      valid(c.iLimit, 0.001, 1e5) &&
-      valid(c.rate, 0.0001, 1.9) &&
-      int(c.epochs, 1, 100)
-    )
+    ![c.sections, c.seed, c.runs, c.epochs].every(Number.isInteger) ||
+    ![
+      c.cu,
+      c.dummy,
+      c.density,
+      c.top,
+      c.bridgePar,
+      c.bottom,
+      c.sigma,
+      c.vref,
+      c.fs,
+      c.input,
+      c.tau,
+      c.time,
+      c.offset,
+      c.dLimit,
+      c.iLimit,
+      c.rate,
+    ].every(Number.isFinite)
   )
     throw Error('SAR 参数超出范围。')
+  const issue = sar.sarIssue(c)
+  if (issue) throw Error(issue)
   return c
 }
 export function buildSar(config: SarConfig, seed = config.seed) {

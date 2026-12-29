@@ -134,48 +134,61 @@ pub fn Coefficients::valid(self : Coefficients, n : Int32) -> Bool {
 
 ///|
 pub fn Config::valid(c : Config) -> Bool {
+  c.issue() == ""
+}
+
+///|
+pub fn Config::issue(c : Config) -> String {
+  let shape = "目标 4–14 bit，比较次数为位宽至位宽 + 4。各位权需在 0.001 与满量程之间。"
   let n = c.weights.length()
   fn in_range(x : Double, lo : Double, hi : Double) -> Bool {
     x >= lo && x <= hi
   }
   if c.bits < 4 || c.bits > 14 || n < c.bits || n > c.bits + 4 {
-    return false
+    return shape
   }
   let levels = (1 << c.bits).to_double()
-  c.weights.iter().all(fn(x) { in_range(x, 0.001, levels) }) &&
-  c.trim.length() == n &&
-  c.trim.iter().all(fn(x) { in_range(x, -90.0, 100.0) }) &&
-  c.pattern.length() == n &&
-  c.pattern
-  .iter()
-  .all(fn(s) { s is ("mcs" | "mono" | "up" | "hold" | "split") }) &&
-  c.strategy is ("conventional" | "vcm" | "mcs" | "mono" | "split" | "custom") &&
-  c.correction.valid(n) &&
-  c.fit is ("ls" | "lms" | "gain" | "manual") &&
-  c.sections >= 1 &&
-  c.sections <= 3 &&
-  in_range(c.cu, 0.01, 10000.0) &&
-  in_range(c.dummy, 0.001, 10000.0) &&
-  in_range(c.density, 0.01, 10000.0) &&
-  in_range(c.top, 0.0, 100000.0) &&
-  in_range(c.bridgePar, 0.0, 100000.0) &&
-  in_range(c.bottom, 0.0, 100.0) &&
-  in_range(c.sigma, 0.0, 30.0) &&
-  c.seed >= 1 &&
-  c.seed <= 100000000 &&
-  in_range(c.vref, 0.01, 20.0) &&
-  in_range(c.fs, 0.001, 100000.0) &&
-  in_range(c.input, 0.0, 1.0) &&
-  in_range(c.tau, 0.0, 10000.0) &&
-  in_range(c.time, 0.001, 100000.0) &&
-  in_range(c.offset, -100.0, 100.0) &&
-  c.runs >= 1 &&
-  c.runs <= 1024 &&
-  in_range(c.dLimit, 0.001, 100000.0) &&
-  in_range(c.iLimit, 0.001, 100000.0) &&
-  in_range(c.rate, 0.0001, 1.9) &&
-  c.epochs >= 1 &&
-  c.epochs <= 100
+  if !c.weights.iter().all(fn(x) { in_range(x, 0.001, levels) }) {
+    return shape
+  }
+  if !(c.trim.length() == n &&
+    c.trim.iter().all(fn(x) { in_range(x, -90.0, 100.0) }) &&
+    c.pattern.length() == n &&
+    c.pattern
+    .iter()
+    .all(fn(s) { s is ("mcs" | "mono" | "up" | "hold" | "split") }) &&
+    c.strategy is ("conventional" | "vcm" | "mcs" | "mono" | "split" | "custom") &&
+    c.correction.valid(n) &&
+    c.fit is ("ls" | "lms" | "gain" | "manual")) {
+    return "请核对 SAR 各位配置和校准系数。"
+  }
+  if !(c.sections >= 1 &&
+    c.sections <= 3 &&
+    in_range(c.cu, 0.01, 10000.0) &&
+    in_range(c.dummy, 0.001, 10000.0) &&
+    in_range(c.density, 0.01, 10000.0) &&
+    in_range(c.top, 0.0, 100000.0) &&
+    in_range(c.bridgePar, 0.0, 100000.0) &&
+    in_range(c.bottom, 0.0, 100.0) &&
+    in_range(c.sigma, 0.0, 30.0) &&
+    c.seed >= 1 &&
+    c.seed <= 100000000 &&
+    in_range(c.vref, 0.01, 20.0) &&
+    in_range(c.fs, 0.001, 100000.0) &&
+    in_range(c.input, 0.0, 1.0) &&
+    in_range(c.tau, 0.0, 10000.0) &&
+    in_range(c.time, 0.001, 100000.0) &&
+    in_range(c.offset, -100.0, 100.0) &&
+    c.runs >= 1 &&
+    c.runs <= 1024 &&
+    in_range(c.dLimit, 0.001, 100000.0) &&
+    in_range(c.iLimit, 0.001, 100000.0) &&
+    in_range(c.rate, 0.0001, 1.9) &&
+    c.epochs >= 1 &&
+    c.epochs <= 100) {
+    return "SAR 参数超出范围。"
+  }
+  ""
 }
 
 ///|

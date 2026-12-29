@@ -394,13 +394,16 @@ declare module '*/adc-kernel.mjs' {
 
   type Records = import('./sarFit').Records
   export function sarRecords(a: SarNetwork, n: number, sine: boolean): Records | undefined
-  export function packDecisions(
+  export function readDecisions(
     a: SarNetwork,
-    columns: Float64Array[],
-    vin: Float64Array,
-    withInput: boolean,
+    cols: { name: string; values: Float64Array; axis: number; scale: number }[],
+    needRef: boolean,
     name: string,
   ): Records
+  export function sarIssue(c: SarConfig): string
+  export function validCoefficients(c: Coeff, n: number): boolean
+  export function parseWeights(text: string): number[] | undefined
+  export function trainingRows(a: SarNetwork, r: Records): (number | string)[][]
   export function calibrate(a: SarNetwork, r: Records, onlyLs: boolean): Coeff | undefined
   export function reconstructed(a: SarNetwork, r: Records, c: Coeff): Float64Array<ArrayBuffer>
   export function errorRms(r: Records, c: Coeff): number
