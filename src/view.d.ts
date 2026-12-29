@@ -85,4 +85,6 @@ declare module '*/adc-view.mjs' {
     align: string,
     id: string,
   ): Node
+  export function powerPage(): Node
+  export function budgetPage(): Node
 }

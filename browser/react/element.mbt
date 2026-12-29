@@ -92,3 +92,32 @@ pub extern "js" fn persist(
   update : () -> Unit,
 ) -> Unit =
   #| (key,value,update) => ADCReact.useEffect(()=>{ update() },[key,value])
+
+///|
+/// Pass an actual component function to React. Each call receives its
+/// own hook scope even in lists or conditional branches.
+extern "js" fn child(render : Opaque, properties : Opaque) -> Node =
+  #| (component,props)=>ADCReact.createElement(component,props)
+
+///|
+pub fn[T] render(component : (T) -> Node, properties : T) -> Node {
+  child(pack(component), pack(properties))
+}
+
+///|
+pub fn[T] persisted(
+  key : String,
+  initial : T,
+  lookup : (String, () -> Opaque) -> State,
+) -> (T, (T) -> Unit) {
+  let state = lookup(key, fn() { pack(initial) })
+  (unpack(state.value), fn(v) { (state.set)(pack(v)) })
+}
+
+///|
+pub extern "js" fn save_text(
+  name : String,
+  content : String,
+  mime : String,
+) -> Unit =
+  #| (name,content,mime) => ADCSave(name,content,mime)

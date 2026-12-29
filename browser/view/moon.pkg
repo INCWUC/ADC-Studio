@@ -1,4 +1,6 @@
 import {
+  "incwuc/adc_studio/design",
+  "incwuc/adc_studio/report",
   "incwuc/adc_studio_browser/format",
   "incwuc/adc_studio/session",
   "incwuc/adc_studio_browser/react" @r,

@@ -1,0 +1,113 @@
+// Compare the real, offline public release and current build under the
+// same browser and user gestures. Browser contexts do not share settings.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { baseline } from './reference.mjs'
+import { launch, index, monitor, ready } from './browser.mjs'
+
+const legacy = join(resolve('test-results'), 'adc-view-reference-' + process.pid + '.html')
+const old = execFileSync('git', ['show', baseline + ':ADC Studio.html'], {
+  windowsHide: true,
+  maxBuffer: 2 << 20,
+})
+const errors = []
+const browser = await launch()
+async function exercise(url) {
+  const p = await browser.newPage({
+    viewport: { width: 1440, height: 920 },
+    offline: true,
+    reducedMotion: 'reduce',
+    acceptDownloads: true,
+  })
+  p.setDefaultTimeout(16000)
+  monitor(p, errors)
+  p.on('request', (r) => {
+    if (/^https?:/.test(r.url())) errors.push(r.url())
+  })
+  const button = (name) => p.getByRole('button', { name, exact: true })
+  const field = (name) => p.getByLabel(name, { exact: true })
+  const enter = async (name, value) => {
+    await field(name).fill(String(value))
+    await field(name).press('Enter')
+  }
+  const move = async (name, key = 'ArrowRight') => field(name).press(key)
+  const pages = {}
+  const snapshot = async (label) => {
+    await ready(p)
+    pages[label] = await p.locator('main .content').evaluate((root) => ({
+      text: root.innerText.replace(/\s+/g, ' ').trim(),
+      fields: Array.from(root.querySelectorAll('input,select,textarea'), (v) => [
+        v.getAttribute('aria-label'),
+        v.value,
+        v.disabled,
+      ]),
+      buttons: Array.from(root.querySelectorAll('button'), (v) => [
+        v.getAttribute('aria-label'),
+        v.getAttribute('aria-pressed'),
+        v.disabled,
+      ]),
+    }))
+  }
+  const download = async (name) => {
+    const [file] = await Promise.all([p.waitForEvent('download'), button(name).click()])
+    pages[name] = { name: file.suggestedFilename(), content: readFileSync(await file.path(), 'utf8') }
+    await file.delete()
+  }
+  const go = async (page) => {
+    await p.evaluate((id) => (location.hash = id), page)
+    await p.locator('main[data-page="' + page + '"]').waitFor()
+    await ready(p)
+  }
+  try {
+    await p.goto(url + '#power')
+    await p.locator('main[data-page="power"]').waitFor()
+    await snapshot('power')
+    assert.match(pages.power.text, /58\.4/)
+    await enter('供电电压', 1.35)
+    await enter('采样频率', 19.5)
+    await move('SAR 位数')
+    await enter('比较器', 0.24)
+    await snapshot('power-edited')
+    await download('功耗表')
+    await button('恢复默认设置').click()
+    await snapshot('power-reset')
+    assert.deepEqual(pages['power-reset'], pages.power)
+    await go('budget')
+    await snapshot('budget')
+    await enter('信号带宽', 142.857)
+    await enter('温度', -15)
+    await move('比较器', 'End')
+    await move('目标 ENOB', 'ArrowLeft')
+    await move('DAC 建立时间占比')
+    await snapshot('budget-edited')
+    await download('导出预算')
+    await download('导出时序')
+    await go('power')
+    await go('budget')
+    await snapshot('budget-reopened')
+    assert.deepEqual(pages['budget-reopened'], pages['budget-edited'])
+    await button('恢复默认设置').click()
+    await snapshot('budget-reset')
+    assert.deepEqual(pages['budget-reset'], pages.budget)
+    return pages
+  } finally {
+    await p.context().close()
+  }
+}
+let created = false
+try {
+  writeFileSync(legacy, old, { flag: 'wx' })
+  created = true
+  const expected = await exercise(pathToFileURL(legacy).href)
+  const actual = await exercise(index)
+  assert.deepEqual(errors, [])
+  assert.deepEqual(Object.keys(actual), Object.keys(expected))
+  for (const key of Object.keys(expected)) assert.deepEqual(actual[key], expected[key], key)
+  console.log('Offline v0.8.0 UI states and downloads identical:', Object.keys(actual).length)
+} finally {
+  if (created) unlinkSync(legacy)
+  await browser.close()
+}

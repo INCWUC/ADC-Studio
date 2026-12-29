@@ -22,5 +22,5 @@ copyFileSync(
 // enter the acquisition worker, and remain part of the same offline file.
 const views = join(root, '_build/js/release/build/incwuc/adc_studio_browser/view/view.js')
 const imports =
-  "import * as ADCReact from 'react'\nimport {createPortal as ADCPortal} from 'react-dom'\nimport { icons as ADCIcons } from '../src/view-host'\n"
+  "import * as ADCReact from 'react'\nimport {save as ADCSave} from '../src/files'\nimport {createPortal as ADCPortal} from 'react-dom'\nimport { icons as ADCIcons } from '../src/view-host'\n"
 writeFileSync(join(root, '_build/adc-view.mjs'), imports + readFileSync(views, 'utf8'))
