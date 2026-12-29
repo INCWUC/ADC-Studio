@@ -169,4 +169,27 @@ declare module '*/adc-kernel.mjs' {
     imd3: number
     reference: number
   }
+
+  type WaveData = {
+    format: 'vcsv' | 'viva' | 'table' | 'spectre'
+    rows: number
+    notices: string[]
+    implicit: boolean
+    cols: {
+      name: string
+      v: Float64Array
+      kind: 'time' | 'real' | 'logic' | 'bus'
+      clock: number
+      scale: number
+      unit: string
+      binary: Float64Array
+      hex: Float64Array
+      binary_width: number
+      packed: number
+    }[]
+  }
+  export function waveReader(format: string): { push: (s: string) => string; finish: () => WaveData }
+  export function parseWave(text: string, format: string): WaveData
+  export function timeUnit(s: string): number
+  export function isTime(s: string): boolean
 }

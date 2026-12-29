@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { reference, baseline } from './reference.mjs'
 import * as now from '../test-results/math.mjs'
@@ -118,5 +119,30 @@ for (const win of old.winTypes)
       1e-12,
     )
   }
+for (const file of readdirSync('examples', { recursive: true }).filter((f) => /\.v?csv$/i.test(f))) {
+  const text = readFileSync('examples/' + file, 'utf8')
+  const left = old.parseWaveText(text, 'auto', file)
+  const right = now.parseWaveText(text, 'auto', file)
+  assert.equal(left.format, right.format, file)
+  assert.equal(left.rows, right.rows, file)
+  assert.deepEqual(right.notices, left.notices)
+  assert.equal(left.cols.length, right.cols.length)
+  for (const [i, c] of left.cols.entries()) {
+    for (const k of [
+      'v',
+      'name',
+      'kind',
+      'clockOf',
+      'scale',
+      'unit',
+      'binary',
+      'binaryWidth',
+      'packedWidth',
+      'implicit',
+      'hex',
+    ])
+      same('parsed fields', c[k], right.cols[i][k])
+  }
+}
 console.log('Reference commit:', baseline)
 console.table(results)
