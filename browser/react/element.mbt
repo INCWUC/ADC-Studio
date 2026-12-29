@@ -141,3 +141,32 @@ extern "js" fn same_object(x : Opaque, y : Opaque) -> Bool =
 pub fn[T] same(a : T, b : T) -> Bool {
   same_object(pack(a), pack(b))
 }
+
+///|
+/// A dependency is passed back to React solely for Object.is comparisons.
+pub fn[T] dep(value : T) -> Opaque {
+  pack(value)
+}
+
+///|
+extern "js" fn compute_if_changed(
+  keys : FixedArray[Opaque],
+  compute : () -> Opaque,
+) -> Opaque =
+  #| (keys,compute)=>ADCReact.useMemo(compute,keys)
+
+///|
+pub fn[T] memo_all(keys : FixedArray[Opaque], compute : () -> T) -> T {
+  unpack(compute_if_changed(keys, fn() { pack(compute()) }))
+}
+
+///|
+pub extern "js" fn Element::parent_fullscreen(
+  self : Element,
+  failed : () -> Unit,
+) -> Unit =
+  #| (el,failed) => {
+  #|   const parent=el?.parentElement
+  #|   if(parent?.requestFullscreen) parent.requestFullscreen().catch(failed)
+  #|   else failed()
+  #| }

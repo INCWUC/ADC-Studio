@@ -133,4 +133,47 @@ declare module '*/adc-view.mjs' {
     inspect: (i: number) => void,
   ): Node
   export function frameCsv(a: Analysis, name: string): void
+
+  type Density = import('./density').Density
+  type DensityOptions = import('./density').DensityOptions
+  type Curve = import('./density').Curve
+  type RecordInfo = ReturnType<typeof import('./records').recordInfo>
+  export function staticPage(p: {
+    source: RecordInfo
+    sources: RecordInfo[]
+    linear: boolean
+    opts: DensityOptions
+    defaults: DensityOptions
+    change: (o: DensityOptions) => void
+    notify: (s: string) => void
+    clear: () => void
+    has_range: boolean
+    start: number
+    end: number
+    measure: (index: number, o: DensityOptions, start: number, end: number, valid: boolean) => Density
+    draw: (
+      list: Density[],
+      view: Curve,
+      dc: boolean,
+      ideal: boolean,
+      narrow: boolean,
+    ) => {
+      x0: number
+      x1: number
+      left: number
+      right: number
+      width: number
+      svg: string
+      x: (i: number) => number
+    }
+    download: (
+      kind: string,
+      base: string,
+      label: string,
+      o: DensityOptions,
+      list: Density[],
+      view: Curve,
+      ideal: boolean,
+    ) => void
+  }): Node
 }

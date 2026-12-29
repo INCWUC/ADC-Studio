@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { Download, Layers } from 'lucide-react'
 import { type Source, num, hz, capturedRate } from './dsp'
-import { Modal, bytes } from './ui'
+import { Modal, bytes, baseName } from './ui'
 import { recordLimit } from './project'
 
 // A selection retains only small tokens. Removing a record releases its
@@ -10,6 +10,17 @@ const ids = new WeakMap<Source, symbol>()
 function token(s: Source) {
   if (!ids.has(s)) ids.set(s, Symbol())
   return ids.get(s)!
+}
+export function recordInfo(s: Source, index: number) {
+  return {
+    token: token(s),
+    index,
+    label: s.alias || s.name,
+    name: baseName(s.name),
+    bits: s.bits || 0,
+    demo: !!s.demo,
+    length: s.samples.length,
+  }
 }
 export function renamed(s: Source, alias: string) {
   const next = { ...s, alias: alias || undefined }
