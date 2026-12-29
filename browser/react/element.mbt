@@ -1,0 +1,81 @@
+///|
+/// React values never cross into the measurement packages. A Node may also
+/// be a primitive string or null, both accepted by the renderer.
+#external
+pub type Node
+
+///|
+#external
+pub type Props
+
+///|
+#external
+pub type Event
+
+///|
+pub extern "js" fn props() -> Props =
+  #| () => ({})
+
+///|
+#external
+pub type Opaque
+
+///|
+/// Only for values passed unchanged to React properties and hooks.
+fn[T] pack(value : T) -> Opaque = "%identity"
+
+///|
+fn[T] unpack(value : Opaque) -> T = "%identity"
+
+///|
+pub fn[T] Props::set(self : Props, key : String, value : T) -> Props {
+  assign(self, key, pack(value))
+}
+
+///|
+extern "js" fn assign(p : Props, k : String, v : Opaque) -> Props =
+  #| (props,key,value) => { props[key] = value; return props }
+
+///|
+pub extern "js" fn text(value : String) -> Node =
+  #| value => value
+
+///|
+pub extern "js" fn empty() -> Node =
+  #| () => null
+
+///|
+pub extern "js" fn element(
+  name : String,
+  props : Props,
+  children : FixedArray[Node],
+) -> Node =
+  #| (name,props,children) => ADCReact.createElement(name,props,...children)
+
+///|
+pub extern "js" fn fragment(children : FixedArray[Node]) -> Node =
+  #| children => ADCReact.createElement(ADCReact.Fragment,null,...children)
+
+///|
+pub extern "js" fn component(
+  name : String,
+  props : Props,
+  children : FixedArray[Node],
+) -> Node =
+  #| (name,props,children) => ADCReact.createElement(ADCIcons[name],props,...children)
+
+///|
+pub fn[T] use_state(initial : T) -> (T, (T) -> Unit) {
+  let result = state(pack(initial))
+  (unpack(result.value), fn(next) { (result.set)(pack(next)) })
+}
+
+///|
+priv struct State {
+  value : Opaque
+  set : (Opaque) -> Unit
+}
+
+///|
+extern "js" fn state(initial : Opaque) -> State =
+  #| initial => { const [value,set] = ADCReact.useState(initial); return {value,set} }

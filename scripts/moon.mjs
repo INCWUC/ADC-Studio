@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { homedir } from 'node:os'
-import { existsSync,copyFileSync } from 'node:fs'
+import { existsSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -14,4 +14,12 @@ export function runMoon(...args) {
 runMoon('build', '--release', '--target', 'js', '--deny-warn')
 // The compiler describes FixedArray as T[]. The browser ABI deliberately
 // passes transferable typed arrays. Give that boundary its own declarations.
-copyFileSync(join(root,'_build/js/release/build/incwuc/adc_studio_browser/web/web.js'),join(root,'_build/adc-kernel.mjs'))
+copyFileSync(
+  join(root, '_build/js/release/build/incwuc/adc_studio_browser/web/web.js'),
+  join(root, '_build/adc-kernel.mjs'),
+)
+// UI-only dependencies are lexical imports. They never become globals or
+// enter the acquisition worker, and remain part of the same offline file.
+const views = join(root, '_build/js/release/build/incwuc/adc_studio_browser/view/view.js')
+const imports = "import * as ADCReact from 'react'\nimport { icons as ADCIcons } from '../src/view-host'\n"
+writeFileSync(join(root, '_build/adc-view.mjs'), imports + readFileSync(views, 'utf8'))
