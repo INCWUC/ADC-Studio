@@ -1,4 +1,6 @@
-# ADC Studio v0.8.0
+# ADC Studio · MoonBit 开发版
+
+基于 [v0.8.0](https://github.com/INCWUC/ADC-Studio/tree/v0.8.0) 迁移。源码构建请先安装 [MoonBit 官方工具链](https://www.moonbitlang.com/download/) 和 Node.js 24，执行 `npm ci`、`npm run test:moon` 和 `npm run build`。日常使用仍直接打开单文件。迁移期间以每个提交中的源码构建结果为准，最后统一刷新离线交付文件。
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。离线文件约 614 KB，已含 27 个工具、示例生成器、字体和文献数据。日常使用无需安装依赖或启动服务器。源码、预览图和用户工程单独存放。
 

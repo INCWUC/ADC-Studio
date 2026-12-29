@@ -16,6 +16,10 @@ const base = realpathSync(tmpdir())
 const dir = mkdtempSync(join(base, 'adc-studio-rebuild-'))
 try {
   for (const item of [
+    'moonbit',
+    'browser',
+    'moon.work',
+    'third_party',
     'package.json',
     'package-lock.json',
     'tsconfig.json',

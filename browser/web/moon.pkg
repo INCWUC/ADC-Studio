@@ -1,0 +1,10 @@
+import {
+  "incwuc/adc_studio/dsp",
+}
+
+pkgtype(kind: "foreign_library")
+
+options(
+  supported_targets: "+js",
+  link: { "js": { "format": "esm" } },
+)

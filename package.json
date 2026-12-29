@@ -1,12 +1,13 @@
 {
   "name": "adc-studio",
-  "version": "0.8.0",
+  "version": "0.9.0-dev.1",
   "license": "MIT",
   "description": "Local ADC analysis and design workbench",
   "scripts": {
     "test": "node tests/numeric.mjs && node tests/cadence.mjs && node tests/analysis.mjs && node tests/bench.mjs && node tests/sar.mjs && node tests/next.mjs && node tests/refine.mjs && node tests/benchmark.mjs && node tests/design-group.mjs",
     "build": "node scripts/build.mjs",
-    "check": "tsc -p tsconfig.json",
+    "check": "node scripts/moon.mjs && tsc -p tsconfig.json",
+    "test:moon": "moon test --target js --deny-warn && moon test --target wasm-gc --deny-warn",
     "test:ui": "node tests/ui.mjs && node tests/cadence-ui.mjs && node tests/analysis-ui.mjs && node tests/bench-ui.mjs && node tests/sar-ui.mjs && node tests/next-ui.mjs && node tests/refine-ui.mjs && node tests/literature.mjs --no-snap && node tests/survey-map.mjs && node tests/benchmark-ui.mjs && node tests/design-group-ui.mjs && node tests/appearance.mjs && node tests/manuals.mjs",
     "test:rebuild": "node tests/rebuild.mjs",
     "test:large": "node tests/large.mjs",

@@ -1,3 +1,5 @@
+import { dbp, amp, offsetCode } from '../_build/js/release/build/incwuc/adc_studio_browser/web/web.js'
+export { dbp, amp, offsetCode }
 // Full scale is the peak value of a full-scale sine, normalized to 1.
 export type WindowName = 'Hann' | 'Blackman-Harris' | 'BH7' | 'Rectangular' | 'Hamming'
 export type SearchMode = 'all' | 'band' | 'manual'
@@ -57,12 +59,6 @@ export function widthFor(w: WindowName) {
 export function sampleTime(s: Source, i: number, fs: number) {
   return s.times?.[i] ?? i / fs
 }
-// Both code-edge and code-centre normalization map to the same half-open
-// interval. Rounding shifts a centre-normalized record up by one whole code.
-export function offsetCode(v: number, bits: number) {
-  const n = 2 ** bits
-  return clamp(Math.floor((v + 1) * n * 0.5), 0, n - 1)
-}
 export function capturedRate(s: Source) {
   const t = s.times
   if (t && t.length > 1 && t[t.length - 1] > t[0]) return (t.length - 1) / (t[t.length - 1] - t[0])
@@ -70,8 +66,6 @@ export function capturedRate(s: Source) {
 }
 export const clamp = (n: number, l: number, h: number) => Math.min(h, Math.max(l, n))
 export const pow2floor = (n: number) => 2 ** Math.floor(Math.log2(n))
-export const dbp = (v: number) => 10 * Math.log10(Math.max(1e-30, v))
-export const amp = (db: number) => 10 ** (db / 20)
 export const tau = 2 * Math.PI
 export function normal(seed = 3141592) {
   let x = seed | 0

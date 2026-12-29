@@ -3,3 +3,5 @@ test-results/
 /ADC-Studio-v*.zip
 *.tmp
 *.log
+/_build/
+/.mooncakes/

@@ -1,3 +1,4 @@
+import './moon.mjs'
 // Deterministic sampled records and transient waveforms for the offline examples.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'

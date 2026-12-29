@@ -1,3 +1,4 @@
+import '../scripts/moon.mjs'
 import { build } from 'esbuild'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'

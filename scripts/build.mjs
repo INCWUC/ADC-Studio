@@ -1,3 +1,4 @@
+import './moon.mjs'
 import { build, transform } from 'esbuild'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -9,6 +10,10 @@ const read = (p) => readFileSync(p, 'utf-8')
 const licenses =
   'ADC Studio\n' +
   read('LICENSE') +
+  '\n\nMoonBit core · https://github.com/moonbitlang/core\n' +
+  read('third_party/moonbit-core/NOTICE') +
+  '\n' +
+  read('third_party/moonbit-core/LICENSE') +
   '\n' +
   ['react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/inter', 'fflate']
     .map((pkg) => pkg + '\n' + read('node_modules/' + pkg + '/LICENSE'))
