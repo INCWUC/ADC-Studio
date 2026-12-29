@@ -1,12 +1,12 @@
 import {
-  acquire,
-  timeline,
+  captureData,
+  checkSelection,
+  previewRange,
   previewWave,
   timeLabel as showTime,
   previewEnvelope,
   channelStats,
   recommendChannels,
-  clockScore,
   indexedBits as signalBits,
   channelIds,
   checkTimes,
@@ -14,7 +14,7 @@ import {
 } from '../_build/adc-kernel.mjs'
 import { type Column } from './data'
 import { type Dataset, type Format, formatTitle } from './cadence'
-import { pow2floor, type Source, type Params, valid, hz, num, short, clamp } from './dsp'
+import { type Source, type Params, valid } from './dsp'
 
 export type InputMode = 'volt' | 'diff' | 'unsigned' | 'signed' | 'binary' | 'bits' | 'hex'
 export type Sampling = 'rows' | 'grid' | 'edge'
@@ -319,123 +319,43 @@ export function extract(
   requested: Format = 'auto',
 ): Extraction {
   const digital = s.mode !== 'volt' && s.mode !== 'diff'
-  if (!Number.isInteger(s.bits) || s.bits < 1 || s.bits > 24) throw Error('位宽需要在 1 到 24 bit 之间。')
-  if (!digital && !(s.normalizedBy > 0)) throw Error('满量程峰值必须大于 0。')
-  if (!(s.fs >= 1e-3 && s.fs <= 1e14)) throw Error('采样频率超出范围。')
-  if (!Number.isInteger(s.skip) || s.skip < 0 || !Number.isInteger(s.stride) || s.stride < 1)
+  if (!Number.isInteger(s.bits)) throw Error('位宽需要在 1 到 24 bit 之间。')
+  if (!Number.isInteger(s.skip) || !Number.isInteger(s.stride))
     throw Error('跳过点数需为非负整数，边沿间隔需为正整数。')
   const ids = useIds(info, s)
-  if (s.mode === 'bits' && (ids.length !== s.bits || ids.some((n) => n < 0)))
-    throw Error('没有足够的位信号，请检查位宽和每一位的信号映射。')
-  if (new Set(ids).size !== ids.length) throw Error('信号重复。请检查差分正负端或每一位的映射。')
-  const waves = ids.map((id) => wave(data, info, s, id)),
-    main = waves[0]
-  if (s.sampling === 'edge' && ids.includes(s.clock))
-    throw Error('时钟不应包含在所选信号中，请重新选择时钟或位列。')
-  const clock = s.sampling === 'edge' ? wave(data, info, s, s.clock, true) : undefined
-  if (s.sampling !== 'rows' && (!main.t || waves.some((w) => !w.t) || (clock && !clock.t)))
-    throw Error('重采样需要每条波形的时间轴，请选择时间列。')
-  const first = Math.max(...waves.map((w) => w.start)),
-    last = Math.min(...waves.map((w) => w.end))
-  let from = s.startSec ?? first,
-    to = s.endSec ?? last
-  const tol = Math.max(
-    1e-25,
-    Math.max(Math.abs(first), Math.abs(last), Math.abs(from), Math.abs(to)) * Number.EPSILON * 24,
-  )
-  if (!(last > first)) throw Error('所选信号没有共同的有效时间范围。')
-  if (from < first - tol || to > last + tol)
-    throw Error(
-      '时间范围超过信号交集（' + timeLabel(first) + ' 至 ' + timeLabel(last) + '）。请调整起止时间。',
-    )
-  if (!(to > from)) throw Error('结束时间必须大于起始时间。')
-  const warnings = data.notices.slice()
-  if (
-    s.sampling === 'rows' &&
-    main.t &&
-    info.channels.some((c) => !ids.includes(c.id) && c.axis >= 0 && clockScore(c.name) > 0 && c.max > c.min)
-  )
-    warnings.push('文件中有时钟或转换完成信号。逐行取样要求每行正好对应一次转换，否则请改用时钟边沿取样。')
-  if (!main.t && data.cols.some((c) => c.kind === 'time'))
-    warnings.push('已忽略文件中的时间列，逐行使用手动采样率。')
-  if (waves.some((w) => w.start !== first || w.end !== last))
-    warnings.push('仅使用所选信号共同覆盖的时间段。')
-  const traces = waves.map((w) => asTrace(w, info))
-  const timing = timeline(
-    traces,
-    clock ? asTrace(clock, info) : traces[0],
-    s,
-    from,
-    to,
-    tol,
-    timeLabel,
-    num,
-    short,
-  )
-  const { times, fs, minPeriod, maxPeriod, worstEdge, deltaPct } = timing
-  const count = times.length,
-    t0 = times[0],
-    t1 = times[count - 1]
-  let method = ''
-  if (s.sampling === 'rows') method = main.t ? '按时间列逐行取样' : '按文件顺序逐行取样'
-  else if (s.sampling === 'grid') method = '固定 ' + hz(fs, 6) + ' · 延时 ' + timeLabel(s.phaseSec)
-  else {
-    method =
-      clock!.name +
-      ' ' +
-      (s.falling ? '下降沿' : '上升沿') +
-      ' · ' +
-      short(s.threshold, 6) +
-      ' V · 延时 ' +
-      timeLabel(s.phaseSec)
-    if (s.stride !== 1) method += ' · 每 ' + s.stride + ' 个边沿'
-  }
-  if (clock) {
-    if (deltaPct > 20)
-      throw Error(
-        '时钟周期的最大偏差达到 ' +
-          short(deltaPct, 2) +
-          '%，可能有漏沿或多沿。第 ' +
-          worstEdge +
-          ' 至 ' +
-          (worstEdge + 1) +
-          ' 个采样点（' +
-          timeLabel(times[worstEdge - 1]) +
-          ' 至 ' +
-          timeLabel(times[worstEdge]) +
-          '）间隔为 ' +
-          timeLabel(times[worstEdge] - times[worstEdge - 1]) +
-          '。请检查时钟、阈值及起止时间。',
-      )
-    if (deltaPct > 0.5)
-      warnings.push('时钟周期间隔有波动，按平均采样率标定频率轴。请确认这是预期的时钟抖动。')
-    if (Math.abs(s.phaseSec) >= minPeriod / s.stride)
-      warnings.push('延时超过一个原始边沿周期，样本可能来自另一转换周期。')
-  }
-  const { samples, minimum, maximum, dc, clip, maxGap, near, firstClip, firstNear, maxGapAt, firstRaw } =
-    acquire(traces, s, timing, tol, timeLabel, num, short)
-  if (near) warnings.push(num(near) + ' 个位电平靠近判决阈值，请避开切换沿。')
-  if (maxGap * fs > 1.05)
-    warnings.push('个别插值区间超过采样周期，原始波形可能较稀疏。高精度测量优先使用 Spectre strobe 输出。')
-  if (Math.abs(maximum - minimum) < 1e-14)
-    warnings.push('采样结果为常量（' + short(firstRaw, 6) + '），请核对信号、位宽和采样时刻。')
-  if (clip) warnings.push(num(clip) + ' 点超出满量程，请核对峰值与直流中点。')
-  if (s.sampling !== 'rows')
-    method +=
-      ' · ' +
-      (waves.every((w) => w.hold)
-        ? '前值保持'
-        : waves.every((w) => !w.hold)
-          ? '线性插值'
-          : '模拟量插值，逻辑量前值保持')
-  const names = waves.map((w) => w.name)
-  const signal =
-    s.mode === 'diff' ? names.join(' − ') : s.mode === 'bits' ? names[0] + ' … ' + names.at(-1) : main.name
-  const axis = main.t
-    ? s.time === -2 && waves.some((x) => x.axisId !== main.axisId)
-      ? '各信号独立 X 列'
-      : data.cols[main.axisId].name
-    : '手动采样率'
+  const issue = checkSelection(s, ids, s.clock)
+  if (issue) throw Error(issue)
+  const traces = ids.map((id) => asTrace(wave(data, info, s, id), info))
+  const main = traces[0]
+  const clock = s.sampling === 'edge' ? asTrace(wave(data, info, s, s.clock, true), info) : undefined
+  const {
+    data: result,
+    axis,
+    signal,
+    channels: names,
+    description: method,
+    warnings,
+    n,
+  } = captureData(traces, clock ?? main, s, {
+    ids,
+    channels: info.channels,
+    notices: data.notices,
+    time: s.time,
+    n: s.n,
+    first: s.startSec ?? 0,
+    last: s.endSec ?? 0,
+    has_first: s.startSec != null,
+    has_last: s.endSec != null,
+  })
+  const {
+    timing,
+    values,
+    flags,
+    coverage: { tolerance: tol },
+  } = result
+  const { times, fs, minPeriod, maxPeriod, deltaPct } = timing
+  const { samples, minimum, maximum, dc, clip, maxGap, near } = values
+  const count = times.length
   const meta: CaptureRecord = {
     format: data.format,
     requested,
@@ -445,8 +365,8 @@ export function extract(
     clock: clock?.name,
     axis,
     method,
-    start: t0,
-    end: t1,
+    start: times[0],
+    end: times[count - 1],
     deltaPct,
     minPeriod,
     maxPeriod,
@@ -465,7 +385,7 @@ export function extract(
     capture: meta,
     note: formatTitle(data.format) + ' · ' + signal + ' · ' + method,
     params: {
-      n: s.n === -1 ? count : s.n || Math.min(pow2floor(count), 2 ** 20),
+      n,
       fs,
       osr: s.osr,
       start: 0,
@@ -478,15 +398,8 @@ export function extract(
   if (error) throw Error(error)
   // The parser keeps the channels in the worker. Scrubbing reconstructs only
   // the displayed interval and never changes sampling or the FFT start.
-  const flags: InspectResult['flags'] = []
-  if (clip) flags.push({ index: firstClip, title: '首次超量程' })
-  if (near) flags.push({ index: firstNear, title: '首次靠近阈值' })
-  if (clock && deltaPct > 0.5) flags.push({ index: worstEdge, title: '最大周期偏差' })
-  if (maxGap * fs > 1.05) flags.push({ index: maxGapAt, title: '最大插值间隔' })
   const previewAt = (position: number): InspectResult => {
-    const start = clamp(Math.floor(position) || 0, 0, count - 13)
-    const left = Math.max(first, times[start] - 0.6 / fs),
-      right = Math.min(last, times[start + 12] + 0.65 / fs)
+    const { start, left, right } = previewRange(result, position)
     const { points, events, ...rawTrace } = previewWave(
       traces,
       s,
@@ -498,7 +411,7 @@ export function extract(
       right,
       tol,
     )
-    const clockTrace = clock ? previewEnvelope(asTrace(clock, info), left, right) : { time: [], value: [] }
+    const clockTrace = clock ? previewEnvelope(clock, left, right) : { time: [], value: [] }
     const trace = {
       ...rawTrace,
       left,

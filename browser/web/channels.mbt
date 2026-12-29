@@ -25,9 +25,3 @@ pub fn channel_ids(
 ) -> FixedArray[Int32] {
   @wave.channel_ids(mode, index, minus, msb, mapping)
 }
-
-///|
-#export_name("clockScore")
-pub fn clock_score(name : String) -> Int32 {
-  @wave.clock_score(name)
-}

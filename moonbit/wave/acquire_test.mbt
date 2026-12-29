@@ -99,3 +99,25 @@ test "edge polarity, analog crossing time, row bounds" {
   assert_eq(@wave.lower([1.0, 1.0, 2.0], 1.0, true), 2)
   assert_eq(@wave.lower([1.0, 1.0, 2.0], 1.0, false), 0)
 }
+
+///|
+test "selected time bounds and limited random access preview" {
+  let a = ramp()
+  let result = @wave.capture([a], None, plan(), None, None)
+  assert_eq(result.timing.times.length(), 129)
+  assert_eq(result.preview_range(-5).unwrap().start, 0)
+  assert_eq(result.preview_range(1.0e26).unwrap().start, 116)
+  assert_eq(@wave.chosen_length(129, 0), 128)
+  assert_eq(@wave.chosen_length(129, -1), 129)
+  assert_true(
+    @wave.check_selection({ ..plan(), mode: "diff", }, [1, 1], 0) != "",
+  )
+  let outside = try {
+    ignore(@wave.capture([a], None, plan(), Some(-0.001), None))
+    false
+  } catch {
+    @wave.Outside(_, _) => true
+    _ => false
+  }
+  assert_true(outside)
+}

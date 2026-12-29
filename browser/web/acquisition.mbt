@@ -34,14 +34,6 @@ pub fn transitions(
 }
 
 ///|
-extern "js" fn invalid_timeline(message : String) -> @wave.Timeline =
-  #| (message) => {throw new Error(message)}
-
-///|
-extern "js" fn invalid_capture(message : String) -> @wave.Acquisition =
-  #| (message) => {throw new Error(message)}
-
-///|
 fn describe_error(
   e : @wave.SampleError,
   time : (Double) -> String,
@@ -75,41 +67,6 @@ fn describe_error(
       "，超出 " +
       bits.to_string() +
       " 位整数范围。请核对格式、位宽与编码。"
-  }
-}
-
-///|
-#export_name("timeline")
-pub fn timeline(
-  w : FixedArray[@wave.Trace],
-  clock : @wave.Trace,
-  s : @wave.SamplePlan,
-  from : Double,
-  to : Double,
-  tol : Double,
-  time : (Double) -> String,
-  number : (Int32) -> String,
-  decimal : (Double, Int32) -> String,
-) -> @wave.Timeline {
-  let clk = if s.sampling == "edge" { Some(clock) } else { None }
-  @wave.timeline(w, clk, s, from, to, tol) catch {
-    e => invalid_timeline(describe_error(e, time, number, decimal))
-  }
-}
-
-///|
-#export_name("acquire")
-pub fn acquire(
-  w : FixedArray[@wave.Trace],
-  s : @wave.SamplePlan,
-  t : @wave.Timeline,
-  tol : Double,
-  time : (Double) -> String,
-  number : (Int32) -> String,
-  decimal : (Double, Int32) -> String,
-) -> @wave.Acquisition {
-  @wave.acquire(w, s, t, tol) catch {
-    e => invalid_capture(describe_error(e, time, number, decimal))
   }
 }
 

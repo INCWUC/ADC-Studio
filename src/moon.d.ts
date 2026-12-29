@@ -203,7 +203,6 @@ declare module '*/adc-kernel.mjs' {
     low: number
     high: number
   }
-  type Formatters = [(t: number) => string, (n: number) => string, (v: number, d: number) => string]
   type Timeline = {
     times: Float64Array<ArrayBuffer>
     row0: number
@@ -228,34 +227,53 @@ declare module '*/adc-kernel.mjs' {
     step: number,
     hits: Uint32Array,
   ): void
-  export function timeline(
-    w: Signal[],
+  export function checkSelection(p: SamplePlan, ids: number[], clock: number): string
+  type CaptureData = {
+    coverage: { tolerance: number; first: number; last: number; shared: boolean; start: number; end: number }
+    flags: import('./capture').InspectResult['flags']
+    timing: Timeline
+    values: {
+      samples: Float64Array<ArrayBuffer>
+      firstRaw: number
+      minimum: number
+      maximum: number
+      dc: number
+      clip: number
+      maxGap: number
+      near: number
+      firstClip: number
+      firstNear: number
+      maxGapAt: number
+    }
+  }
+  export function captureData(
+    waves: Signal[],
     clock: Signal,
     p: SamplePlan,
-    start: number,
-    end: number,
-    tol: number,
-    ...format: Formatters
-  ): Timeline
-  export function acquire(
-    w: Signal[],
-    p: SamplePlan,
-    t: Timeline,
-    tol: number,
-    ...format: Formatters
+    o: {
+      ids: number[]
+      channels: import('./capture').Channel[]
+      notices: string[]
+      time: number
+      n: number
+      first: number
+      last: number
+      has_first: boolean
+      has_last: boolean
+    },
   ): {
-    samples: Float64Array<ArrayBuffer>
-    firstRaw: number
-    minimum: number
-    maximum: number
-    dc: number
-    clip: number
-    maxGap: number
-    near: number
-    firstClip: number
-    firstNear: number
-    maxGapAt: number
+    data: CaptureData
+    axis: string
+    signal: string
+    description: string
+    warnings: string[]
+    channels: string[]
+    n: number
   }
+  export function previewRange(
+    capture: CaptureData,
+    position: number,
+  ): { start: number; left: number; right: number }
 
   export function previewWave(
     w: Signal[],
@@ -768,7 +786,6 @@ declare module '*/adc-kernel.mjs' {
     msb: boolean,
     mapping: number[],
   ): number[]
-  export function clockScore(name: string): number
 
   export function readMatrix(
     bytes: Uint8Array,
