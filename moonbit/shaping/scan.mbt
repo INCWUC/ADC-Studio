@@ -188,15 +188,7 @@ pub fn nearest_bin(x : Double, n : Int32, osr : Int32) -> Int32 {
 pub fn baseline(p : LoopConfig, kind : String) -> LoopConfig? {
   match kind {
     "source" => None
-    "quiet" =>
-      Some({
-        ..p,
-        thermal: false,
-        sampleNoise: 0.0,
-        noise: 0.0,
-        jitter: 0.0,
-        resNoise: 0.0,
-      })
+    "quiet" => Some(p.quiet())
     "nominal" => Some({ ..p, output: "nominal", })
     _ => Some({ ..p, architecture: "SAR", })
   }

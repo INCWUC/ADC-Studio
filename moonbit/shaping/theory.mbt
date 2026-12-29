@@ -106,6 +106,7 @@ pub fn LoopConfig::valid(p : LoopConfig) -> Bool {
   in_range(p.limit, 0.0, 1.0e5) &&
   in_range(p.temperature, -273.15, 1000.0) &&
   in_range(p.cs, 0.01, 1.0e9) &&
+  valid_omissions(p.omit) &&
   p.design.valid()
 }
 

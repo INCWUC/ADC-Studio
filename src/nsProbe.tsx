@@ -1,30 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
-import {
-  ArrowRight,
-  Download,
-  Activity,
-  GitCompareArrows,
-  Orbit,
-  Play,
-  Square,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { ArrowRight, Download, Activity, Orbit, ChevronLeft, ChevronRight } from 'lucide-react'
 import { clamp, dbp, hz, metric, short, num } from './dsp'
 import { Plot } from './charts'
-import { NumberBox, Panel, Select, saveCSV, save, IconBtn, Seg } from './ui'
-import {
-  loopPower,
-  loopTheory,
-  replay,
-  scanPoints,
-  type LoopConfig,
-  type LoopRun,
-  type ScanMode,
-  type ScanRow,
-} from './nsLoop'
+import { NumberBox, Panel, saveCSV, save, IconBtn, Seg } from './ui'
+import { loopPower, loopTheory, replay, type LoopConfig, type LoopRun } from './nsLoop'
 import { type Network, type SarConfig } from './sarCore'
-import { useJob } from './jobs'
+import { loopScan } from '../_build/adc-view.mjs'
+import { useScanDriver } from './loopScan'
 
 type Probe = { p: LoopConfig; r: LoopRun; a: Network }
 export function saveNodes({ p, r, a }: Probe) {
@@ -362,14 +344,6 @@ export function ResponsePanel({
   )
 }
 
-const modes: [ScanMode, string][] = [
-  ['architecture', '架构对照'],
-  ['ablation', '逐项关闭误差'],
-  ['repeat', '噪声重复试验'],
-  ['level', '输入幅度'],
-  ['osr', '过采样率'],
-  ['gain', '反馈增益'],
-]
 export function ScanPanel({
   p,
   sar,
@@ -381,206 +355,5 @@ export function ScanPanel({
   apply: (p: LoopConfig) => void
   noise: boolean
 }) {
-  const [mode, set] = useState<ScanMode>(noise ? 'ablation' : 'architecture')
-  const [rows, collect] = useState<ScanRow[]>([])
-  const job = useJob()
-  const cases = scanPoints(p, mode)
-  useEffect(() => {
-    job.cancel()
-    collect([])
-    job.warn('')
-  }, [p, sar, mode])
-  const best = rows.reduce((k, r, i) => (!r.error && (k < 0 || r.sndr! > rows[k].sndr!) ? i : k), -1)
-  const accepted = rows.flatMap((r) => (r.error ? [] : [r.sndr!]))
-  const mean = accepted.reduce((s, v) => s + v, 0) / accepted.length
-  const sd =
-    accepted.length < 2
-      ? NaN
-      : Math.sqrt(accepted.reduce((s, v) => s + (v - mean) ** 2, 0) / (accepted.length - 1))
-  const delta = (v: ScanRow) => (v.error || rows[0].error ? NaN : v.sndr! - rows[0].sndr!)
-  const start = () => {
-    collect([])
-    job.run({ type: 'loop-scan', p, sar, mode }, (m) => {
-      if (m.type === 'scan-row') collect((x) => [...x, m.row])
-    })
-  }
-  const noGain = mode === 'gain' && (p.loop === 'SAR' || p.loop === 'Custom')
-  return (
-    <Panel
-      title="同条件扫描"
-      icon={<GitCompareArrows />}
-      cls="ns-scan"
-      action={
-        <button
-          className="plain"
-          disabled={!rows.length}
-          onClick={() =>
-            saveCSV('NS_scan.csv', [
-              [
-                'case',
-                'fin_Hz',
-                'SNDR_dB',
-                'ENOB_bit',
-                'SFDR_dBc',
-                'peak_LSB',
-                'overload',
-                'limited',
-                'digital_rail',
-                'issue',
-                'seed',
-                'delta_first_dB',
-                'input_bin',
-              ],
-              ...rows.map((v, i) =>
-                [
-                  v.name,
-                  v.fin,
-                  v.sndr,
-                  v.enob,
-                  v.sfdr,
-                  v.peak,
-                  v.clips,
-                  v.limited,
-                  v.rail,
-                  v.error,
-                  cases[i].p.seed,
-                  delta(v),
-                  v.bin,
-                ].map((x) => (typeof x === 'number' && !Number.isFinite(x) ? '' : x)),
-              ),
-            ])
-          }
-        >
-          <Download />
-          扫描 CSV
-        </button>
-      }
-    >
-      <div className="lab-actions">
-        <Select label="扫描项目" items={modes} value={mode} change={set} />
-        {job.busy ? (
-          <button className="button sm" onClick={job.cancel}>
-            <Square />
-            停止扫描
-          </button>
-        ) : (
-          <button className="button sm primary" disabled={noGain} onClick={start}>
-            <Play />
-            开始扫描
-          </button>
-        )}
-        <span className="lab-note">
-          {rows.length} / {cases.length} 组
-        </span>
-      </div>
-      {job.busy && <progress max={cases.length} value={rows.length} />}
-      {job.error && (
-        <p role="alert" className="error-text">
-          {job.error}
-        </p>
-      )}
-      <p className="lab-note">
-        {noGain
-          ? '当前结构没有可扫的反馈增益。'
-          : mode === 'osr'
-            ? '每组按窗宽重选相干频点，通常在带宽的 36% 附近。表中列出实际输入频率和频点。'
-            : mode === 'ablation'
-              ? '每次只关闭一个误差源，保留重构系数。各行差值相对第一行，不能直接相加。'
-              : mode === 'repeat'
-                ? '固定阵列，仅改变噪声种子。对有效 SNDR 的分贝数值计算均值和样本标准差。'
-                : '固定阵列、相干频点与随机种子。'}{' '}
-        越界、限幅和无效点不参与统计。更改配置或切换视图会清除记录。
-      </p>
-      {mode === 'repeat' && rows.length > 0 ? (
-        <div className="ns-readout">
-          <span>
-            有效数
-            <b>
-              {accepted.length} / {rows.length}
-            </b>
-          </span>
-          <span>
-            均值<b>{metric(mean, 3)} dB</b>
-          </span>
-          <span>
-            标准差<b>{metric(sd, 3)} dB</b>
-          </span>
-          <span>
-            最低值<b>{metric(Math.min(...accepted), 3)} dB</b>
-          </span>
-        </div>
-      ) : (
-        best >= 0 && (
-          <div className="hint">
-            <b>已完成组中最高</b> {rows[best].name} · {metric(rows[best].sndr!)} dB
-          </div>
-        )
-      )}
-      {!!rows.length && (
-        <div className="scroll-table readings scan-list">
-          <table>
-            <thead>
-              <tr>
-                {[
-                  '工况',
-                  'SNDR (dB)',
-                  mode === 'ablation' ? '差值 dB' : 'ENOB',
-                  '峰值 LSB',
-                  '状态',
-                  '操作',
-                ].map((x) => (
-                  <th key={x}>{x}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((v, j) => (
-                <tr key={j}>
-                  <td>
-                    {v.name}
-                    {mode === 'osr' && v.bin !== undefined && (
-                      <div className="lab-note">
-                        {hz(v.fin, 6)} · Bin {v.bin}
-                      </div>
-                    )}
-                  </td>
-                  <td data-label="SNDR (dB)">
-                    <div className={'ns-score' + (best === j ? ' best' : '')}>
-                      <div
-                        style={{ width: clamp((Number.isFinite(v.sndr) ? v.sndr! : 0) / 1.6, 0, 100) + '%' }}
-                      />
-                      <b>{metric(v.sndr!)}</b>
-                    </div>
-                  </td>
-                  <td data-label={mode === 'ablation' ? '差值 dB' : 'ENOB'}>
-                    {mode === 'ablation' ? metric(delta(v), 3) : metric(v.enob!)}
-                  </td>
-                  <td data-label="峰值 LSB">{short(v.peak!)}</td>
-                  <td data-grade="" className={v.error ? 'sar-bad' : 'sar-good'} title={v.error}>
-                    {v.error ? (v.sndr === undefined ? '未计算' : v.error) : '有效'}
-                  </td>
-                  <td data-end="">
-                    <button
-                      className="plain"
-                      disabled={v.sndr === undefined || job.busy}
-                      onClick={() => apply(cases[j].p)}
-                    >
-                      载入
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {rows
-        .filter((v) => v.sndr === undefined)
-        .map((v) => (
-          <p className="lab-note" key={v.name}>
-            {v.name}　{v.error}
-          </p>
-        ))}
-    </Panel>
-  )
+  return loopScan(useScanDriver(p, sar, apply), noise)
 }

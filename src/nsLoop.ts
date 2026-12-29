@@ -56,7 +56,7 @@ export function defaultLoop(): LoopConfig {
   const { architecture, ...p } = engine.loopDefaults()
   return { ...p, loop: architecture as Architecture, design: designPreset(2) }
 }
-const nativeLoop = (p: LoopConfig) => ({ ...p, architecture: p.loop })
+export const nativeLoop = (p: LoopConfig) => ({ ...p, architecture: p.loop })
 const between = (v: number, a: number, b: number) => Number.isFinite(v) && v >= a && v <= b
 const integer = (v: number, a: number, b: number) => Number.isInteger(v) && between(v, a, b)
 // Check the untyped JSON structure before calling the numerical domain validators.
@@ -173,7 +173,7 @@ export type ScanMode = 'architecture' | 'level' | 'gain' | 'osr' | 'ablation' | 
 export const gains = engine.loopGains(),
   leaks = engine.loopLeaks()
 export type ScanPoint = { name: string; p: LoopConfig }
-function uiLoop({ architecture, ...values }: ReturnType<typeof engine.loopDefaults>): LoopConfig {
+export function uiLoop({ architecture, ...values }: ReturnType<typeof engine.loopDefaults>): LoopConfig {
   return { ...values, loop: architecture as Architecture }
 }
 export function scanPoints(p: LoopConfig, mode: ScanMode): ScanPoint[] {

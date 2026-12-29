@@ -1,8 +1,12 @@
-# ADC Studio · v0.11.0
+# ADC Studio · v0.11.1
 
-**[下载 v0.11.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.11.0/ADC-Studio-v0.11.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.11.0/ADC-Studio-v0.11.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.11.0/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.11.1 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.11.1/ADC-Studio-v0.11.1.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.11.1/ADC-Studio-v0.11.1.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.11.1/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 634 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 637 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.11.1 · NS-SAR 参数控制与扫描热力图
+
+闭环配置、热噪声、共享阵列误差开关、同条件扫描表和 99 点增益与泄漏热力图已迁至 MoonBit。支持保留已完成的扫描行、定位有效组最高 SNDR、查看所选频谱和回填闭环参数。
 
 ## v0.11.0 · NTF 设计器与闭环验证
 

@@ -628,4 +628,33 @@ declare module '*/adc-view.mjs' {
     send: (r: import('./nsLoop').Design, bits: number, osr: number, stim: number) => void
     notify: (s: string) => void
   }): Node
+
+  type NativeLoop = ReturnType<typeof import('../_build/adc-kernel.mjs').loopDefaults>
+  type ScanDriver = {
+    p: NativeLoop
+    sar: SarConfig
+    apply: (p: NativeLoop) => void
+    run: (
+      p: NativeLoop,
+      mode: import('./nsLoop').ScanMode,
+      next: (row: {
+        trial: ReturnType<typeof import('../_build/adc-kernel.mjs').measureLoop> | undefined
+        error: string
+      }) => void,
+      finish: (error: string) => void,
+    ) => () => void
+  }
+  export function loopGrid(
+    driver: ScanDriver,
+    change: (p: NativeLoop) => void,
+    publish: (p: NativeLoop) => void,
+  ): Node
+  export function loopScan(driver: ScanDriver, noise: boolean): Node
+  export function loopControls(
+    p: NativeLoop,
+    a: Network,
+    change: (p: NativeLoop) => void,
+    noise: boolean,
+    sweep: boolean,
+  ): Node
 }
