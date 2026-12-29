@@ -508,5 +508,18 @@ for (const { data, expected } of matSamples()) {
     same('Sample CSV boundaries', expected, now.csvChunks('k,t,x', n, line).join(''))
   }
 }
+for (const shared of [false, true]) {
+  const p = { ...old.defaultLoop(), shared, omit: shared ? ['sigma'] : [], n: 4096, seed: 99999999 }
+  const c = old.defaultSar()
+  for (const mode of ['architecture', 'grid', 'osr', 'gain', 'level', 'ablation', 'repeat']) {
+    const a = old.scanPoints(p, mode),
+      b = now.scanPoints(p, mode)
+    same('Sweep plan and settings', a, b)
+    for (const i of [...new Set([0, Math.floor(a.length / 2), a.length - 1])])
+      same('Sweep measurements', old.measureLoop(a[i], c), now.measureLoop(b[i], c), 1e-8, 1e-12)
+  }
+}
+for (const value of [undefined, null, '10e6'])
+  for (const fn of ['metric', 'hz', 'short']) same('Missing values', old[fn](value), now[fn](value))
 console.log('Reference commit:', baseline)
 console.table(results)

@@ -45,13 +45,8 @@ export type SarConfig = {
 }
 export const presetWeights = sar.presetWeights
 export function replaceWeights(bits: number, weights: number[]) {
-  return {
-    bits,
-    weights,
-    trim: weights.map(() => 0),
-    pattern: weights.map((_, i) => (i % 2 ? 'mono' : 'mcs')),
-    correction: { bias: 0, weights: weights.slice() },
-  }
+  const { trim, pattern, correction } = sar.withWeights(bits, weights)
+  return { bits, weights, trim, pattern, correction }
 }
 export function defaultSar(): SarConfig {
   const c = sar.defaultSar()

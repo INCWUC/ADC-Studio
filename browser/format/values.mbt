@@ -17,8 +17,12 @@ pub extern "js" fn thousands(x : Double) -> String =
   #| x => x.toLocaleString("en-US")
 
 ///|
+/// Unavailable readings in browser tables can also be undefined.
+fn displayable(x : Double) -> Bool = "Number" "isFinite"
+
+///|
 pub fn metric(x : Double, digits : Int32) -> String {
-  if !x.is_finite() {
+  if !displayable(x) {
     return "—"
   }
   let raw = fixed(x, digits)
@@ -31,7 +35,7 @@ pub fn metric(x : Double, digits : Int32) -> String {
 
 ///|
 pub fn short(x : Double, digits : Int32) -> String {
-  if !x.is_finite() {
+  if !displayable(x) {
     return "—"
   }
   decimal(number(fixed(x, digits)))
@@ -39,7 +43,7 @@ pub fn short(x : Double, digits : Int32) -> String {
 
 ///|
 pub fn hz(f : Double, digits : Int32) -> String {
-  if !f.is_finite() {
+  if !displayable(f) {
     return "—"
   }
   let mag = f.abs() * (1.0 + 1.0e-12)

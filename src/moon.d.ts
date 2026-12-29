@@ -779,4 +779,42 @@ declare module '*/adc-kernel.mjs' {
   export function exportTable(rows: unknown[][]): string
   export function worksheet(rows: unknown[][]): string
   export function csvChunks(header: string, n: number, line: (i: number) => string): string[]
+
+  export function withWeights(bits: number, weights: number[]): SarConfig
+  export function loopGains(): number[]
+  export function loopLeaks(): number[]
+  export function loopTypes(): import('./nsLoop').Architecture[]
+  export function loopLabel(key: string): string
+  export function omissionNames(): import('./nsLoop').Omission[]
+  export function omissionLabel(k: string): string
+  export function omissionsValid(keys: string[]): boolean
+  export function nearestBin(x: number, n: number, osr: number): number
+  export function alignmentIssue(
+    fs: number,
+    reference: number,
+    length: number,
+    start: number,
+    n: number,
+    times: Float64Array,
+  ): string
+  export function validRoots(d: import('./nsLoop').Design): boolean
+  export function validLoop(p: Loop): boolean
+  export function arrayConfig(p: Loop, c: SarConfig): SarConfig
+  export function scanPoints(p: Loop, mode: string): { name: string; p: Loop }[]
+  export function scanBaseline(p: Loop, mode: string): Loop | undefined
+  export function measureLoop(
+    p: Loop,
+    c: SarConfig,
+  ): {
+    bin: number
+    fin: number
+    sndr: number
+    enob: number
+    sfdr: number
+    peak: number
+    clips: number
+    limited: number
+    rail: number
+    error: string
+  }
 }
