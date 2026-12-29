@@ -1,5 +1,3 @@
-import { sarTiming } from '../_build/adc-view.mjs'
-import { parseWeights } from '../_build/adc-kernel.mjs'
 import { useState, useEffect, useRef } from 'react'
 import { Upload, FileCheck2, X } from 'lucide-react'
 import type { Source } from './dsp'
@@ -36,9 +34,7 @@ export function box(
     </Field>
   )
 }
-export function timing({ a, patch }: Props) {
-  return sarTiming(a, patch)
-}
+
 export function useInputFile(key: string) {
   const [file, set] = useToolState<File | null>(key, null)
   const [parsed, keep] = useState<{ file: File; d?: Dataset; message?: string }>()
@@ -103,40 +99,4 @@ export function useInputFile(key: string) {
   )
   return { file, data, picker }
 }
-// Yield to the browser during long sweeps. Invalidate runs when a design changes.
-export function useSweep<T>(design: Network | string) {
-  const [result, keep] = useState<{ design: Network | string; rows: T[]; total: number }>()
-  const [busy, wait] = useState(false)
-  const stop = useRef(0)
-  const cancel = () => {
-    clearTimeout(stop.current)
-    wait(false)
-  }
-  useEffect(() => {
-    cancel()
-    keep(undefined)
-    return () => clearTimeout(stop.current)
-  }, [design])
-  function begin(total: number, measure: (i: number) => T) {
-    cancel()
-    wait(true)
-    const rows: T[] = []
-    function next() {
-      const t = performance.now()
-      do {
-        rows.push(measure(rows.length))
-      } while (rows.length < total && performance.now() - t < 20)
-      keep({ design, rows: rows.slice(), total })
-      if (rows.length < total) stop.current = window.setTimeout(next, 0)
-      else wait(false)
-    }
-    stop.current = window.setTimeout(next, 0)
-  }
-  return { result: design === result?.design ? result : undefined, busy, begin, cancel }
-}
 export const messageOf = (e: unknown) => (e instanceof Error ? e.message : '参数无法使用。')
-export function parseList(text: string) {
-  const values = parseWeights(text)
-  if (!values) throw Error('请使用逗号或空格分隔有限数值。')
-  return values
-}

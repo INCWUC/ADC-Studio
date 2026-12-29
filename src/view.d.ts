@@ -568,7 +568,6 @@ declare module '*/adc-view.mjs' {
   export function sarArray(a: Network, patch: (p: Partial<SarConfig>) => void, download: () => void): Node
 
   type SarPatch = (p: Partial<SarConfig>) => void
-  export function sarTiming(a: Network, patch: SarPatch): Node
   export function sarConversion(a: Network, patch: SarPatch, send: () => void): Node
   export function sarRedundancy(a: Network, patch: SarPatch, compare: (a: Network) => number[]): Node
   export function yieldPage(
@@ -576,5 +575,24 @@ declare module '*/adc-view.mjs' {
     patch: SarPatch,
     xlsx: (sheet: string) => void,
     inspect: (seed: number) => void,
+  ): Node
+
+  type SwitchStep = import('./sarSwitch').SwitchStep
+  export function switchPage(io: {
+    a: Network
+    patch: SarPatch
+    labels: OptionItem[]
+    actions: OptionItem[]
+    alignment: (rows: SwitchStep[]) => Child
+  }): Node
+  export function alignment(
+    rows: SwitchStep[],
+    cols: OptionItem[],
+    loaded: boolean,
+    picker: (change: () => void) => Child,
+    read: (options: import('./sarSwitch').AlignOptions) => {
+      error: string
+      measured: { time: number; vp: number; vn: number; decision: number }[]
+    },
   ): Node
 }

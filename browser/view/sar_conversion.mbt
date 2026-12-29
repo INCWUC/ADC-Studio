@@ -1,6 +1,5 @@
 ///|
-#export_name("sarTiming")
-pub fn sar_timing(a : @sar.Network, patch : (@r.Props) -> Unit) -> @r.Node {
+fn sar_timing(a : @sar.Network, patch : (@r.Props) -> Unit) -> @r.Node {
   let c = a.c
   let warning = if a.n.to_double() * c.time > 1000.0 / c.fs {
     div("hint warning", [

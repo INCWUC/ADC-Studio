@@ -402,7 +402,6 @@ declare module '*/adc-kernel.mjs' {
   ): Records
   export function sarIssue(c: SarConfig): string
   export function validCoefficients(c: Coeff, n: number): boolean
-  export function parseWeights(text: string): number[] | undefined
   export function trainingRows(a: SarNetwork, r: Records): (number | string)[][]
   export function calibrate(a: SarNetwork, r: Records, onlyLs: boolean): Coeff | undefined
   export function reconstructed(a: SarNetwork, r: Records, c: Coeff): Float64Array<ArrayBuffer>

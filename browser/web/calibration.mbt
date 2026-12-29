@@ -35,12 +35,6 @@ pub fn sar_issue(c : @sar.Config) -> String {
 }
 
 ///|
-#export_name("parseWeights")
-pub fn parse_weights(s : String) -> FixedArray[Double]? {
-  @sar.parse_weights(s, @wave.decimal)
-}
-
-///|
 #export_name("trainingRows")
 pub fn training_rows(
   a : @sar.Network,

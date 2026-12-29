@@ -316,6 +316,23 @@ async function exercise(url) {
     await field('结果筛选').selectOption('out')
     await saveBatch('pvt-sorted')
     await download('CSV', 'pvt-table')
+    await go('switching')
+    await snapshot('switch-top')
+    await button('净供能').click()
+    await field('开关策略').selectOption('custom')
+    await field('D1 动作').selectOption('split')
+    await snapshot('switch-custom')
+    await download('逐拍 CSV')
+    await download('下载对齐示例')
+    await field('导入顶板波形').setInputFiles({
+      name: 'align.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(pages['下载对齐示例'].content),
+    })
+    await download('导出对齐结果')
+    await button('扫描全码域').click()
+    await button('扫描全码域').waitFor()
+    await download('导出能量扫描')
     await go('yield')
     await enter('抽样次数', 12)
     await enter('起始种子', 7001)
