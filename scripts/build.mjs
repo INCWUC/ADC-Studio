@@ -64,7 +64,19 @@ const entry = async (name) => (await factory(name)) + '({exports:{}},()=>shared)
 const worker = await entry('src/reader.worker.ts')
 const js = await entry('src/main.tsx')
 const font = readFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
-const css = ['theme', 'base', 'spectrum', 'tools', 'capture', 'lab', 'bench', 'sarLab', 'next', 'tables']
+const css = [
+  'theme',
+  'base',
+  'spectrum',
+  'tools',
+  'capture',
+  'lab',
+  'bench',
+  'sarLab',
+  'next',
+  'tables',
+  'benchmark',
+]
   .map((x) => read('src/' + x + '.css'))
   .join('\n')
 // Keep the distributable a single local file. Only the bundled application is

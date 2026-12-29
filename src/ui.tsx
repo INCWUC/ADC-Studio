@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom'
 import { BookOpen, Check, ChevronDown, CircleHelp, Info, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { ManualBody, type ManualId, type WindowId } from './manuals'
 import { clamp, metric } from './dsp'
+import { mapKeys } from './benchmark'
 
 export const projectKeys = [
+  ...mapKeys,
   'ns-design',
   'roots',
   'root-osr',
@@ -39,6 +41,7 @@ export function savedTools(template = false) {
           workspace.has(k) &&
           (!template ||
             ![
+              ...mapKeys,
               'pvt-data',
               'pvt-traces',
               'sar-training',
@@ -51,6 +54,7 @@ export function savedTools(template = false) {
   )
 }
 export function loadTools(snapshot: Record<string, unknown>) {
+  workspace.delete('map-page')
   for (const k of projectKeys) {
     workspace.delete(k)
     if (Object.hasOwn(snapshot, k)) workspace.set(k, snapshot[k])

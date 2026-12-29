@@ -9,6 +9,7 @@ import { checkSar, type SarConfig } from './sarCore'
 import { checkDesign, checkLoop, oversampling, type Design, type LoopConfig } from './nsLoop'
 import { checkFir, type FirPlan } from './fir'
 import { checkTones, twoTone, type TonePlan } from './tones'
+import { validMapSettings, mapKeys } from './benchmark'
 export const recordLimit = 8
 export type Snapshot = {
   sources: (Source & { initialParams?: Params })[]
@@ -150,6 +151,7 @@ function validateCapture(c: CaptureRecord) {
   )
 }
 function validateTools(tools: Record<string, unknown>) {
+  check(validMapSettings(tools))
   if (Object.hasOwn(tools, 'tone-plan')) checkTones(tools['tone-plan'] as TonePlan)
   if (Object.hasOwn(tools, 'fir-plan')) checkFir(tools['fir-plan'] as FirPlan)
   if (Object.hasOwn(tools, 'ns-design')) checkLoop(tools['ns-design'] as LoopConfig)
@@ -337,6 +339,7 @@ export async function decodeProject(file: Blob): Promise<Snapshot> {
         !s.tools['sar-validation'] &&
         !s.tools['sar-alignment'],
     )
+  if (s.template || s.compact || !s.sources.length) check(mapKeys.every((k) => !Object.hasOwn(s.tools, k)))
   validateTools(s.tools)
   for (const src of s.sources) {
     check(

@@ -47,6 +47,7 @@ import {
   type SearchMode,
 } from './dsp'
 import { FramePanel, reviews, chosenFrame } from './frames'
+import { BenchmarkShortcut } from './benchmarkView'
 import { Spectrum } from './spectrum'
 import { basicIssues, issues, diagnose } from './diagnostics'
 import { timeLabel, samplingNames, modeNames } from './capture'
@@ -582,6 +583,7 @@ export function Analyzer({
               <DraftingCompass />
               论文绘图
             </a>
+            <BenchmarkShortcut a={a} dirty={dirty} />
           </div>
           {a.reason && (
             <div className="hint warning">

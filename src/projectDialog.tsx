@@ -4,6 +4,7 @@ import { type Analysis, type Source, num, hz } from './dsp'
 import { type Snapshot, decodeProject, prepareProject, encodeProject } from './project'
 import { Modal, bytes, baseName, save, Toggle, type Notify } from './ui'
 import { useJob } from './jobs'
+import type { Benchmark } from './benchmark'
 export function ProjectDialog({
   a,
   build,
@@ -39,6 +40,8 @@ export function ProjectDialog({
         compact ||
         state.sources.length > 1 ||
         s.localFile ||
+        (state.tools['map-benchmark'] as Benchmark | undefined)?.design ||
+        state.tools['map-query'] ||
         ['pvt-data', 'sar-training', 'sar-validation', 'sar-alignment'].some((key) => state.tools[key])
       return { spec: prepareProject(state), canSlim: !!canSlim }
     } catch (e) {
@@ -124,8 +127,8 @@ export function ProjectDialog({
         </div>
         <p className="lab-note">
           {compact
-            ? '精简工程只保留当前码流、时间戳与设置。其他码流、原始文件、PVT 结果和实验室输入将省略。重新取样时需另选原始文件。'
-            : '完整工程包含当前会话的码流、原始文件、PVT 结果、取样与绘图设置、SAR 和 NS-SAR 设计。内置示例按需重建。'}
+            ? '精简工程只保留当前码流、时间戳与设置。其他码流、原始文件、PVT 结果、实验室输入和性能地图设置将省略。重新取样时需另选原始文件。'
+            : '完整工程包含当前会话的码流、原始文件、PVT 结果、取样与绘图设置、SAR 和 NS-SAR 设计，以及性能地图的设计点和筛选条件。内置示例按需重建。'}
           工程未经加密。模板只保存配置，导入波形后可用。
         </p>
         <input

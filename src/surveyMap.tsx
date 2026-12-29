@@ -1,7 +1,20 @@
-import { memo, useMemo, useState, type CSSProperties } from 'react'
-import { ChartScatter, Check, ChevronDown } from 'lucide-react'
-import { clamp, hz, short } from './dsp'
-import { Seg, Select, useSize, useToolState } from './ui'
+import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import {
+  ChartScatter,
+  Check,
+  ChevronDown,
+  Crosshair,
+  Download,
+  FileSpreadsheet,
+  Image,
+  PenLine,
+} from 'lucide-react'
+import { clamp, hz } from './dsp'
+import { Pop, Seg, Select, useSize, useToolState, saveCSV, type Notify } from './ui'
+import { DesignSummary } from './benchmarkView'
+import { type Axis, type Benchmark, axes, axisLabels, benchmarkRows, concise } from './benchmark'
+import { diamond, scales, tick, xTitle, type Dot } from './mapPlot'
+import { exportMap } from './mapExport'
 import {
   color,
   description,
@@ -158,44 +171,6 @@ export function FamilyFilters({
   )
 }
 
-type Axis = 'sndr' | 'power' | 'walden' | 'schreier'
-const axisLabels: Record<Axis, string> = {
-  sndr: 'SNDR HF (dB)',
-  power: '功耗 (mW)',
-  walden: 'Walden (fJ/step)',
-  schreier: 'Schreier (dB)',
-}
-
-// Compute the scales once for the complete plottable survey. Changing a filter
-// must never shift a work point or move the grid underneath the selection.
-function scales(axis: Axis, xAxis: Dimension, W: number, H: number) {
-  const log = axis === 'power' || axis === 'walden'
-  const value = (p: Paper) => p[axis]! * (axis === 'power' ? 1e3 : 1)
-  const rows = papers.filter((p) => p[axis] !== null && p[xAxis]! > 0 && (!log || value(p) > 0))
-  const transform = (p: Paper) => (log ? Math.log10(value(p)) : value(p))
-  const ys = rows.map(transform)
-  const xs = papers.filter((p) => p[xAxis]! > 0).map((p) => Math.log10(p[xAxis]!))
-  const floor = Math.min(...ys),
-    ceil = Math.max(...ys)
-  const unit = log ? 1 : Math.max(1, Math.ceil((ceil - floor) / 6 / 5) * 5)
-  const lo = Math.floor(floor / unit) * unit,
-    hi = Math.max(lo + unit, Math.ceil(ceil / unit) * unit)
-  const step = log && hi - lo > 7 ? 2 : unit
-  const xLo = Math.floor(Math.min(...xs)),
-    xHi = Math.max(xLo + 1, Math.ceil(Math.max(...xs)))
-  const L = W < 470 ? 40 : 55,
-    R = W - 21,
-    T = 27,
-    B = H - 42
-  const x = (v: number) => L + clamp((Math.log10(v) - xLo) / (xHi - xLo), 0, 1) * (R - L)
-  const y = (v: number) => B - ((v - lo) / (hi - lo)) * (B - T)
-  const xTicks = Array.from({ length: xHi - xLo + 1 }, (_, i) => 10 ** (i + xLo))
-  const yTicks = Array.from({ length: 1 + Math.floor((hi - lo) / step) }, (_, i) => lo + i * step)
-  const dots = rows.map((p) => ({ p, cx: x(p[xAxis]!), cy: y(transform(p)) }))
-  return { dots, value, log, L, R, T, B, x, y, xTicks, yTicks }
-}
-type Dot = ReturnType<typeof scales>['dots'][number]
-
 const DotLayer = memo(function DotLayer({
   dots,
   active,
@@ -251,16 +226,22 @@ const DotLayer = memo(function DotLayer({
   )
 })
 
-function tick(v: number) {
-  return v >= 1e12 ? short(v / 1e12) + ' T' : hz(v).replace('Hz', '').trim()
-}
-
 export function Scatter({
   list,
   active,
   ranges,
   show,
+  bench,
+  peers,
+  edit,
+  update,
+  notify,
 }: {
+  bench: Benchmark
+  peers: Paper[]
+  edit: () => void
+  update: (b: Benchmark) => void
+  notify: Notify
   list: Paper[]
   active: Family[]
   ranges: Ranges
@@ -273,9 +254,20 @@ export function Scatter({
   const W = width || 850,
     H = height || 380,
     small = W < 470
-  const { dots, value, log, L, R, T, B, x, y, xTicks, yTicks } = useMemo(
-    () => scales(axis, xAxis, W, H),
-    [axis, xAxis, W, H],
+  const { design } = bench
+  useEffect(() => {
+    if (!design) return
+    const id = requestAnimationFrame(() => {
+      const plot = holder.current
+      if (plot && plot.getBoundingClientRect().bottom > innerHeight) {
+        plot.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      }
+    })
+    return () => cancelAnimationFrame(id)
+  }, [design, holder])
+  const { dots, value, log, L, R, T, B, x, y, xTicks, yTicks, xStep, marker } = useMemo(
+    () => scales(axis, xAxis, W, H, bench),
+    [axis, xAxis, W, H, bench],
   )
   const { lit, muted } = useMemo(() => {
     const matches = new Set(list)
@@ -295,6 +287,8 @@ export function Scatter({
   const stats = '匹配 ' + list.length + ' 条 · ' + (filtered ? '点亮 ' : '绘制 ') + lit.length + ' 个点'
   const cross = hover && lit.includes(hover) ? hover : null
   const layer = { active, filtered, small, show, point }
+  const plot = (format: 'png' | 'svg') =>
+    exportMap({ axis, xAxis, list, active, bench, band, filtered }, format, notify)
   return (
     <section className="card panel map-panel">
       <header>
@@ -310,12 +304,19 @@ export function Scatter({
             {filtered ? '点亮' : '绘制'} <b>{lit.length}</b> 个点
           </span>
           {missing > 0 && (
-            <span>
-              {missing} 条缺少{(name === '功耗' ? '' : ' ') + name}
+            <span className="metric-missing" title={missing + ' 条缺少' + name}>
+              <i>缺 {missing} 条</i>
+              <span>
+                {missing} 条缺少{(name === '功耗' ? '' : ' ') + name}
+              </span>
             </span>
           )}
         </div>
 
+        <button className={'button sm map-design-btn' + (design ? '' : ' primary')} onClick={edit}>
+          {design ? <PenLine /> : <Crosshair />}
+          {design ? '编辑设计点' : '我的 ADC'}
+        </button>
         <div className="map-axes">
           <Seg<Dimension>
             active={xAxis}
@@ -329,10 +330,62 @@ export function Scatter({
             label="纵轴"
             value={axis}
             change={change}
-            items={(Object.keys(axisLabels) as Axis[]).map((k) => [k, axisLabels[k]] as [Axis, string])}
+            items={axes.map((k) => [k, axisLabels[k]] as [Axis, string])}
           />
+          <Pop
+            id="map-download"
+            button={(open) => (
+              <button
+                className="button sm"
+                aria-label="导出性能地图"
+                title="导出性能地图"
+                aria-expanded={open}
+              >
+                <Download />
+              </button>
+            )}
+          >
+            {(done) => (
+              <>
+                <button
+                  disabled={invalid || (!lit.length && !marker)}
+                  onClick={() => {
+                    done()
+                    plot('svg')
+                  }}
+                >
+                  <PenLine />
+                  矢量图 · SVG
+                </button>
+                <button
+                  disabled={invalid || (!lit.length && !marker)}
+                  onClick={() => {
+                    done()
+                    plot('png')
+                  }}
+                >
+                  <Image />
+                  高清图 · PNG
+                </button>
+                {design && (
+                  <button
+                    disabled={invalid}
+                    onClick={() => {
+                      done()
+                      saveCSV('ADC_benchmark.csv', benchmarkRows(design, peers, bench.factor))
+                    }}
+                  >
+                    <FileSpreadsheet />
+                    相近工况 · CSV
+                  </button>
+                )}
+              </>
+            )}
+          </Pop>
         </div>
       </header>
+      {design && <DesignSummary bench={bench} peers={peers} axis={axis} update={update} edit={edit} />}
+
       <div className="scatter" ref={holder} data-filtered={filtered}>
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -351,7 +404,7 @@ export function Scatter({
           {xTicks.map((t, j) => (
             <g key={t}>
               <path d={`M${x(t)} ${T}V${B}`} stroke="var(--grid)" opacity=".8" strokeDasharray="4 4" />
-              {(W >= 600 || j % 2 === 0) && (
+              {j % xStep === 0 && (
                 <text x={x(t)} y={B + 19} textAnchor="middle">
                   {tick(t)}
                 </text>
@@ -367,7 +420,7 @@ export function Scatter({
             </g>
           ))}
           <text textAnchor="middle" x={(R + L) / 2} y={H - 2}>
-            {xAxis === 'bw' ? '信号带宽 (Hz · 对数)' : '采样速度 (S/s · 对数)'}
+            {xTitle(xAxis)}
           </text>
           {band.active && !invalid && band.high >= xTicks[0] && band.low <= xTicks.at(-1)! && (
             <g className="map-band" fill="var(--accent)">
@@ -395,6 +448,25 @@ export function Scatter({
             </g>
           )}
           <DotLayer {...layer} dots={lit} lit />
+          {marker && design && (
+            <g
+              className="map-target"
+              pointerEvents="none"
+              transform={`translate(${marker.cx} ${marker.cy})`}
+              aria-label={'设计点 ' + design.name}
+            >
+              <path
+                d={`M${L - marker.cx} 0H0V${B - marker.cy}`}
+                stroke="var(--orange)"
+                strokeDasharray="5 4"
+                opacity=".85"
+                fill="none"
+              />
+              <path d={diamond} fill="var(--trace-orange)" stroke="var(--paper)" strokeWidth="4" />
+              <path d={diamond} fill="none" stroke="var(--orange)" strokeWidth="1.5" />
+              <circle r="3" fill="var(--ink)" />
+            </g>
+          )}
           {cross && (
             <g pointerEvents="none">
               <path
@@ -408,7 +480,7 @@ export function Scatter({
             </g>
           )}
         </svg>
-        {!lit.length && (
+        {!lit.length && !marker && (
           <div className="scatter-empty">
             {invalid
               ? '请修正筛选范围'
@@ -433,11 +505,28 @@ export function Scatter({
               采样 {rate(cross.p.fs!)}　·　带宽 {hz(cross.p.bw!)}
             </b>
             <b>
-              {axisLabels[axis]}　{short(value(cross.p), 5)}
+              {axisLabels[axis]}　{concise(value(cross.p))}
             </b>
           </div>
         )}
       </div>
+      {design && (
+        <div className="bench-note">
+          <span>
+            {invalid
+              ? '请修正筛选范围。'
+              : !lit.length && list.length
+                ? '匹配记录缺少当前指标。'
+                : !list.length
+                  ? '没有匹配记录，试试放宽条件。'
+                  : ''}
+            相近工况 {peers.length} 条 · 采样率和带宽均在设计值的 1/{bench.factor} 至 {bench.factor} 倍内。
+          </span>
+          <span>
+            {axis === 'sndr' ? '设计 SNDR 的输入频率可能与文献 HF 不同。' : '请核对文献测量条件和功耗范围。'}
+          </span>
+        </div>
+      )}
     </section>
   )
 }

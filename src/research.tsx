@@ -46,18 +46,19 @@ import {
   type Paper,
 } from './survey'
 import { FamilyFilters, RangeFilters, Scatter } from './surveyMap'
+import {
+  emptyBenchmark,
+  neighbors,
+  proximity,
+  difference,
+  reading,
+  type Benchmark,
+  type DesignPoint,
+} from './benchmark'
+import { DesignEditor } from './benchmarkView'
 
 type Props = { id: string; selected: number[]; choose: (x: number[]) => void; a: Analysis; notify: Notify }
-const mw = (x: number | null) =>
-  x === null
-    ? '—'
-    : x >= 1
-      ? short(x) + ' W'
-      : x >= 0.001
-        ? short(x * 1e3) + ' mW'
-        : x >= 1e-6
-          ? short(x * 1e6) + ' µW'
-          : short(x * 1e9) + ' nW'
+const mw = (value: number | null) => reading(value, 'power')
 const fields: [string, (p: Paper) => string][] = [
   ['会议与年份', (p) => p.venue + ' ' + p.year + ' · ' + p.id],
   ['架构标签', (p) => p.arch || '—'],
@@ -233,7 +234,7 @@ function FoM({ a }: { a: Analysis }) {
   )
 }
 
-function Collection({ id, selected, choose, notify }: Props) {
+function Collection({ id, selected, choose, notify, a }: Props) {
   const [q, search] = useToolState(id + '-query', ''),
     [types, filter] = useToolState<Family[]>(id + '-types', []),
     [all, setAll] = useToolState(id + '-all-types', false),
@@ -245,6 +246,25 @@ function Collection({ id, selected, choose, notify }: Props) {
     [sort, by] = useToolState(id + '-sort', 'year')
   const library = id === 'library'
   const map = id === 'map'
+  const [editor, editDesign] = useState(false)
+  const [comparison, setBench] = useToolState<Benchmark>('map-benchmark', emptyBenchmark)
+  const bench = map ? comparison : emptyBenchmark
+  const { design, factor } = bench
+  const nearby = bench.view !== 'all'
+  const updateBench = (next: Benchmark) => {
+    setBench(next)
+    flip(1)
+  }
+  const setDesign = (point: DesignPoint | null) => {
+    if (!point) {
+      updateBench(emptyBenchmark)
+      if (sort === 'nearest') by('year')
+    } else {
+      updateBench({ design: point, factor, view: design ? bench.view : 'zoom' })
+      if (!design) by('nearest')
+    }
+    editDesign(false)
+  }
   const [source, setSource] = useToolState('library-source', 'topic')
   const topic = library && source === 'topic'
   const [article, openArticle] = useState<Publication | null>(null)
@@ -265,10 +285,10 @@ function Collection({ id, selected, choose, notify }: Props) {
       entries: library ? publications.filter((d) => match(d.text)) : [],
     }
   }, [q, library])
-  const list = useMemo(() => {
+  const matching = useMemo(() => {
     const speed = interval(ranges.fs),
       bandwidth = interval(ranges.bw)
-    const filtered = records.filter(
+    return records.filter(
       (p) =>
         p.year >= since &&
         (venue === 'all' || p.venue === venue) &&
@@ -277,13 +297,19 @@ function Collection({ id, selected, choose, notify }: Props) {
         speed.includes(p.fs) &&
         bandwidth.includes(p.bw),
     )
+  }, [records, types, all, ranges, venue, since])
+  const peers = useMemo(() => (design ? neighbors(matching, design, factor) : []), [matching, design, factor])
+  const list = useMemo(() => {
+    if (sort === 'nearest' && design) return nearby ? peers : neighbors(matching, design, Infinity)
+    const nearSet = nearby ? new Set(peers) : null
+    const filtered = nearSet ? matching.filter((p) => nearSet.has(p)) : matching.slice()
     if (sort === 'sndr') filtered.sort((a, b) => (b.sndr ?? -1) - (a.sndr ?? -1))
     if (sort === 'power') filtered.sort((a, b) => (a.power ?? Infinity) - (b.power ?? Infinity))
     if (sort === 'fs') filtered.sort((a, b) => (b.fs ?? 0) - (a.fs ?? 0))
     if (sort === 'bw') filtered.sort((a, b) => (b.bw ?? 0) - (a.bw ?? 0))
     if (sort === 'schreier') filtered.sort((a, b) => (b.schreier ?? 0) - (a.schreier ?? 0))
     return filtered
-  }, [records, types, all, ranges, venue, since, sort])
+  }, [matching, peers, nearby, design, sort])
   const selectTypes = (v: Family[]) => {
     filter(v)
     if (v.length < 2) setAll(false)
@@ -325,6 +351,7 @@ function Collection({ id, selected, choose, notify }: Props) {
     filter([])
     setAll(false)
     setRanges(emptyRanges)
+    if (map && design) updateBench({ ...bench, view: 'all' })
     year(1997)
     flip(1)
     by('year')
@@ -526,17 +553,30 @@ function Collection({ id, selected, choose, notify }: Props) {
         />
       ) : (
         <>
-          {map && <Scatter list={list} show={detail} active={types} ranges={ranges} />}
+          {map && (
+            <Scatter
+              list={list}
+              show={detail}
+              active={types}
+              ranges={ranges}
+              bench={bench}
+              peers={peers}
+              update={updateBench}
+              edit={() => editDesign(true)}
+              notify={notify}
+            />
+          )}
           <section className="card paper-list">
             <div className="inline-actions">
               <h3>
                 <BookOpen />
-                文献记录 <span>{list.length}</span>
+                {nearby ? '相近工况' : '文献记录'} <span>{list.length}</span>
               </h3>
               <div className="inline-actions">
                 <Select
                   label="排序"
                   items={[
+                    ...(design ? [['nearest', '工况从近到远'] as [string, string]] : []),
                     ['year', '年份从新到旧'],
                     ['sndr', 'SNDR 从高到低'],
                     ['power', '功耗从低到高'],
@@ -582,6 +622,14 @@ function Collection({ id, selected, choose, notify }: Props) {
                           <span>
                             {p.venue} {p.year}　·　{p.id}　·　{p.authors.split(',')[0]}
                           </span>
+                          {design && (
+                            <div className="design-gap">
+                              <span>工况倍率 {short(proximity(p, design).worst, 2)} ×</span>
+                              {p.sndr !== null && (
+                                <span>设计 SNDR − 文献 HF　{difference(design.sndr, p.sndr, 'sndr')}</span>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <div className="arch-tag" title={p.arch}>
@@ -627,6 +675,7 @@ function Collection({ id, selected, choose, notify }: Props) {
           <Credit />
         </>
       )}
+      {editor && <DesignEditor a={a} current={design} apply={setDesign} close={() => editDesign(false)} />}
       {article && <ArticleDialog doc={article} close={() => openArticle(null)} openPoint={openPoint} />}
       {focus && (
         <Modal

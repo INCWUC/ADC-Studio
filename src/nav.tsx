@@ -207,8 +207,8 @@ export const groups = [
         name: '性能地图',
         icon: ChartScatter,
         keywords:
-          '性能 分布 散点图 pareto survey Murmann ADC 类型 筛选 采样速度 采样率 带宽 SS 单斜率 SAR Pipeline 流水线 ΣΔ ΔΣ SigmaDelta Flash',
-        sub: '按 ADC 类型、采样速度和带宽筛选 Murmann 性能图',
+          '性能 分布 散点图 pareto survey Murmann ADC 类型 筛选 采样速度 采样率 带宽 SS 单斜率 SAR Pipeline 流水线 ΣΔ ΔΣ SigmaDelta Flash 设计点 我的 ADC 工况 对标',
+        sub: '在 Murmann 图上筛选架构，标出自己的 ADC 并比较相近工况',
       },
       {
         id: 'library',
