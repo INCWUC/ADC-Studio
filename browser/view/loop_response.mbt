@@ -97,8 +97,7 @@ fn response_stages(t : @shaping.Transfer, p : @shaping.LoopConfig) -> @r.Node {
 }
 
 ///|
-#export_name("loopResponse")
-pub fn loop_response(
+fn loop_response(
   p : @shaping.LoopConfig,
   theory : @shaping.Theory,
   fs : Double,

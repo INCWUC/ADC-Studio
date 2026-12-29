@@ -133,8 +133,7 @@ fn scan_summary(s : ScanDisplay) -> @r.Node {
 }
 
 ///|
-#export_name("loopScan")
-pub fn loop_scan(io : ScanDriver, noise : Bool) -> @r.Node {
+fn loop_scan(io : ScanDriver, noise : Bool) -> @r.Node {
   let (mode, set) = @r.use_state(
     if noise {
       "ablation"

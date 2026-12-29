@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { loopScan } from '../_build/adc-view.mjs'
+import type { loopGrid } from '../_build/adc-view.mjs'
 import { startJob } from './jobs'
 import { nativeLoop, uiLoop, type LoopConfig } from './nsLoop'
 import type { SarConfig } from './sarCore'
@@ -10,7 +10,7 @@ export function useScanDriver(
   p: LoopConfig,
   sar: SarConfig,
   apply: (p: LoopConfig) => void,
-): Parameters<typeof loopScan>[0] {
+): Parameters<typeof loopGrid>[0] {
   return {
     p: useMemo(() => nativeLoop(p), [p]),
     sar,

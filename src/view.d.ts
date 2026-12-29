@@ -649,18 +649,30 @@ declare module '*/adc-view.mjs' {
     change: (p: NativeLoop) => void,
     publish: (p: NativeLoop) => void,
   ): Node
-  export function loopScan(driver: ScanDriver, noise: boolean): Node
-  export function loopControls(
-    p: NativeLoop,
-    a: Network,
-    change: (p: NativeLoop) => void,
-    noise: boolean,
-    sweep: boolean,
-  ): Node
-
   type RunData = Omit<import('./nsLoop').LoopRun, 'source'> & { samples: Float64Array }
-  type LoopTheory = NonNullable<ReturnType<typeof import('../_build/adc-kernel.mjs').loopTheory>>
-  export function probePage(o: { p: NativeLoop; r: RunData; a: Network; fs: number }): Node
-  export function loopNodes(r: RunData, a: Network, fs: number): void
-  export function loopResponse(p: NativeLoop, t: LoopTheory, fs: number): Node
+  type Experiment = import('./nsLoop').Experiment
+  export function loopLab(io: {
+    driver: ScanDriver
+    noise: boolean
+    current: Analysis
+    available: number
+    name: string
+    launch: (
+      compare: import('./nsLoop').Baseline,
+      done: (v: { original: Experiment; run: RunData }) => void,
+      fail: (s: string) => void,
+    ) => () => void
+    analyze: (r: Experiment) => { data: Analysis; other?: Analysis; name: string; reason: string }
+    save_config: (p: NativeLoop) => import('./nsLoop').LoopConfig
+    load: (
+      file: File,
+      done: (v: { config: NativeLoop; sar?: SarConfig }) => void,
+      fail: (e: string) => void,
+    ) => void
+    array: (sar: SarConfig) => void
+    modal: (close: () => void, child: Child) => Child
+    add: (a: Analysis, id: string) => void
+    download: (a: Analysis) => void
+    notify: (text: string) => void
+  }): Node
 }

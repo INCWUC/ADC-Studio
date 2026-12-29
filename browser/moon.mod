@@ -1,9 +1,9 @@
 name = "incwuc/adc_studio_browser"
 
-version = "0.11.2"
+version = "0.11.3"
 
 import {
-  "incwuc/adc_studio@0.11.2",
+  "incwuc/adc_studio@0.11.3",
 }
 
 private = true

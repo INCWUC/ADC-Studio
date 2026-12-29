@@ -135,3 +135,85 @@ pub fn scan_statistics(rows : FixedArray[TrialResult?]) -> ScanStatistics {
   }
   { count, best, low, high, mean, deviation, }
 }
+
+///|
+/// Pick the longest supported single frame that fits both the analysis
+/// selection and the available samples. Preserve the reference bandwidth
+/// as far as a power-of-two OSR and a strictly in-band odd tone allow.
+pub fn LoopConfig::align_to(
+  self : LoopConfig,
+  fs : Double,
+  n : Int32,
+  available : Int32,
+  win : String,
+  reference_osr : Double,
+  fin : Double,
+) -> LoopConfig? {
+  if self.shared ||
+    fs < 1000.0 ||
+    fs > 1.0e11 ||
+    !fs.is_finite() ||
+    !fin.is_finite() ||
+    fin < 0.0 ||
+    fin >= fs / 4.0 ||
+    !reference_osr.is_finite() {
+    return None
+  }
+  let limit = Int32::min(n, available)
+  if limit < 4096 {
+    return None
+  }
+  let mut size = 4096
+  while size < 65536 && size * 2 <= limit {
+    size *= 2
+  }
+  let mut osr = 2
+  while osr < 128 &&
+        (osr * 2).to_double() <= reference_osr &&
+        fin < fs / 2.0 / (osr * 2).to_double() {
+    osr *= 2
+  }
+  let bin = nearest_bin(fin * size.to_double() / fs, size, osr)
+  let next = { ..self, fs, n: size, osr, win, bin, }
+  if next.valid() {
+    Some(next)
+  } else {
+    None
+  }
+}
+
+///|
+/// Apply the same odd excitation bin to the lightweight NTF quantizer
+/// and the more detailed trial-level EF model.
+fn excitation_bin(n : Int32, osr : Double) -> Int32 {
+  Int32::max(3, 2 * (n.to_double() * 0.1 / osr + 0.5).floor().to_int() + 1)
+}
+
+///|
+pub fn Design::experiment(
+  self : Design,
+  bits : Int32,
+  osr : Int32,
+  level : Double,
+) -> LoopConfig? {
+  if osr <= 0 {
+    return None
+  }
+  let base = defaults()
+  let p = {
+    ..base,
+    architecture: "Custom",
+    bits,
+    osr,
+    level,
+    design: self,
+    noise: 0.0,
+    win: "Rectangular",
+    bin: excitation_bin(base.n, osr.to_double()),
+  }
+  if p.valid() {
+    Some(p)
+  } else {
+    None
+  }
+}

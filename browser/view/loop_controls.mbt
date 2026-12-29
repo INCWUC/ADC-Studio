@@ -390,8 +390,7 @@ fn loop_feedback(o : LoopOptions) -> @r.Node {
 }
 
 ///|
-#export_name("loopControls")
-pub fn loop_controls(
+fn loop_controls(
   p : @shaping.LoopConfig,
   a : @sar.Network,
   change : (@shaping.LoopConfig) -> Unit,

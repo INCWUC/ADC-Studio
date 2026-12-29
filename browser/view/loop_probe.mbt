@@ -2,8 +2,7 @@
 /// One time-domain row per sample including physical trial decisions.
 /// Keep the historic plain numeric CSV dialect and final CRLF so a file
 /// can be imported as a waveform, including in tools that do not unquote.
-#export_name("loopNodes")
-pub fn loop_nodes(r : @shaping.LoopRun, a : @sar.Network, fs : Double) -> Unit {
+fn loop_nodes(r : @shaping.LoopRun, a : @sar.Network, fs : Double) -> Unit {
   let header = StringBuilder()
   header.write_string(
     "n,time_s,output,input_LSB,EF_LSB,CIFF_LSB,DAC_center_LSB,residue_LSB,stored_LSB,s1_LSB,s2_LSB,flags",
@@ -236,7 +235,7 @@ fn probe_flow(v : @shaping.Probe, r : @shaping.LoopRun, fs : Double) -> @r.Node 
 }
 
 ///|
-pub(all) struct ProbeInput {
+priv struct ProbeInput {
   p : @shaping.LoopConfig
   r : @shaping.LoopRun
   a : @sar.Network
@@ -244,8 +243,7 @@ pub(all) struct ProbeInput {
 }
 
 ///|
-#export_name("probePage")
-pub fn probe_page(o : ProbeInput) -> @r.Node {
+fn probe_page(o : ProbeInput) -> @r.Node {
   let (index, pick) = @r.use_state(0)
   let (signals, set) = @r.use_state("residue")
   let r = o.r

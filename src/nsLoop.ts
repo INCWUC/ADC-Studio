@@ -116,17 +116,9 @@ export function readLoopDesign(text: string): { config: LoopConfig; sar?: SarCon
   throw Error('请选择 NS_design.json 或 NTF 设计器导出的 ntf.json。')
 }
 export function ntfExperiment(design: Design, bits: number, osr: number, level: number): LoopConfig {
-  return checkLoop({
-    ...defaultLoop(),
-    loop: 'Custom',
-    bits,
-    osr,
-    level,
-    design,
-    noise: 0,
-    win: 'Rectangular',
-    bin: Math.max(3, 2 * Math.round((16384 * 0.1) / osr) + 1),
-  })
+  const result = engine.ntfExperiment(checkDesign(design), bits, osr, level)
+  if (!result) throw Error('闭环设计参数无效，请检查位数、OSR、相干频点和噪声设置。')
+  return checkLoop(uiLoop(result))
 }
 export function loopArray(p: LoopConfig, shared: SarConfig) {
   return buildSar(engine.arrayConfig(nativeLoop(p), shared))

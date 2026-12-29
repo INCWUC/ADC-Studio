@@ -612,6 +612,12 @@ declare module '*/adc-kernel.mjs' {
     ciGain: number
     poles: number
   }
+  export function ntfExperiment(
+    design: import('./nsLoop').Design,
+    bits: number,
+    osr: number,
+    level: number,
+  ): Loop | undefined
   export function loopDefaults(): Loop
   export function loopBin(p: Loop): number
   export function loopTransfer(p: Loop): Transfer

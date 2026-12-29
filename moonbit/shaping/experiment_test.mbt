@@ -72,3 +72,32 @@ test "row ranking excludes failed, clipped and nonfinite trials and keeps the fi
   assert_eq(stats.mean, 50.0)
   assert_true((stats.deviation - 300.0.sqrt()).abs() < 1.0e-12)
 }
+
+///|
+test "matching a captured series respects available rows, band edge and array ownership" {
+  let p = @shaping.defaults()
+  let plan = p.align_to(16.0e6, 65536, 10119, "BH7", 32, 250000.0).unwrap()
+  assert_eq(plan.n, 8192)
+  assert_eq(plan.osr, 16)
+  assert_eq(plan.bin, 129)
+  assert_eq(plan.win, "BH7")
+  assert_true(plan.valid())
+  assert_true(p.align_to(16.0e6, 4096, 4095, "Hann", 16, 1000.0) is None)
+  assert_true(p.align_to(16.0e6, 8192, 8192, "Hann", 16, 4.0e6) is None)
+  assert_true(
+    p.use_shared(true).align_to(16.0e6, 8192, 8192, "Hann", 16, 1.0e3) is None,
+  )
+}
+
+///|
+test "custom NTF handoff preserves stimulus and coherent bin with invalid settings rejected" {
+  let design = @shaping.preset(3).unwrap()
+  let p = design.experiment(10, 32, -6.5).unwrap()
+  assert_eq(p.bin, 103)
+  assert_eq(p.win, "Rectangular")
+  assert_eq(p.design.zeros.length(), 3)
+  assert_eq(p.level, -6.5)
+  assert_eq(p.noise, 0.0)
+  assert_true(design.experiment(15, 32, -6.5) is None)
+  assert_true(design.experiment(10, 0, -6.5) is None)
+}

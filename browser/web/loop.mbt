@@ -67,3 +67,14 @@ pub fn simulate_loop(
     @shaping.Limit(msg) => invalid_loop(msg)
   }
 }
+
+///|
+#export_name("ntfExperiment")
+pub fn ntf_experiment(
+  design : @shaping.Design,
+  bits : Int32,
+  osr : Int32,
+  level : Double,
+) -> @shaping.LoopConfig? {
+  design.experiment(bits, osr, level)
+}

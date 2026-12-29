@@ -125,10 +125,7 @@ pub fn feedback(
   }
   let levels = @math.pow(2.0, bits.to_double())
   let lsb = 2.0 / levels
-  let bin = Int32::max(
-    3,
-    2 * (n.to_double() * 0.1 / osr + 0.5).floor().to_int() + 1,
-  )
+  let bin = excitation_bin(n, osr)
   let samples = @dsp.zeroes(n)
   let r = @dsp.zeroes(a.length())
   let past = @dsp.zeroes(a.length())
