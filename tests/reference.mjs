@@ -31,6 +31,7 @@ export async function reference() {
     'scope',
     'benchmark',
     'survey',
+    'literature',
     'mapPlot',
     'figure',
     'diagnostics',

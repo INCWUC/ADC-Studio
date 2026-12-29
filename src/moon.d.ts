@@ -923,4 +923,17 @@ declare module '*/adc-kernel.mjs' {
   export function concise(n: number): string
   export function reading(n: number, axis: string): string
   export function difference(n: number, b: number, axis: string): string
+
+  export function publicationDoi(
+    venue: string,
+    year: number,
+    id: string,
+    doi: string,
+    authors: string,
+    title: string,
+  ): string
+  export function linkPoints(survey: string[], papers: string[]): number[][]
+  export function normalizedText(text: string): string
+  export function searchIndex(text: string): string
+  export function matcher(q: string): (text: string) => boolean
 }

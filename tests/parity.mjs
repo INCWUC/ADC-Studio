@@ -639,5 +639,47 @@ for (const k of old.axes)
     for (const u of [null, 0, 0.001, 1, 50])
       same('Design differences', old.difference(v, u, k), now.difference(v, u, k))
   }
+same('Literature index and links', old.publications, now.publications)
+for (const q of [
+  '',
+  'EF',
+  'ef',
+  'TI',
+  'DWA',
+  'DEM',
+  'MES',
+  'Band–pass',
+  '误差反馈',
+  'NS SAR',
+  'Noise-Shaping SAR',
+  'σδ',
+  '三阶',
+  'NＴＦ',
+  '时间交织',
+  'pipeline',
+  'TCAS II',
+  'k t / c',
+  'ss',
+  'passive',
+  'JSSC 2023',
+  'δσ',
+  'https://doi.org/10.1109',
+  'DOI: 10.1109',
+  'mismatch error shaping',
+  'ciff ef',
+]) {
+  const older = old.matcher(q),
+    newer = now.matcher(q)
+  same(
+    'Literature queries',
+    old.publications.filter((p) => older(p.text)).map((p) => p.id),
+    now.publications.filter((p) => newer(p.text)).map((p) => p.id),
+  )
+  same(
+    'Survey queries',
+    old.papers.filter((p) => older(p.text)).map((p) => p.index),
+    now.papers.filter((p) => newer(p.text)).map((p) => p.index),
+  )
+}
 console.log('Reference commit:', baseline)
 console.table(results)
