@@ -249,12 +249,12 @@ fn blank(s : String) -> Bool {
 /// Use the same IEEE-754 decimal reader as the JS host. Prefixes, exponent
 /// normalization, unknown logic and dimensions are resolved in MoonBit.
 #cfg(target="js")
-extern "js" fn decimal(text : String) -> Double =
+pub extern "js" fn decimal(text : String) -> Double =
   #| (text) => Number(text)
 
 ///|
 #cfg(not(target="js"))
-fn decimal(text : String) -> Double {
+pub fn decimal(text : String) -> Double {
   if text.contains_char('_') {
     return @double.not_a_number
   }

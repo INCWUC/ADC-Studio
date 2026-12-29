@@ -34,9 +34,7 @@ fn digits_end(s : String, start : Int32) -> Int32 {
 ///|
 fn engineering_value(s : String, first : Int32, end : Int32) -> Double? {
   let v = s[first:end].to_owned().replace_all(old="P", new=".")
-  let d = @string.parse_double(v.trim_start(chars="+")) catch {
-    _ => return None
-  }
+  let d = @wave.decimal(v.trim_start(chars="+").to_owned())
   if d.is_finite() {
     Some(d)
   } else {
