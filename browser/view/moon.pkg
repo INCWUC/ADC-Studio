@@ -1,4 +1,6 @@
 import {
+  "incwuc/adc_studio/plot",
+  "moonbitlang/core/double",
   "incwuc/adc_studio/design",
   "incwuc/adc_studio/report",
   "incwuc/adc_studio_browser/format",

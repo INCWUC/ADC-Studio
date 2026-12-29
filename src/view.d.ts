@@ -87,4 +87,29 @@ declare module '*/adc-view.mjs' {
   ): Node
   export function powerPage(): Node
   export function budgetPage(): Node
+
+  export function measureElement<T extends Element>(): {
+    node: import('react').RefObject<T | null>
+    size: { width: number; height: number }
+  }
+  export function plotColors(): string[]
+  export function extent(y: ArrayLike<number>): { low: number; high: number }
+  export function plot(o: {
+    lines: { y: ArrayLike<number>; label: string; color: string }[]
+    xLabel: string
+    yLabel: string
+    x0: number
+    x1: number
+    min: number
+    max: number
+    bars: boolean
+    points: boolean
+    step: boolean
+    log: boolean
+    integerTicks: boolean
+    unit: string
+    digits: number
+    selected: number
+    onSelect?: (index: number) => void
+  }): Node
 }

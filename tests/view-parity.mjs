@@ -92,6 +92,21 @@ async function exercise(url) {
     await button('恢复默认设置').click()
     await snapshot('budget-reset')
     assert.deepEqual(pages['budget-reset'], pages.budget)
+    for (const [width, height] of [
+      [1440, 920],
+      [375, 790],
+    ]) {
+      await p.setViewportSize({ width, height })
+      await go('sampling')
+      const chart = p.locator('main .plot svg').first()
+      await chart.hover({ position: { x: 137, y: 81 } })
+      await ready(p)
+      pages['sampling-' + width] = {
+        cursor: await p.locator('.plot-read').innerText(),
+        traces: await chart.locator('path').evaluateAll((paths) => paths.map((n) => n.getAttribute('d'))),
+        ticks: await chart.locator('text').allTextContents(),
+      }
+    }
     return pages
   } finally {
     await p.context().close()

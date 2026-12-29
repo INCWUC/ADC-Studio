@@ -1,5 +1,5 @@
 import * as view from '../_build/adc-view.mjs'
-import React, { useEffect, useRef, useState } from 'react'
+import type React from 'react'
 import { BookOpen, SlidersHorizontal } from 'lucide-react'
 import { ManualBody, type ManualId, type WindowId } from './manuals'
 import { metric } from './dsp'
@@ -218,16 +218,6 @@ export function Stats({ items }: { items: [string, string | number, string?][] }
 }
 export { save, toCSV, bytes, baseName, saveCSV, numericCSV } from './files'
 export function useSize<T extends Element>() {
-  const ref = useRef<T>(null),
-    [size, set] = useState({ width: 0, height: 0 })
-  useEffect(() => {
-    const el = ref.current!
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect
-      set({ width: Math.round(width), height: Math.round(height) })
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-  return [ref, size] as const
+  const { node, size } = view.measureElement<T>()
+  return [node, size] as const
 }

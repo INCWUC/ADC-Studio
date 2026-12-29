@@ -77,3 +77,11 @@ pub fn time_label(seconds : Double, digits : Int32) -> String {
   }
   short(seconds / 1.0e-15, digits) + " fs"
 }
+
+///|
+pub extern "js" fn significant(value : Double, digits : Int32) -> Double =
+  #| (x,n) => Number(x.toPrecision(n))
+
+///|
+pub extern "js" fn scientific(value : Double, digits : Int32) -> String =
+  #| (x,n) => x.toExponential(n)
