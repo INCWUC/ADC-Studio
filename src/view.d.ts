@@ -374,4 +374,35 @@ declare module '*/adc-view.mjs' {
     fields: (info: FileInfo, s: Settings, patch: (p: Partial<Settings>) => void, reset: () => void) => Child
     preview: (v: import('./capture').InspectResult, seek: (start: number) => void, locked: boolean) => Child
   }): Node
+
+  type DelayRow = Required<import('./measure').DelayRow>
+  export function delayPage(
+    io: {
+      file_name: string
+      name: string
+      example: boolean
+      description: string
+      digital: boolean
+      edge: boolean
+      count: number
+      period: number
+      frames: number
+      plan: Params
+      busy: boolean
+      error: string
+      cancel: () => void
+      run: (
+        n: number,
+        o: import('./measure').DelayOptions,
+        progress: (count: number) => void,
+        done: (result: { rows: DelayRow[]; window?: import('./measure').Plateau }) => void,
+      ) => void
+      apply: (n: number, phase: number) => void
+    },
+    available: boolean,
+    hasFile: boolean,
+    demo: boolean,
+    toggleDemo: () => void,
+    open: (again: boolean) => void,
+  ): Node
 }

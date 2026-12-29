@@ -267,6 +267,20 @@ async function exercise(url) {
     await preview.getByRole('button', { name: /个取样值/ }).click()
     await ready(p)
     pages['capture-end'] = await preview.innerText()
+    await p.keyboard.press('Escape')
+    await go('delay')
+    await button('导出扫描 CSV').waitFor()
+    await p.mouse.move(0, 0)
+    await ready(p)
+    pages.delay = await p.locator('main .verdict').innerText()
+    pages.phaseCurve = await p
+      .locator('.delay-chart path')
+      .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')))
+    await download('导出扫描 CSV')
+    await enter('延时步长', 5)
+    await button('开始扫描').click()
+    await button('导出扫描 CSV').waitFor()
+    pages.phaseResults = await p.locator('.delay-list').innerText()
     return pages
   } finally {
     await p.context().close()
