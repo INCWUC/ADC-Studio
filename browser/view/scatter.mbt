@@ -1,5 +1,21 @@
 ///|
+pub(all) struct LinkedPaper {
+  id : String
+}
+
+///|
 pub(all) struct Paper {
+  id : String
+  authors : String
+  doi : String
+  article : LinkedPaper?
+  text : String
+  osr : SurveyValue
+  lf : SurveyValue
+  sndr : SurveyValue
+  power : SurveyValue
+  schreier : SurveyValue
+  walden : SurveyValue
   index : Int32
   year : Int32
   venue : String

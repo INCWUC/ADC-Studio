@@ -1,8 +1,12 @@
-# ADC Studio · v0.12.0
+# ADC Studio · v0.12.1
 
-**[下载 v0.12.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.0/ADC-Studio-v0.12.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.0/ADC-Studio-v0.12.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.0/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.12.1 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.1/ADC-Studio-v0.12.1.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.1/ADC-Studio-v0.12.1.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.1/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 642 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 643 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.12.1 · Murmann 性能表、架构对比与 FoM
+
+性能表、工作点详情、四条记录对比和 FoM 功耗扫描由 MoonBit 实现。保留 751 条 Murmann 工作点、独立的高频和低频指标、缺失值，以及校正 DOI 对应的原始记录。
 
 ## v0.12.0 · MoonBit 时域示波器与区间分析
 

@@ -57,7 +57,11 @@ export function RangeFilters({ ranges, update }: { ranges: Ranges; update: (v: R
     </div>
   )
 }
-const familyOptions = families.map((name) => ({ name, description: description(name), ink: color(name) }))
+export const familyOptions = families.map((name) => ({
+  name,
+  description: description(name),
+  ink: color(name),
+}))
 export function FamilyFilters({
   active,
   select,

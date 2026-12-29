@@ -699,4 +699,29 @@ declare module '*/adc-view.mjs' {
     valid: (start: number, n: number) => string
     apply: (start: number, end: number, page: string) => void
   }): Node
+
+  export function fomPage(a: Analysis): Node
+  type SurveySelection = {
+    originals: { doi: string }[]
+    papers: Paper[]
+    selected: number[]
+    choose: (x: number[]) => void
+    notify: (s: string) => void
+    detail: (p: Paper) => void
+  }
+  export function surveyCompare(s: SurveySelection): Node
+  export function surveyDetail(s: SurveySelection, p: Paper, article: () => void, close: () => void): Node
+  export function surveyTable(t: {
+    list: Paper[]
+    choice: SurveySelection
+    active: Family[]
+    families: { name: Family; ink: string; description: string }[]
+    design?: Point
+    nearby: boolean
+    page: number
+    flip: (k: number) => void
+    sort: string
+    order: (mode: string) => void
+    reset: () => void
+  }): Node
 }

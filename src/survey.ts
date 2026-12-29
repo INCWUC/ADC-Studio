@@ -38,7 +38,14 @@ export const papers = data.map((p, index) => {
   const text = indexText(
     [p.authors, p.title, p.year, doi, p.venue, p.id, p.arch, ...tags, ...tags.map(description)].join(' '),
   )
-  return { ...p, doi, index, tags, article, text: text + ' ' + (article?.text ?? '') }
+  return {
+    ...p,
+    doi,
+    index,
+    tags,
+    article,
+    text: text + ' ' + (article?.text ?? ''),
+  }
 })
 export type Paper = (typeof papers)[number]
 export const displayFamily = (p: Paper, selected: Family[]) =>

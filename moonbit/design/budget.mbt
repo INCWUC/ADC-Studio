@@ -128,3 +128,33 @@ pub fn settling(fs : Double, bits : Double, allocation : Double) -> Settling {
   let tau_max = duration / ((bits + 1.0) * @math.ln(2.0))
   { duration, tauMax: tau_max, bandwidth: 1.0 / (2.0 * @math.PI * tau_max), }
 }
+
+///|
+/// Power sweep over +/- one decade. Endpoints and the operating point
+/// are sampled exactly. All inputs use Hz, dB and W.
+pub fn fom_sweep(
+  sndr : Double,
+  bw : Double,
+  power : Double,
+  schreier : Bool,
+) -> FixedArray[Double] {
+  if !sndr.is_finite() ||
+    !bw.is_finite() ||
+    !power.is_finite() ||
+    bw <= 0.0 ||
+    power <= 0.0 {
+    return []
+  }
+  FixedArray::makei(241, fn(i) {
+    let next = fom(
+      sndr,
+      bw,
+      power * @math.pow(10.0, i.to_double() / 120.0 - 1.0),
+    )
+    if schreier {
+      next.schreier
+    } else {
+      next.walden
+    }
+  })
+}

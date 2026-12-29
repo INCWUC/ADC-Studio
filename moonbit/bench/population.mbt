@@ -211,9 +211,10 @@ pub fn summarize_pvt(
 pub fn toggle_case(
   selected : FixedArray[Int32],
   index : Int32,
+  limit~ : Int32 = 6,
 ) -> FixedArray[Int32] {
   let existing = selected.iter().any(fn(n) { n == index })
-  if index < 0 || (!existing && selected.length() >= 6) {
+  if index < 0 || (!existing && selected.length() >= limit) {
     return selected
   }
   let out = selected.iter().filter(fn(n) { n != index }).to_array()

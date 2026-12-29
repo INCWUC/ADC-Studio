@@ -22,3 +22,16 @@ test "ideal CDAC step and centroid symmetry" {
     assert_eq(g.grid[i], g.grid[g.grid.length() - 1 - i])
   }
 }
+
+///|
+test "Walden grows linearly with power and Schreier falls by 10 dB per decade" {
+  let s = @design.fom_sweep(78, 1.0e5, 85.0e-6, true)
+  let w = @design.fom_sweep(78, 1.0e5, 85.0e-6, false)
+  assert_eq(s.length(), 241)
+  assert_eq(w[120], @design.fom(78, 1.0e5, 85.0e-6).walden)
+  assert_true((w[240] / w[0] - 100.0).abs() < 1.0e-10)
+  assert_true((s[0] - s[120] - 10.0).abs() < 1.0e-12)
+  assert_true((s[120] - s[240] - 10.0).abs() < 1.0e-12)
+  assert_eq(@design.fom_sweep(78, 0, 1, true).length(), 0)
+  assert_eq(@design.fom_sweep(78, 1, -1, false).length(), 0)
+}

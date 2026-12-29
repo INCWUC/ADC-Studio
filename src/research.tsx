@@ -1,52 +1,14 @@
+import sourceTable from '../data/survey.json'
 import * as engine from '../_build/adc-kernel.mjs'
+import { fomPage, surveyCompare, surveyDetail, surveyTable } from '../_build/adc-view.mjs'
 import { useState, useMemo } from 'react'
-import {
-  ArrowRight,
-  BookOpen,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  ExternalLink,
-  GitCompareArrows,
-  Info,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  Trash2,
-  X,
-} from 'lucide-react'
-import { type Analysis, metric, hz, short } from './dsp'
-import { adcFom } from './models'
-import { Plot } from './charts'
-import {
-  useToolState,
-  Field,
-  IconBtn,
-  Modal,
-  NumberBox,
-  Panel,
-  Seg,
-  Select,
-  Stats,
-  saveCSV,
-  type Notify,
-} from './ui'
-import data from '../data/survey.json'
+import { GitCompareArrows, Search, X } from 'lucide-react'
+import type { Analysis } from './dsp'
+import { useToolState, IconBtn, Modal, Seg, Select, type Notify } from './ui'
 import { ArticleDialog, Bibliography } from './bibliography'
 import { matcher, publications, type Publication } from './literature'
-import {
-  papers,
-  families,
-  color,
-  displayFamily,
-  emptyRanges,
-  interval,
-  rate,
-  type Family,
-  type Paper,
-} from './survey'
-import { FamilyFilters, RangeFilters, Scatter } from './surveyMap'
+import { papers, families, emptyRanges, interval, type Family, type Paper } from './survey'
+import { FamilyFilters, RangeFilters, Scatter, familyOptions } from './surveyMap'
 import { DesignCompare } from './designCompare'
 import {
   designList,
@@ -56,191 +18,13 @@ import {
   appendDesigns,
   emptyBenchmark,
   neighbors,
-  proximity,
-  difference,
-  reading,
+  pointInfo,
   type Benchmark,
   type DesignPoint,
 } from './benchmark'
 import { DesignEditor } from './benchmarkView'
 
 type Props = { id: string; selected: number[]; choose: (x: number[]) => void; a: Analysis; notify: Notify }
-const mw = (value: number | null) => reading(value, 'power')
-const fields: [string, (p: Paper) => string][] = [
-  ['会议与年份', (p) => p.venue + ' ' + p.year + ' · ' + p.id],
-  ['架构标签', (p) => p.arch || '—'],
-  ['带宽 (fsnyq/2)', (p) => (p.bw ? hz(p.bw) : '—')],
-  ['采样速度', (p) => (p.fs ? rate(p.fs) : '—')],
-  ['OSR', (p) => (p.osr ? short(p.osr, 3) : '—')],
-  ['SNDR HF', (p) => (p.sndr != null ? metric(p.sndr) + ' dB' : '—')],
-  ['SNDR LF', (p) => (p.lf != null ? metric(p.lf) + ' dB' : '—')],
-  ['功耗', (p) => mw(p.power)],
-  ['Walden FoM', (p) => (p.walden ? short(p.walden) + ' fJ/step' : '—')],
-  ['Schreier FoM', (p) => (p.schreier ? metric(p.schreier) + ' dB' : '—')],
-]
-const doiLink = (p: Paper) => (p.doi ? 'https://doi.org/' + encodeURI(p.doi) : '')
-const archive = 'https://github.com/bmurmann/ADC-survey'
-function Credit() {
-  return (
-    <div className="credit">
-      <div>
-        <BookOpen />
-        <a href={archive} rel="noreferrer" target="_blank">
-          B. Murmann, ADC Performance Survey 1997–2026 <ExternalLink />
-        </a>
-      </div>
-      <p>
-        ISSCC 与 VLSI，修订版 2026-08-01。共 {papers.length} 条记录，可能包含同篇论文的不同工作点。带宽取
-        fsnyq / 2，HF、LF 分列。FoM 沿用原表 HF 字段，部分使用替代性能值。空值为未收录或无有效值。
-      </p>
-      <p>
-        架构按原表标签筛选，混合架构可对应多个类型，每个工作点只计一次。SS 指单斜率，ΣΔ 包含 SDCT、SDSC 和
-        SDDT。 NS-SAR 由标题与架构字段辅助识别，可能包含使用此类量化器的设计。引用前请核对论文。
-      </p>
-    </div>
-  )
-}
-function download(p: Paper[]) {
-  const corrected = p.some((k) => data[k.index].doi !== k.doi)
-  saveCSV('ADC_Survey_selection.csv', [
-    [
-      'Reference',
-      'Year',
-      'ID',
-      'Paper',
-      'Authors',
-      'DOI',
-      'Architecture',
-      'fsnyq/2_Hz',
-      'fs_Hz',
-      'OSR',
-      'SNDR_hf_dB',
-      'SNDR_lf_dB',
-      'Power_W',
-      'Walden_fJ_per_step',
-      'Schreier_dB',
-      'Data source',
-      ...(corrected ? ['Original DOI (when different)'] : []),
-    ],
-    ...p.map((k) => [
-      k.venue,
-      k.year,
-      k.id,
-      k.title,
-      k.authors,
-      k.doi,
-      k.arch,
-      k.bw,
-      k.fs,
-      k.osr,
-      k.sndr,
-      k.lf,
-      k.power,
-      k.walden,
-      k.schreier,
-      'B. Murmann, ADC Performance Survey 1997-2026, ' + archive,
-      ...(corrected ? [data[k.index].doi !== k.doi ? data[k.index].doi : ''] : []),
-    ]),
-  ])
-}
-function FoM({ a }: { a: Analysis }) {
-  const init = { sndr: 78, bw: 100, power: 85 }
-  const [p, set] = useToolState('fom', init)
-  const { bits, walden, schreier } = adcFom(p.sndr, p.bw * 1e3, p.power * 1e-6)
-  const [axis, which] = useState('S')
-  const y = Array.from({ length: 241 }, (_, i) => {
-    const f = adcFom(p.sndr, p.bw * 1e3, p.power * 1e-6 * 10 ** (i / 120 - 1))
-    return axis === 'S' ? f.schreier : f.walden
-  })
-  return (
-    <div className="tool-layout">
-      <div className="tool-main">
-        <Stats
-          items={[
-            ['Walden FoM', short(walden, 4), 'fJ/step'],
-            ['Schreier FoM', metric(schreier), 'dB'],
-            ['ENOB', metric(bits), 'bit'],
-            ['等效采样率', hz(2 * p.bw * 1e3)],
-          ]}
-        />
-        <Panel
-          title="功耗对 FoM 的影响"
-          action={
-            <Seg
-              items={[
-                ['S', 'Schreier'],
-                ['W', 'Walden'],
-              ]}
-              active={axis}
-              set={which}
-            />
-          }
-        >
-          <Plot
-            lines={[{ y, label: axis === 'S' ? 'Schreier' : 'Walden' }]}
-            xLabel="功耗 (µW · 对数)"
-            yLabel={axis === 'S' ? 'dB' : 'fJ/step'}
-            x0={Math.log10(p.power) - 1}
-            x1={Math.log10(p.power) + 1}
-            log
-          />
-        </Panel>
-        <Panel title="计算口径" icon={<Info />}>
-          <div className="card-text">
-            <p>ENOB = (SNDR − 1.76) / 6.02</p>
-            <p>Walden = P / (2 × BW × 2ᴱᴺᴼᴮ)，越低越好。</p>
-            <p>Schreier = SNDR + 10 log₁₀(BW / P)，越高越好。</p>
-            <p>
-              公式中带宽使用 Hz，功耗使用 W。这里使用 SNDR 口径，过采样时采用有效采样率 2 ×
-              BW。与其他论文比较前请核对功耗边界及使用的是 DR 还是 SNDR。
-            </p>
-          </div>
-        </Panel>
-      </div>
-      <div className="tool-controls">
-        <Panel title="性能参数" icon={<SlidersHorizontal />} reset={() => set(init)}>
-          <Field label="信噪失真比">
-            <NumberBox
-              label="信噪失真比"
-              value={p.sndr}
-              unit="dB"
-              min={-100}
-              max={220}
-              change={(sndr) => set({ ...p, sndr })}
-            />
-          </Field>
-          <Field label="有效带宽">
-            <NumberBox
-              label="有效带宽"
-              value={p.bw}
-              unit="kHz"
-              min={1e-10}
-              change={(bw) => set({ ...p, bw })}
-            />
-          </Field>
-          <Field label="总功耗">
-            <NumberBox
-              label="总功耗"
-              value={p.power}
-              unit="µW"
-              min={1e-8}
-              change={(power) => set({ ...p, power })}
-            />
-          </Field>
-          <button
-            className="button primary full-btn"
-            disabled={!Number.isFinite(a.sndr)}
-            onClick={() => set({ ...p, sndr: +a.sndr.toFixed(3), bw: a.p.fs / 2 / a.p.osr / 1000 })}
-          >
-            读取当前频谱指标
-          </button>
-          <p className="small-note">读取 SNDR 和分析带宽，功耗需要单独填写。</p>
-        </Panel>
-      </div>
-    </div>
-  )
-}
-
 function Collection({ id, selected, choose, notify, a }: Props) {
   const [q, search] = useToolState(id + '-query', ''),
     [types, filter] = useToolState<Family[]>(id + '-types', []),
@@ -330,36 +114,8 @@ function Collection({ id, selected, choose, notify, a }: Props) {
     if (v.length < 2) setAll(false)
     flip(1)
   }
-  const toggle = (idx: number) => {
-    if (selected.includes(idx)) {
-      choose(selected.filter((v) => v !== idx))
-      return
-    }
-    if (selected.length >= 4) {
-      notify('最多比较 4 条记录，请先移除一条')
-      return
-    }
-    choose([...selected, idx])
-  }
-  const action = (p: Paper) => {
-    const on = selected.includes(p.index)
-    return (
-      <button
-        className={'add-paper' + (on ? ' on' : '')}
-        aria-label={(on ? '移除对比 ' : '加入对比 ') + p.title}
-        onClick={() => toggle(p.index)}
-      >
-        {on ? <Check /> : <Plus />}
-        {on ? '已选' : '对比'}
-      </button>
-    )
-  }
-  const rows = 10,
-    max = Math.max(Math.ceil(list.length / rows), 1),
-    start = (page - 1) * rows
+  const choice = { papers, originals: sourceTable, selected, choose, notify, detail }
   const compare = id === 'compare'
-  const has = selected.length > 0
-  const selection = selected.map((idx) => papers[idx])
   const reset = () => {
     search('')
     meeting('all')
@@ -373,93 +129,7 @@ function Collection({ id, selected, choose, notify, a }: Props) {
   }
   return (
     <div className="stack" data-manual-view={library ? source : undefined}>
-      {compare && (
-        <Panel
-          title={'已选 ' + selected.length + ' / 4'}
-          icon={<GitCompareArrows />}
-          action={
-            <div className="inline-actions">
-              <button className="plain" disabled={!has} onClick={() => choose([])}>
-                <Trash2 />
-                清空
-              </button>
-              <button className="button sm" disabled={!has} onClick={() => download(selection)}>
-                <Download />
-                导出对比
-              </button>
-            </div>
-          }
-        >
-          {has ? (
-            <div className="scroll-table tabular">
-              <table className="comparison">
-                <thead>
-                  <tr>
-                    <th>指标</th>
-                    {selection.map((p) => (
-                      <th key={p.index}>
-                        <div>
-                          <b>
-                            {p.venue} {p.year}
-                          </b>
-                          <IconBtn label="移除" action={() => toggle(p.index)}>
-                            <X />
-                          </IconBtn>
-                        </div>
-                        <button title={p.title} onClick={() => detail(p)}>
-                          {p.title}
-                        </button>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {fields.map(([k, f]) => (
-                    <tr key={k}>
-                      <td>{k}</td>
-                      {selection.map((p) => (
-                        <td key={p.index}>{f(p)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="compare-empty">
-              <svg viewBox="0 0 114 62" aria-hidden="true" fill="none">
-                {[0, 1].map((i) => (
-                  <g
-                    key={i}
-                    transform={`translate(${i ? 68 : 4} 6) rotate(${i ? 6 : -6} 21 25)`}
-                    stroke={i ? 'var(--violet)' : 'var(--blue)'}
-                  >
-                    <rect width="42" height="50" rx="7" fill="var(--paper)" strokeOpacity=".5" />
-                    <path
-                      d="M10 12H21M10 21H32M10 29H32M10 37H25"
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                      opacity=".32"
-                    />
-                  </g>
-                ))}
-                <circle cx="57" cy="31" r="14" fill="var(--action)" />
-                <path
-                  d="M50 28H64L60 24M64 34H50L54 38"
-                  stroke="white"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <div>
-                <strong>添加文献进行对比</strong>
-                <p>在下方选择 2 至 4 条记录，比较带宽、信噪失真比、功耗和能效。</p>
-              </div>
-            </div>
-          )}
-        </Panel>
-      )}
+      {compare && surveyCompare(choice)}
       <div className={'card research-filter' + (library ? ' library-filter' : map ? ' map-filter' : '')}>
         {library && (
           <Seg
@@ -583,113 +253,19 @@ function Collection({ id, selected, choose, notify, a }: Props) {
             />
           )}
           {bench.group && <DesignCompare bench={bench} update={updateBench} edit={editDesign} />}
-          <section className="card paper-list">
-            <div className="inline-actions">
-              <h3>
-                <BookOpen />
-                {nearby ? '相近工况' : '文献记录'} <span>{list.length}</span>
-              </h3>
-              <div className="inline-actions">
-                <Select
-                  label="排序"
-                  items={[
-                    ...(design ? [['nearest', '工况从近到远'] as [string, string]] : []),
-                    ['year', '年份从新到旧'],
-                    ['sndr', 'SNDR 从高到低'],
-                    ['power', '功耗从低到高'],
-                    ['fs', '采样速度从高到低'],
-                    ['bw', '带宽从高到低'],
-                    ['schreier', 'Schreier 从高到低'],
-                  ]}
-                  value={sort}
-                  change={(v) => {
-                    by(v)
-                    flip(1)
-                  }}
-                />
-                <button className="plain" disabled={!list.length} onClick={() => download(list)}>
-                  <Download />
-                  导出 CSV
-                </button>
-              </div>
-            </div>
-            <div className="scroll-table">
-              <table className="survey-table">
-                <thead>
-                  <tr>
-                    <th>文献 / 会议</th>
-                    <th>架构</th>
-                    <th>采样速度</th>
-                    <th>带宽</th>
-                    <th>SNDR HF</th>
-                    <th>功耗</th>
-                    <th>对比</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.slice(start, start + rows).map((p) => {
-                    const family = displayFamily(p, types)
-                    const others = p.tags.filter((tag) => tag !== family)
-                    return (
-                      <tr key={p.index} className={selected.includes(p.index) ? 'is-picked' : ''}>
-                        <td>
-                          <button className="paper-title" onClick={() => detail(p)}>
-                            {p.title}
-                          </button>
-                          <span>
-                            {p.venue} {p.year}　·　{p.id}　·　{p.authors.split(',')[0]}
-                          </span>
-                          {design && (
-                            <div className="design-gap">
-                              <span>工况倍率 {short(proximity(p, design).worst, 2)} ×</span>
-                              {p.sndr !== null && (
-                                <span>设计 SNDR − 文献 HF　{difference(design.sndr, p.sndr, 'sndr')}</span>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <div className="arch-tag" title={p.arch}>
-                            <i style={{ background: color(family) }} />
-                            {family}
-                          </div>
-                          {!!others.length && <small className="arch-more">{others.join(' · ')}</small>}
-                        </td>
-                        <td data-label="采样速度">{fields[3][1](p)}</td>
-                        <td data-label="带宽">{fields[2][1](p)}</td>
-                        <td data-label="SNDR HF">{fields[5][1](p)}</td>
-                        <td data-label="功耗">{mw(p.power)}</td>
-                        <td>{action(p)}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {!list.length && (
-              <div className="no-results">
-                没有匹配的文献。
-                <button className="plain" onClick={reset}>
-                  清除筛选条件
-                </button>
-              </div>
-            )}
-            <div className="page-nav">
-              <span>
-                {list.length ? start + 1 : 0} – {Math.min(start + rows, list.length)} / {list.length}
-              </span>
-              <span>
-                <IconBtn label="上一页" action={() => flip(page - 1)} disabled={page <= 1}>
-                  <ChevronLeft />
-                </IconBtn>
-                {page} / {max}
-                <IconBtn label="下一页" action={() => flip(page + 1)} disabled={page >= max}>
-                  <ChevronRight />
-                </IconBtn>
-              </span>
-            </div>
-          </section>
-          <Credit />
+          {surveyTable({
+            list,
+            choice,
+            active: types,
+            families: familyOptions,
+            design: design ? pointInfo(design) : undefined,
+            nearby,
+            page,
+            flip,
+            sort,
+            order: by,
+            reset,
+          })}
         </>
       )}
       {editor !== null && (
@@ -709,61 +285,20 @@ function Collection({ id, selected, choose, notify, a }: Props) {
           close={() => detail(null)}
           wide
         >
-          <div className="paper-detail">
-            <h2>{focus.title}</h2>
-            <p>{focus.authors}</p>
-            <dl>
-              {fields.map(([k, f]) => (
-                <div key={k}>
-                  <dt>{k}</dt>
-                  <dd>{f(focus)}</dd>
-                </div>
-              ))}
-            </dl>
-            {focus.doi ? (
-              <a href={doiLink(focus)} target="_blank" rel="noreferrer">
-                {focus.doi} <ExternalLink />
-              </a>
-            ) : (
-              <span className="small-note">此条记录没有 DOI，可用完整标题检索。</span>
-            )}
-            {focus.doi !== data[focus.index].doi && (
-              <p className="doi-notice">
-                原表 DOI {data[focus.index].doi} 指向 ISSCC 2023 第 10.3 篇。此处按第 10.7
-                篇的题名与作者校正，导出时附原值。
-              </p>
-            )}
-            {focus.article && (
-              <div className="article-points">
-                <button
-                  className="add-paper"
-                  onClick={() => {
-                    openArticle(focus.article!)
-                    detail(null)
-                  }}
-                >
-                  <BookOpen />
-                  查看专题文献 · {focus.article.id}
-                </button>
-              </div>
-            )}
-            <div className="dialog-foot">
-              {action(focus)}
-              <button className="button" onClick={() => download([focus])}>
-                <Download />
-                导出记录
-              </button>
-              <a href="#compare" className="button primary" onClick={() => detail(null)}>
-                查看对比
-                <ArrowRight />
-              </a>
-            </div>
-          </div>
+          {surveyDetail(
+            choice,
+            focus,
+            () => openArticle(focus.article ?? null),
+            () => detail(null),
+          )}
         </Modal>
       )}
     </div>
   )
 }
+function FoM({ a }: Props) {
+  return fomPage(a)
+}
 export function Research(p: Props) {
-  return p.id === 'fom' ? <FoM a={p.a} /> : <Collection {...p} />
+  return p.id === 'fom' ? <FoM {...p} /> : <Collection {...p} />
 }
