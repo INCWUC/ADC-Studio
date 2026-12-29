@@ -601,5 +601,27 @@ for (const sections of [1, 2, 3])
           same('Vector PDF bytes', old.vectorPDF(a), now.vectorPDF(b))
         }
 }
+for (const mode of ['ramp', 'sine', 'dc'])
+  for (const bits of [6, 12]) {
+    const o = { ...old.defaultDensity, mode, bits, known: true }
+    const rows = old.exampleCounts(o)
+    const source = old.density(rows, o)
+    const current = now.density(rows, o)
+    same(
+      'Density report cells',
+      old.densityRows(source, o, 'a,b'),
+      now.densityRows(current, o, 'a,b'),
+      1e-10,
+      1e-12,
+    )
+    for (const view of ['count', 'percent', 'dnl', 'inl', 'transition'])
+      for (const narrow of [true, false]) {
+        const a = old.densityPlot(narrow ? [source] : [source, source], view, mode === 'dc', true, narrow)
+        const b = now.densityPlot(narrow ? [current] : [current, current], view, mode === 'dc', true, narrow)
+        same('Static drawing', a.drawing, b.drawing, 1e-9, 1e-12)
+        same('Static axis ends', [a.x0, a.x1, a.x(a.x0), a.x(a.x1)], [b.x0, b.x1, b.x(b.x0), b.x(b.x1)])
+        same('Static SVG', old.vectorSVG(a.drawing), now.vectorSVG(b.drawing))
+      }
+  }
 console.log('Reference commit:', baseline)
 console.table(results)

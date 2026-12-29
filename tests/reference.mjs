@@ -21,6 +21,7 @@ export async function reference() {
     'capture',
     'measure',
     'density',
+    'densityPlot',
     'sarCore',
     'sarFit',
     'sarSwitch',

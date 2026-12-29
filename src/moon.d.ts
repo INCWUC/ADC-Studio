@@ -867,4 +867,27 @@ declare module '*/adc-kernel.mjs' {
     style: FigureStyle,
     screen: boolean,
   ): { width: number; height: number; items: Graphics }
+
+  type Density = import('./density').Density
+  export function densityRows(
+    r: Density,
+    o: import('./density').DensityOptions,
+    tag: string,
+  ): (string | number | undefined)[][]
+  export function densityGraphic(
+    records: Density[],
+    view: string,
+    dc: boolean,
+    ideal: boolean,
+    narrow: boolean,
+  ):
+    | {
+        image: { width: number; height: number; items: Graphics }
+        left: number
+        right: number
+        x0: number
+        x1: number
+        x: (i: number) => number
+      }
+    | undefined
 }
