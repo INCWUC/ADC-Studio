@@ -364,5 +364,29 @@ for (const key of ['fs', 'bw', 'sndr', 'power'])
     const d = { name: 'ADC', fs: 1e6, bw: 0.25e6, sndr: 60, power: null, [key]: v }
     same('Design validation', old.designError(d), now.designError(d))
   }
+for (const axis of old.axes)
+  for (const dim of ['fs', 'bw'])
+    for (const width of [335, 470, 1050])
+      for (const zoom of [false, true]) {
+        const project = (lib) => {
+          const d = { name: 'ADC', source: 'manual', fs: 1e7, bw: 1e6, fin: null, power: 0.001, sndr: 74 }
+          const bench = lib.appendDesigns(lib.emptyBenchmark, [
+            d,
+            d,
+            { ...d, fs: 5e8 },
+            { ...d, power: null },
+          ])
+          const { value, x, y, dots, ...fixed } = lib.scales(axis, dim, width, 375, {
+            ...bench,
+            view: zoom ? 'zoom' : 'all',
+          })
+          return {
+            fixed,
+            xy: dots.map(({ p, cx, cy }) => [p.index, cx, cy, value(p)]),
+            origin: [x(1e4), y(15)],
+          }
+        }
+        same('Survey layout pixels', project(old), project(now), 1e-9, 1e-12)
+      }
 console.log('Reference commit:', baseline)
 console.table(results)

@@ -671,4 +671,26 @@ declare module '*/adc-kernel.mjs' {
     power: number,
     known: boolean,
   ): string
+
+  type Observation = { x: number; y: number }
+  type MapMark = { index: number; cx: number; cy: number }
+  export function surveyPlot(
+    data: Observation[],
+    targets: Observation[],
+    view: { width: number; height: number; log_y: boolean; zoom: boolean; factor: number; focus: number },
+  ): {
+    left: number
+    right: number
+    top: number
+    bottom: number
+    x: (v: number) => number
+    y: (v: number) => number
+    x_ticks: number[]
+    y_ticks: number[]
+    x_step: number
+    samples: MapMark[]
+    markers: MapMark[]
+    labels: (Observation & MapMark)[]
+    status: string[]
+  }
 }
