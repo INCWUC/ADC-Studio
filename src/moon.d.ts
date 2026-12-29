@@ -541,4 +541,43 @@ declare module '*/adc-kernel.mjs' {
     cu: number,
     mcs: boolean,
   ): { vp: number; vn: number; code: number; work: number; keep: boolean; delta: number }[]
+
+  type RootPoint = import('./models').RootPoint
+  export function poly(roots: RootPoint[]): number[]
+  export function ntfPower(z: RootPoint[], p: RootPoint[], f: number): number
+  export function ntfResponse(
+    z: RootPoint[],
+    p: RootPoint[],
+    osr: number,
+    bits: number,
+  ): {
+    mag: Float64Array<ArrayBuffer>
+    phase: Float64Array<ArrayBuffer>
+    peak: number
+    noise: number
+    sqnr: number
+    num: number[]
+    den: number[]
+  }
+  export function designPreset(order: number): import('./nsLoop').Design | undefined
+  export function simulate(
+    p: import('./models').Sim & { architecture: string },
+    n: number,
+  ):
+    | {
+        signal: Float64Array<ArrayBuffer>
+        clips: number
+        residual: Float64Array<ArrayBuffer>
+        state: Float64Array<ArrayBuffer>
+        bin: number
+      }
+    | undefined
+  export function closedLoop(
+    a: number[],
+    b: number[],
+    bits: number,
+    osr: number,
+    level: number,
+    n: number,
+  ): { samples: Float64Array<ArrayBuffer>; clipped: number; peak: number } | undefined
 }

@@ -265,5 +265,22 @@ for (const bits of [4, 8, 12])
     same('settling', old.settling(2e7, bits, 0.42), now.settling(2e7, bits, 0.42))
     same('noise budget', old.budget(bits, 1.2, 1e6, 8, 27, 9e5), now.budget(bits, 1.2, 1e6, 8, 27, 9e5))
   }
+for (const [loop] of old.loops) {
+  const p = { ...old.simDefault, loop, cap: 1.4 }
+  same('behavioral simulators', old.simulate(p), now.simulate(p), 1e-11, 1e-12)
+}
+for (const order of [1, 2, 3]) {
+  const p = old.designPreset(order)
+  same('NTF roots', p, now.designPreset(order))
+  const v = old.ntfResponse(p.zeros, p.poles, 16, 10)
+  same('NTF response', v, now.ntfResponse(p.zeros, p.poles, 16, 10), 1e-10, 1e-12)
+  same(
+    'NTF feedback',
+    old.closedLoopNTF(v.den, v.num, 10, 16, -1),
+    now.closedLoopNTF(v.den, v.num, 10, 16, -1),
+    1e-10,
+    1e-12,
+  )
+}
 console.log('Reference commit:', baseline)
 console.table(results)

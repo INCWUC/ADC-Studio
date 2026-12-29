@@ -1,3 +1,4 @@
+import * as engine from '../_build/adc-kernel.mjs'
 import {
   amp,
   analyze,
@@ -40,11 +41,13 @@ export const architectures: [Architecture, string][] = [
 ]
 export type Design = { zeros: RootPoint[]; poles: RootPoint[] }
 export function designPreset(order: number): Design {
-  const root = (re: number, im = 0) => ({ re, im })
-  const zeros = Array.from({ length: order }, () => root(1))
-  const poles =
-    order === 1 ? [root(0.25)] : [root(0.38, 0.36), root(0.38, -0.36), ...(order === 3 ? [root(0.18)] : [])]
-  return { zeros, poles }
+  const design = engine.designPreset(order)
+  if (!design) throw Error('只支持一至三阶设计。')
+  return {
+    ...design,
+    zeros: design.zeros.map((pt) => ({ ...pt })),
+    poles: design.poles.map((pt) => ({ ...pt })),
+  }
 }
 export const oversampling = [2, 4, 8, 16, 32, 64, 128]
 export const lengths = [4096, 8192, 16384, 32768, 65536]
