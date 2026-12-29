@@ -505,4 +505,44 @@ declare module '*/adc-view.mjs' {
     all: boolean,
     set: (v: boolean) => void,
   ): Node
+
+  type Paper = import('./survey').Paper
+  type Axis = import('./benchmark').Axis
+  type Dimension = import('./survey').Dimension
+  type Scale = ReturnType<typeof import('./mapPlot').scales>
+  type Scope = ReturnType<typeof import('./survey').interval>
+  export function surveyMap(io: {
+    list: Paper[]
+    active: Family[]
+    show: (p: Paper) => void
+    total: number
+    speed: Scope
+    bandwidth: Scope
+    points: Point[]
+    reference: number
+    focus: unknown
+    factor: number
+    peers: number
+    axes: OptionItem[]
+    colors: string[]
+    families: { name: string; description: string; ink: string }[]
+    token: unknown
+    style: (
+      axis: Axis,
+      x: Dimension,
+      width: number,
+      height: number,
+    ) => Omit<Scale, 'L' | 'R' | 'T' | 'B'> & { left: number; right: number; top: number; bottom: number }
+    export_file: (
+      kind: 'design' | 'peers' | 'png' | 'svg',
+      axis: Axis,
+      xAxis: Dimension,
+      filtered: boolean,
+    ) => void
+    edit: () => void
+    add: () => void
+    select: (i: number) => void
+    strip: (axis: Axis, status: string[]) => Child
+    summary: (axis: Axis) => Child
+  }): Node
 }

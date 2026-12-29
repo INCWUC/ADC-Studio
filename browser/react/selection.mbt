@@ -52,3 +52,14 @@ pub fn Element::follow_selection(self : Element, index : Int32) -> () -> Unit {
     }
   })
 }
+
+///|
+/// After inserting a reference design, ensure the chart is visible.
+pub extern "js" fn Element::ensure_visible(self : Element) -> () -> Unit =
+  #| el=>{
+  #|   const id=requestAnimationFrame(()=>{
+  #|     if(el&&el.getBoundingClientRect().bottom>innerHeight)
+  #|       el.scrollIntoView({block:'nearest',behavior:'instant'})
+  #|   })
+  #|   return ()=>cancelAnimationFrame(id)
+  #| }
