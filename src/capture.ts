@@ -5,6 +5,10 @@ import {
   timeLabel as showTime,
   previewEnvelope,
   channelStats,
+  recommendChannels,
+  clockScore,
+  indexedBits as signalBits,
+  channelIds,
   checkTimes,
   countTransitions,
 } from '../_build/adc-kernel.mjs'
@@ -166,137 +170,41 @@ export function getChannel(c: Column, id: number): Channel {
     duplicates,
   }
 }
-const clean = (name: string) =>
-  name
-    .replace(/\s*[\[(](?:[a-zµμ]?V|volt(?:age)?|code|logic|bit)[)\]]\s*$/i, '')
-    .replace(/\\(?=[<>[\]])/g, '')
-    .trim()
-function findBuses(channels: Channel[]) {
-  const signals = new Map<string, Map<number, number>>()
-  for (const c of channels) {
-    const m = clean(c.name).match(/^(.*?)(?:<(\d+)>|\[(\d+)\]|\((\d+)\)|[_\.]?(\d+))$/)
-    if (!m || !m[1] || c.kind === 'time') continue
-    const id = Number(m[2] ?? m[3] ?? m[4] ?? m[5])
-    if (id > 255) continue
-    const entries = signals.get(m[1]) ?? new Map<number, number>()
-    entries.set(id, entries.has(id) ? -1 : c.id)
-    signals.set(m[1], entries)
-  }
-  const records = Array.from(signals, ([name, m]) => {
-    const max = Math.max(...m.keys()),
-      min = Math.min(...m.keys()),
-      indices = Array.from({ length: max - min + 1 }, (_, i) => m.get(max - i) ?? -1)
-    return { name, bits: indices, complete: min === 0 && !indices.includes(-1), n: m.size }
-  })
-  return records
-    .filter((r) => r.n >= 2 && r.bits.length <= 24)
-    .sort((a, b) => Number(b.complete) - Number(a.complete) || b.n - a.n)
-}
-function mid(c: Channel) {
-  return Number.isFinite(c?.max) && c.max > c.min ? +(c.min * 0.5 + c.max * 0.5).toPrecision(6) : 0.5
-}
-function clockScore(name: string) {
-  const n = clean(name).toLowerCase().split('/').at(-1) ?? ''
-  if (/(?:^|[._])(?:eoc|done|valid|drdy|data_ready|rdy|conv_done)(?:$|[._])/.test(n)) return 4
-  if (/^(?:clk|ck|clock|clks|clk_s|sample_clk|clksamp|adc_clk|sclk|clk_out|out_clk|clko|clkout)$/.test(n))
-    return 3
-  return /(?:^|[_.])(?:clk|clock|eoc|valid|done|strobe)(?:[_\d.]|$)/.test(n) ? 1 : 0
-}
 export function describe(data: Dataset, current: Params): FileInfo {
   const channels = data.cols.map(getChannel)
-  const signals = channels.filter((c) => c.kind !== 'time' && c.n > 0)
-  if (!signals.length) throw Error('文件中没有可用的信号列，请检查表头和波形范围。')
-  const buses = findBuses(signals)
-  const clock = signals
-    .filter((c) => c.axis >= 0 && clockScore(c.name) > 0 && c.min < c.max)
-    .sort((a, b) => clockScore(b.name) - clockScore(a.name))[0]
-  const first = signals.find((c) => c !== clock) ?? signals[0]
-  const packed = signals.find(
-    (c) =>
-      c.kind === 'bus' ||
-      !!data.cols[c.id].packedWidth ||
-      (/^(?:.*\/)?(?:word|code|dout|data|out|bus|adc_out)(?:[<[]\d+:\d+[>\]])?$/i.test(clean(c.name)) &&
-        data.cols[c.id].binary),
+  const proposal = recommendChannels(
+    channels.map(({ id, name, kind, n, axis, min, max, fs }) => {
+      const c = data.cols[id]
+      return {
+        name,
+        kind: kind ?? 'real',
+        n,
+        axis,
+        min,
+        max,
+        fs: fs ?? 0,
+        binary: !!c.binary,
+        binary_width: c.binaryWidth ?? 0,
+        packed: c.packedWidth ?? 0,
+      }
+    }),
   )
-  const pair = signals
-    .map((c) => {
-      const pos = clean(c.name)
-      if (!/(?:_?p(?:os)?|\+)$/i.test(pos)) return
-      const neg = pos
-        .toLowerCase()
-        .replace(/(pos|p|\+)$/i, (match) => (match === 'pos' ? 'neg' : match === 'p' ? 'n' : '-'))
-      const other = signals.find((d) => clean(d.name).toLowerCase() === neg)
-      return other ? { pos: c, neg: other } : undefined
-    })
-    .find((p) => p && /(?:out|adc|diff|v[pm]|dac)/i.test(p.pos.name))
-  const bus = buses.find(
-    (b) =>
-      b.complete &&
-      /(?:^|\/|_)(?:d|b|q|bit|data|dout|out|code|adc|adc_out|adc_dout|db|bitout|outb|do)$/i.test(b.name),
-  )
-  const main =
-    packed ??
-    (bus
-      ? channels[bus.bits[0]]
-      : (pair?.pos ??
-        signals.find((c) =>
-          /^(?:.*\/)?(?:adc_out|out|code|vout|dout|data|adc|output)$/i.test(clean(c.name)),
-        ) ??
-        first))
-  const col = data.cols[main.id],
-    t = channels[main.axis]
-  let mode: InputMode = 'volt'
-  let bits = 12,
-    mapping: number[] = []
-  if (packed || col.kind === 'bus') {
-    mode = col.kind === 'bus' || col.binary ? 'binary' : 'unsigned'
-    bits = col.packedWidth || col.binaryWidth || 12
-  } else if (bus) {
-    mode = 'bits'
-    mapping = bus.bits
-    bits = mapping.length
-  } else if (pair) mode = 'diff'
-  else if (
-    /^(?:.*\/)?(?:code|word|dout|adc_code|data|码字)(?:[<[]\d+:\d+[>\]])?$/i.test(clean(col.name)) &&
-    main.max > 2 &&
-    Number.isInteger(main.max) &&
-    Number.isInteger(main.min)
-  ) {
-    mode = main.min < 0 ? 'signed' : 'unsigned'
-    const range = col.name.match(/[<[](\d+):(\d+)[>\]]/)
-    bits = range
-      ? Math.abs(Number(range[1]) - Number(range[2])) + 1
-      : Math.max(
-          1,
-          Math.ceil(Math.log2(mode === 'signed' ? Math.max(-main.min, main.max + 1) * 2 : main.max + 1)),
-        )
-  }
-  const useEdge =
-    clock &&
-    clock.id !== main.id &&
-    (mode === 'bits' || mode === 'binary' || mode === 'unsigned' || mode === 'signed' || !t?.fs) &&
-    main.axis >= 0
+  if (!proposal) throw Error('文件中没有可用的信号列，请检查表头和波形范围。')
+  const { buses, logic, threshold, ...selection } = proposal
   const initial: CaptureSettings = {
-    mode,
-    index: main.id,
-    minus: pair?.neg.id ?? signals.find((c) => c.id !== main.id && c !== clock)?.id ?? -1,
-    bits: clamp(bits, 1, 24),
-    logic: mid(main),
+    ...selection,
+    logic: +logic.toPrecision(6),
+    threshold: +threshold.toPrecision(6),
     msb: true,
     twos: false,
     normalizedBy: 1,
     offset: 0,
-    mapping,
-    time: main.axis >= 0 ? -2 : -1,
     scale: 0,
     fs: current.fs,
-    sampling: useEdge ? 'edge' : 'rows',
     startSec: null,
     endSec: null,
     phaseSec: 0,
     skip: 0,
-    clock: clock?.id ?? signals.find((c) => c.id !== main.id && c.axis >= 0)?.id ?? -1,
-    threshold: mid(clock ?? main),
     falling: false,
     stride: 1,
     linear: true,
@@ -315,18 +223,15 @@ export function describe(data: Dataset, current: Params): FileInfo {
   }
 }
 export function indexedBits(info: FileInfo, index: number, bits: number) {
-  return info.channels
-    .filter((c) => c.id >= index && c.kind !== 'time')
-    .slice(0, bits)
-    .map((c) => c.id)
+  return signalBits(
+    info.channels.map((c) => c.kind === 'time'),
+    index,
+    bits,
+  )
 }
 export function useIds(info: FileInfo, s: CaptureSettings) {
-  if (s.mode === 'bits') {
-    const m = s.mapping.length ? s.mapping : indexedBits(info, s.index, s.bits)
-    return s.msb ? m : [...m].reverse()
-  }
-  if (s.mode === 'diff') return [s.index, s.minus]
-  return [s.index]
+  const ids = s.mode === 'bits' && !s.mapping.length ? indexedBits(info, s.index, s.bits) : s.mapping
+  return channelIds(s.mode, s.index, s.minus, s.msb, ids)
 }
 export function axisId(info: FileInfo, s: CaptureSettings, id: number) {
   return s.time === -2 ? (info.channels[id]?.axis ?? -1) : s.time

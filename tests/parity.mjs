@@ -129,6 +129,7 @@ for (const file of readdirSync('examples', { recursive: true }).filter((f) => /\
   const text = readFileSync('examples/' + file, 'utf8')
   const left = old.parseWaveText(text, 'auto', file)
   const right = now.parseWaveText(text, 'auto', file)
+  same('Bundled channel suggestions', old.describe(left, old.defaults), now.describe(right, now.defaults))
   assert.equal(left.format, right.format, file)
   assert.equal(left.rows, right.rows, file)
   assert.deepEqual(right.notices, left.notices)
@@ -442,6 +443,38 @@ for (const v of [
     cur = now.analyze(s, p)
   same('Timing evidence', old.diagnose(prev), now.diagnose(cur))
   same('Timing warnings', old.issues(prev), now.issues(cur))
+}
+for (const names of [
+  ['CLK', 'EOC', 'D<1>', 'D<0>', 'VOUTP', 'VOUTN'],
+  ['invalid', 'aclk', 'data_ready', 'D.2', 'D_0', 'VOP', 'VON'],
+  ['adc_clk', 'D[0]', 'D<0>', 'D(2)', 'VoutPos (V)', 'VoutNeg'],
+  ['adc_clk', 'D[0]', 'D<0>', 'D(2)', '/out+', '/out-'],
+  ['clock', 'dout<11:0>', 'clk_out', 'D[0]', 'D[1]'],
+  ['CLK', '/A/DOUT\\<0\\> [V]', '/A/DOUT\\<1\\> (logic)', 'DRDY'],
+  ['conv_done', 'abc_1', 'abc_2', 'bit0', 'bit1', 'b0', 'b1', 'Y[0]', 'Y[2]'],
+  ['adc_clk', 'adc_out', 'code'],
+  ['adc_clk', 'data', 'word'],
+  ['A', 'B'],
+  ['Vout', 'CLK'],
+  ['CLOCK'],
+]) {
+  const raw = {
+    name: 'headers',
+    rows: 4,
+    format: 'table',
+    notices: [],
+    cols: [
+      { name: 'time', kind: 'time', v: Float64Array.from([0, 1, 2, 3]) },
+      ...names.map((name) => ({ name, kind: 'real', clockOf: 0, v: Float64Array.from([-4, 0, 1, 7]) })),
+    ],
+  }
+  const a = old.describe(raw, old.defaults),
+    b = now.describe(raw, now.defaults)
+  same('Ambiguous channel names', a, b)
+  for (const msb of [true, false]) {
+    const p = { ...a.initial, msb }
+    same('Channel order', old.useIds(a, p), now.useIds(b, p))
+  }
 }
 console.log('Reference commit:', baseline)
 console.table(results)

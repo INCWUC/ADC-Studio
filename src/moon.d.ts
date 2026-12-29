@@ -731,4 +731,42 @@ declare module '*/adc-kernel.mjs' {
   export function spectrumWarnings(a: Review, rateChanged: boolean, search: string, width: number): string[]
   export function reviewTiming(c: import('./capture').CaptureRecord, clock: string, rate: number): Finding[]
   export function reviewSpectrum(a: Review, n: number, window: string, bits: number): Finding[]
+
+  export function recommendChannels(
+    cols: {
+      name: string
+      kind: string
+      n: number
+      axis: number
+      min: number
+      max: number
+      fs: number
+      binary: boolean
+      binary_width: number
+      packed: number
+    }[],
+  ):
+    | (Pick<
+        import('./capture').CaptureSettings,
+        | 'mode'
+        | 'index'
+        | 'minus'
+        | 'bits'
+        | 'mapping'
+        | 'clock'
+        | 'sampling'
+        | 'time'
+        | 'logic'
+        | 'threshold'
+      > & { buses: import('./capture').FileInfo['buses'] })
+    | undefined
+  export function indexedBits(time: boolean[], index: number, bits: number): number[]
+  export function channelIds(
+    mode: string,
+    index: number,
+    minus: number,
+    msb: boolean,
+    mapping: number[],
+  ): number[]
+  export function clockScore(name: string): number
 }
