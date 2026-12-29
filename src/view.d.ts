@@ -346,4 +346,32 @@ declare module '*/adc-view.mjs' {
     seek: (n: number) => void,
     locked: boolean,
   ): Node
+  type OpenFile = { file: File; fmt: import('./cadence').Format; example: boolean; settings?: Settings }
+  export type ReaderEvents = {
+    ready: (info: FileInfo) => void
+    progress: (n: number) => void
+    preview: (id: number, v: import('./capture').InspectResult) => void
+    fail: (id: number, s: string) => void
+    result: (id: number, source: Source) => void
+  }
+  export type LocalReader = {
+    close: () => void
+    preview: (id: number, s: Settings, start: number) => void
+    seek: (id: number, start: number) => void
+    accept: (id: number) => void
+  }
+  export function importDialog(io: {
+    initial?: OpenFile
+    format: import('./cadence').Format
+    formats: OptionItem[]
+    examples: typeof import('./cadenceExamples').examples
+    sample: (fmt: import('./cadence').Format) => string
+    folder: Child
+    title: (fmt: import('./cadence').Format) => string
+    close: () => void
+    start: (source: OpenFile, events: ReaderEvents) => LocalReader
+    add: (record: Source, f: OpenFile) => void
+    fields: (info: FileInfo, s: Settings, patch: (p: Partial<Settings>) => void, reset: () => void) => Child
+    preview: (v: import('./capture').InspectResult, seek: (start: number) => void, locked: boolean) => Child
+  }): Node
 }
