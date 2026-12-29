@@ -186,4 +186,20 @@ declare module '*/adc-view.mjs' {
     example: () => void,
     draw: (r: Multi | undefined, band: boolean, focus: Focus | undefined) => Child,
   ): Node
+
+  type FirPlan = import('./fir').FirPlan
+  type Filtered = import('./fir').FirResult
+  export function filterPage(io: {
+    average: Analysis
+    defaults: FirPlan
+    initial: number
+    times: Float64Array
+    error: string
+    clear: () => void
+    select: (index: number) => Analysis
+    run: (p: FirPlan, a: Analysis, frame: number, fin: number, done: (r: Filtered) => void) => () => void
+    draw: (a: Analysis) => Child
+    publish: (a: Analysis, wave: boolean) => void
+    save: (a: Analysis) => void
+  }): Node
 }

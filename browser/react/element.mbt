@@ -170,3 +170,10 @@ pub extern "js" fn Element::parent_fullscreen(
   #|   if(parent?.requestFullscreen) parent.requestFullscreen().catch(failed)
   #|   else failed()
   #| }
+
+///|
+pub extern "js" fn effect_on(
+  keys : FixedArray[Opaque],
+  action : () -> () -> Unit,
+) -> Unit =
+  #| (keys,action)=>ADCReact.useEffect(action,keys)
