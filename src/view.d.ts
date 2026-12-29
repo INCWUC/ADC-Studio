@@ -202,4 +202,16 @@ declare module '*/adc-view.mjs' {
     publish: (a: Analysis, wave: boolean) => void
     save: (a: Analysis) => void
   }): Node
+
+  type AppearanceMode = 'light' | 'dark' | 'system'
+  type Appearance = { mode: AppearanceMode; dark: boolean; choose: (mode: AppearanceMode) => void }
+  export function useAppearance(): Appearance
+  export function appearanceButton(p: Appearance): Node
+  export function appearancePicker(p: Appearance): Node
+  export function usePreference(
+    name: string,
+    initial: boolean,
+  ): { value: boolean; set: (next: boolean) => void }
+  export function brand(home: () => void): Node
+  export function toolSearch(routes: typeof import('./nav').routes, go: (route: string) => void): Node
 }

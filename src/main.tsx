@@ -1,3 +1,4 @@
+import { brand, usePreference, toolSearch } from '../_build/adc-view.mjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppearance, AppearanceButton, AppearancePicker } from './appearance'
 import { version } from '../package.json'
@@ -54,120 +55,21 @@ const routeNow = () => findTab(location.hash.slice(1))
 export function go(id: string) {
   location.hash = id
 }
-function getPref(name: string, initial: boolean) {
-  try {
-    const v = localStorage.getItem('adc-' + name)
-    return v !== null ? v === 'true' : initial
-  } catch {
-    return initial
-  }
-}
-function usePref(name: string, initial = false): [boolean, (v: boolean) => void] {
-  const [v, set] = useState(() => getPref(name, initial))
-  return [
-    v,
-    (val) => {
-      set(val)
-      try {
-        localStorage.setItem('adc-' + name, String(val))
-      } catch {}
-    },
-  ]
+function usePref(name: string, initial = false): [boolean, (next: boolean) => void] {
+  const { value, set } = usePreference(name, initial)
+  return [value, set]
 }
 function Brand({ onHome }: { onHome?: () => void }) {
-  return (
-    <a className="brand" href="#fft" onClick={onHome} aria-label="ADC Studio 首页">
-      <img
-        width={34}
-        height={34}
-        src={document.querySelector<HTMLLinkElement>('link[rel=icon]')?.href}
-        alt=""
-      />
-      <span>ADC Studio</span>
-    </a>
-  )
+  return brand(onHome ?? (() => {}))
 }
 function SearchBox({ close }: { close: () => void }) {
-  const [q, query] = useState(''),
-    [pos, move] = useState(0)
-  const list = routes.filter((t) =>
-    [t.name, t.keywords, t.group, t.sub].join(' ').toLowerCase().includes(q.toLowerCase().trim()),
-  )
-  const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    ref.current?.focus()
-  }, [])
-  useEffect(() => {
-    document.getElementById('search-' + pos)?.scrollIntoView({ block: 'nearest' })
-  }, [pos])
+  const content = toolSearch(routes, (id) => {
+    go(id)
+    close()
+  })
   return (
     <Modal title="搜索工具" usage="search" close={close}>
-      <div
-        className="search-dialog"
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing || e.target !== ref.current) return
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault()
-            move((pos + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % Math.max(1, list.length))
-          }
-          if (e.key === 'Enter' && list[pos]) {
-            e.preventDefault()
-            go(list[pos].id)
-            close()
-          }
-        }}
-      >
-        <label className="search-input">
-          <Search />
-          <input
-            ref={ref}
-            aria-label="输入工具名称或关键词"
-            placeholder="输入工具名称或关键词，如 NTF、噪声、FFT"
-            value={q}
-            autoComplete="off"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={true}
-            aria-controls="tool-results"
-            aria-activedescendant={list[pos] ? 'search-' + pos : undefined}
-            onChange={(e) => {
-              query(e.target.value)
-              move(0)
-            }}
-          />
-        </label>
-        <div id="tool-results" className="results" role="listbox" aria-label="搜索结果">
-          {list.map((t, i) => (
-            <button
-              className={pos === i ? 'current' : ''}
-              key={t.id}
-              id={'search-' + i}
-              tabIndex={-1}
-              role="option"
-              aria-selected={pos === i}
-              onMouseMove={() => move(i)}
-              onClick={() => {
-                go(t.id)
-                close()
-              }}
-            >
-              <t.icon />
-              <div>
-                <b>{t.name}</b>
-                <small>{t.sub}</small>
-              </div>
-              <span>{t.group}</span>
-              <ArrowRight />
-            </button>
-          ))}
-          {!list.length && <p>未匹配到工具，请尝试其他关键词。</p>}
-        </div>
-        <footer className="search-keys">
-          <span>{list.length} 个工具</span>
-          <kbd>↑</kbd>
-          <kbd>↓</kbd> 选择 <kbd>Enter</kbd> 打开 <kbd>Esc</kbd> 关闭
-        </footer>
-      </div>
+      {content}
     </Modal>
   )
 }
