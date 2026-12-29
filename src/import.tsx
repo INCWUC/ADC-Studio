@@ -1,13 +1,11 @@
-import { captureFields } from '../_build/adc-view.mjs'
+import { captureFields, capturePreview } from '../_build/adc-view.mjs'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
   ChevronRight,
   ChevronDown,
-  CircleCheck,
   FileSpreadsheet,
-  Info,
   ArrowLeftRight,
   Download,
   FolderOpen,
@@ -19,7 +17,6 @@ import {
 } from 'lucide-react'
 import { formats, formatTitle, type Format } from './cadence'
 import {
-  timeLabel,
   timeScales,
   modeNames,
   samplingNames,
@@ -28,8 +25,8 @@ import {
   type InspectResult,
 } from './capture'
 import { cadenceSample, examples } from './cadenceExamples'
-import { type Source, type Params, hz, num, short, metric, winTypes, windowNames, defaults } from './dsp'
-import { Modal, NumberBox, Select, save, IconBtn } from './ui'
+import { type Source, type Params, num, winTypes, windowNames, defaults } from './dsp'
+import { Modal, Select, save, IconBtn } from './ui'
 import { workerURL } from './jobs'
 type Props = { file?: File; previous?: Source; add: (s: Source) => void; close: () => void; current: Params }
 type Selection = { file: File; fmt: Format; example: boolean; settings?: CaptureSettings }
@@ -46,314 +43,11 @@ function Preview({
   locked,
 }: {
   view: InspectResult
-  seek: (position: number) => void
+  seek: (n: number) => void
   locked: boolean
 }) {
-  const { points, trace, fs, n, meta, minimum, maximum } = view
-  const { clockTime, clockValue, left, right, events, level, units } = trace
-  const [pick, select] = useState(0)
-  const { start, flags } = view
-  const last = meta.count - points.length
-  const move = (position: number, index = 0) => {
-    if (locked) return
-    const next = Math.max(0, Math.min(last, position))
-    select(index)
-    if (next !== start) seek(next)
-  }
-  const i0 = Math.min(pick, points.length - 1),
-    focus = points[i0]
-  const [table, expand] = useState(false)
-  const withClock = !!clockTime.length
-  const [W, H] = [462, withClock ? 212 : 172]
-  const x = (t: number) => 42 + ((W - 56) * (t - left)) / (right - left)
-  const direct = trace.time.length > 1
-  const values = points.map((p) => p.raw)
-  const raw = direct ? trace.value.filter(Number.isFinite) : []
-  let min = Math.min(...values, ...raw),
-    max = Math.max(...values, ...raw)
-  if (min === max) {
-    min -= 1
-    max += 1
-  }
-  const y = (v: number) => 22 + (89 * (max - v)) / (max - min)
-  const low = Math.min(...clockValue.filter(Number.isFinite), level),
-    high = Math.max(...clockValue.filter(Number.isFinite), level)
-  const yc = (v: number) => 148 + (24 * (high - v)) / (high - low || 1)
-  const path = (time: number[], v: number[], toY: (v: number) => number, step = false) => {
-    let d = '',
-      valid = false
-    for (let i = 0; i < v.length; i++) {
-      if (!Number.isFinite(v[i])) {
-        valid = false
-        continue
-      }
-      const X = x(time[i]).toFixed(2),
-        Y = toY(v[i]).toFixed(2)
-      if (valid && step) d += ' H' + X + ' V' + Y
-      else d += (valid ? ' L' : 'M') + X + ' ' + Y
-      valid = true
-    }
-    return d
-  }
-  const pp = points.map((p) => p.t)
-  const [xunit, label] = timeScales.find(([scale]) => right - left >= scale * 2) ?? timeScales.at(-1)!
-  const yd = withClock ? 180 : 127
-  const digits = (v: number) =>
-    Math.abs(v) >= 1e4 || (Math.abs(v) < 0.001 && v !== 0) ? v.toExponential(1) : short(v, 3)
-  return (
-    <div className="capture-result">
-      <div className="capture-heading">
-        <h3>
-          <Activity />
-          取样预览
-        </h3>
-        <span className="status-ready">
-          <CircleCheck />
-          可分析
-        </span>
-      </div>
-      <div className="capture-kpis">
-        <div>
-          <span>采样频率</span>
-          <b>{hz(fs, 5)}</b>
-        </div>
-        <div>
-          <span>有效样本</span>
-          <b>{num(meta.count)}</b>
-        </div>
-        <div>
-          <span>FFT 点数</span>
-          <b>{num(n)}</b>
-        </div>
-      </div>
-      <div className="capture-plot">
-        <div>
-          <span>
-            <i />
-            采样值（{units}）
-          </span>
-          {withClock && (
-            <span>
-              <i />
-              {meta.clock}
-            </span>
-          )}
-          <em>
-            #{num(start)} – {num(start + points.length - 1)}
-          </em>
-        </div>
-        <svg
-          role="img"
-          aria-label="采样位置与时钟预览"
-          viewBox={'0 0 ' + W + ' ' + H}
-          onPointerMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect(),
-              px = ((e.clientX - rect.left) * W) / rect.width
-            select(
-              points.reduce(
-                (idx, p, i) => (Math.abs(x(p.t) - px) < Math.abs(x(points[idx].t) - px) ? i : idx),
-                0,
-              ),
-            )
-          }}
-        >
-          <defs>
-            <clipPath id="import-box">
-              <rect x="42" y="3" width={W - 55} height={yd} />
-            </clipPath>
-          </defs>
-          {[min, (min + max) / 2, max].map((v, i) => (
-            <g key={i}>
-              <text x={36} textAnchor="end" y={y(v) + 3}>
-                {digits(v)}
-              </text>
-              <path d={'M42 ' + y(v) + 'H' + (W - 14)} stroke="#324766" strokeDasharray="3 3" />
-            </g>
-          ))}
-          {pp.map(
-            (t, i) =>
-              i % 3 === 0 && (
-                <g key={i}>
-                  <path d={'M' + x(t) + ' 9V' + yd} stroke="#31435b" strokeDasharray="3 4" />
-                  <text x={x(t)} y={yd + 15} textAnchor="middle">
-                    {short((t - pp[0]) / xunit, 3)}
-                  </text>
-                </g>
-              ),
-          )}
-          <g clipPath="url(#import-box)">
-            <path
-              d={
-                direct ? path(trace.time, trace.value, y, trace.step) : path(pp, values, y, units === 'code')
-              }
-              stroke="#49a2ff"
-              strokeLinejoin="round"
-              strokeWidth="1.7"
-              fill="none"
-            />
-            {withClock && (
-              <>
-                <path d={'M42 ' + yc(level) + 'H' + (W - 14)} stroke="#a48248" strokeDasharray="4 3" />
-                <path
-                  d={path(clockTime, clockValue, yc, trace.clockStep)}
-                  stroke="#ffc265"
-                  strokeWidth="1.35"
-                  fill="none"
-                />
-                {events.map((t, i) => (
-                  <path key={i} d={'M' + x(t) + ' 134V' + yd} stroke="#e6ab5c" strokeDasharray="2 2" />
-                ))}
-              </>
-            )}
-            <path d={'M' + x(focus.t) + ' 6V' + yd} stroke="#71f4d8" strokeDasharray="3 2" />
-          </g>
-          {points.map((p, i) => (
-            <circle
-              key={i}
-              cx={x(p.t)}
-              cy={y(p.raw)}
-              r={i === i0 ? 4.5 : 3.1}
-              fill="#45e3cc"
-              stroke={i === i0 ? 'white' : '#12233e'}
-              strokeWidth={1.3}
-            />
-          ))}
-          {withClock && (
-            <text x={36} y={yc(level) + 3} textAnchor="end" fill="#ffc265">
-              CLK
-            </text>
-          )}
-          <text x={W / 2} y={H - 3} textAnchor="middle">
-            相对时间 ({label})
-          </text>
-        </svg>
-        <footer>
-          <span>
-            #{num(start + i0)}　{timeLabel(focus.t, 7)}
-          </span>
-          <b>
-            {short(focus.raw, 7)} {units}
-          </b>
-          <span>{metric(focus.v, 5)} FS</span>
-        </footer>
-      </div>
-      <fieldset className="capture-seek" aria-label="定位取样点" disabled={locked}>
-        <div>
-          <span>预览起点</span>
-          <NumberBox label="预览起点" value={start} min={0} max={last} step={1} change={move} />
-          <button disabled={!start} onClick={() => move(0)}>
-            开头
-          </button>
-          <button disabled={!start} onClick={() => move(start - points.length)}>
-            上一段
-          </button>
-          <button disabled={start === last} onClick={() => move(start + points.length)}>
-            下一段
-          </button>
-          <button
-            disabled={start === last && i0 === points.length - 1}
-            onClick={() => move(last, points.length - 1)}
-          >
-            末尾
-          </button>
-        </div>
-        <input
-          type="range"
-          aria-label="滑动预览"
-          className="scrub"
-          style={{ '--pct': (100 * start) / Math.max(1, last) + '%' } as React.CSSProperties}
-          title="仅移动预览，保留取样与分析范围"
-          min={0}
-          max={last}
-          value={start}
-          onChange={(e) => move(+e.target.value)}
-        />
-        {flags.length > 0 && (
-          <div>
-            {flags.map(({ index, title }) => (
-              <button
-                key={title}
-                onClick={() => {
-                  const left = Math.max(0, Math.min(index - Math.floor(points.length / 2), last))
-                  move(left, index - left)
-                }}
-              >
-                {title} #{num(index)}
-              </button>
-            ))}
-          </div>
-        )}
-      </fieldset>
-      <div className="capture-rows">
-        <div>
-          <span>分析信号</span>
-          <b>{meta.signal}</b>
-        </div>
-        <div>
-          <span>取样方式</span>
-          <b>{meta.method}</b>
-        </div>
-        <div>
-          <span>取样时段</span>
-          <b>
-            {timeLabel(meta.start)} 至 {timeLabel(meta.end)}
-          </b>
-        </div>
-        <div>
-          <span>归一化范围</span>
-          <b>
-            {short(minimum, 5)} 至 {short(maximum, 5)} FS
-          </b>
-        </div>
-        {meta.clock && (
-          <div>
-            <span>最大周期偏差</span>
-            <b>{meta.deltaPct < 0.00001 ? '＜ 0.00001' : short(meta.deltaPct, 5)} %</b>
-          </div>
-        )}
-      </div>
-      {trace.approx && (
-        <div className="capture-note">
-          <Info />
-          预览曲线已简化，取样与 FFT 使用完整数据。
-        </div>
-      )}
-      {meta.warnings.map((w, i) => (
-        <div className={'capture-note ' + (/空白列对|共同覆盖/.test(w) ? '' : 'warn')} key={i}>
-          <Info />
-          {w}
-        </div>
-      ))}
-      <button className="plain capture-more" aria-expanded={table} onClick={() => expand(!table)}>
-        查看这 {points.length} 个取样值
-        <ChevronDown />
-      </button>
-      {table && (
-        <div className="scroll-table tabular numeric">
-          <table>
-            <thead>
-              <tr>
-                <th>序号</th>
-                <th>绝对时间</th>
-                <th>输出 ({units})</th>
-                <th>归一化 FS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {points.map(({ t, raw, v }, i) => (
-                <tr key={i}>
-                  <td>{start + i}</td>
-                  <td>{timeLabel(t, 7)}</td>
-                  <td>{short(raw, 7)}</td>
-                  <td>{metric(v, 6)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
+  const { meta } = view
+  return capturePreview(view, meta.clock ?? '', meta.method, meta.deltaPct, seek, locked)
 }
 function Fields({
   info,

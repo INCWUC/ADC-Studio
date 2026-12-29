@@ -251,6 +251,22 @@ async function exercise(url) {
     await field('通带比例').selectOption('0.6')
     await button('滤波系数').waitFor()
     await snapshot('fir-retuned')
+    await go('fft')
+    await button('导入数据').click()
+    const dialog = p.locator('dialog[open]')
+    await dialog.locator('input[type=file]').setInputFiles('examples/ViVA_DOUT_EOC.vcsv')
+    const preview = dialog.locator('.capture-inspect:not(.updating) .capture-result')
+    await preview.waitFor()
+    await preview.locator('svg[role=img]').hover({ position: { x: 122, y: 49 } })
+    await ready(p)
+    pages['capture-eoc'] = await preview.innerText()
+    pages['capture-traces'] = await preview
+      .locator('path')
+      .evaluateAll((all) => all.map((v) => v.getAttribute('d')))
+    await preview.getByRole('button', { name: '末尾', exact: true }).click()
+    await preview.getByRole('button', { name: /个取样值/ }).click()
+    await ready(p)
+    pages['capture-end'] = await preview.innerText()
     return pages
   } finally {
     await p.context().close()

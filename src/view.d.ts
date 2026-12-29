@@ -338,4 +338,12 @@ declare module '*/adc-view.mjs' {
     change: (s: Partial<Settings>) => void
     reset: () => void
   }): Node
+  export function capturePreview(
+    view: import('./capture').InspectResult,
+    clock: string,
+    description: string,
+    deviation: number,
+    seek: (n: number) => void,
+    locked: boolean,
+  ): Node
 }
