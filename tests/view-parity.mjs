@@ -149,6 +149,14 @@ async function exercise(url) {
       await download('结果')
       pages['sweep-' + type] = pages['结果']
     }
+    await go('fft')
+    await button('检查 4 段').click()
+    await button('选择第 3 段').click()
+    const frame = p.locator('.frames')
+    pages['frame-draft'] = await frame.innerText()
+    await button('定位最低段').click()
+    pages['frame-worst'] = await frame.innerText()
+    await download('导出分段 CSV')
     return pages
   } finally {
     await p.context().close()

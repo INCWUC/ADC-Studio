@@ -1,5 +1,6 @@
 // Statically imported icons keep the offline bundle tree-shakeable.
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -25,6 +26,7 @@ import {
   Zap,
 } from 'lucide-react'
 export const icons = {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,

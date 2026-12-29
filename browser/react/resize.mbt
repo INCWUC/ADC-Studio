@@ -45,3 +45,11 @@ pub fn use_size() -> Measured {
   })
   { node, size, }
 }
+
+///|
+pub extern "js" fn Element::reveal_child(self : Element, index : Int32) -> Unit =
+  #| (list,i) => {
+  #|   const item=list?.children[i]
+  #|   if(item && (item.offsetLeft<list.scrollLeft || item.offsetLeft+item.offsetWidth>list.scrollLeft+list.clientWidth))
+  #|      list.scrollLeft=item.offsetLeft-(list.clientWidth-item.offsetWidth)/2
+  #| }

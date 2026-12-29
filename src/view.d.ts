@@ -122,4 +122,15 @@ declare module '*/adc-view.mjs' {
     ) => { sndr: number; sfdr: number; enob: number; source: import('./dsp').Source },
     publish: (s: import('./dsp').Source) => void,
   ): Node
+
+  type Analysis = import('./dsp').Analysis
+  export function framePanel(
+    a: Analysis,
+    fileName: string,
+    disabled: boolean,
+    prior: number,
+    remember: (i: number) => void,
+    inspect: (i: number) => void,
+  ): Node
+  export function frameCsv(a: Analysis, name: string): void
 }
