@@ -675,4 +675,28 @@ declare module '*/adc-view.mjs' {
     download: (a: Analysis) => void
     notify: (text: string) => void
   }): Node
+
+  type ScopeSignal = {
+    id: number
+    name: string
+    unit: string
+    bus: boolean
+    lane: Required<import('./scope').Lane>
+  }
+  export function timeScope(io: {
+    source: import('./dsp').Source
+    output: ScopeSignal
+    fs: number
+    start: number
+    bits: number
+    edge: boolean
+    signal: string
+    sampling: string
+    name: string
+    has_file: boolean
+    read: (done: (traces: ScopeSignal[]) => void, fail: (message: string) => void) => () => void
+    demo: () => void
+    valid: (start: number, n: number) => string
+    apply: (start: number, end: number, page: string) => void
+  }): Node
 }

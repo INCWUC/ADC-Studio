@@ -1,6 +1,6 @@
 {
   "name": "adc-studio",
-  "version": "0.11.3",
+  "version": "0.12.0",
   "license": "MIT",
   "description": "Local ADC analysis and design workbench",
   "scripts": {

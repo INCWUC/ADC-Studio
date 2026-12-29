@@ -79,3 +79,36 @@ pub fn switching(
 ) -> @sar.Switching {
   @sar.switching(a, s, input, record)
 }
+
+///|
+#export_name("outputValues")
+pub fn output_values(
+  samples : FixedArray[Double],
+  bits : Int32,
+) -> FixedArray[Double] {
+  @wave.output_values(samples, bits)
+}
+
+///|
+#export_name("lanePlan")
+pub fn lane_plan(
+  channels : FixedArray[@wave.LaneMetadata],
+  used : FixedArray[Int32],
+  mode : String,
+  time : Int32,
+  clock : Int32,
+  edge : Bool,
+) -> FixedArray[@wave.LanePlan] {
+  @wave.lane_plan(channels, used, mode, time, clock, edge)
+}
+
+///|
+#export_name("scopeWindow")
+pub fn scope_window(
+  lane : @wave.Lane,
+  start : Int32,
+  fs : Double,
+  edge : Bool,
+) -> @wave.Interval? {
+  lane.initial_window(start, fs, edge)
+}

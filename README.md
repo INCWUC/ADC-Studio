@@ -1,8 +1,12 @@
-# ADC Studio · v0.11.3
+# ADC Studio · v0.12.0
 
-**[下载 v0.11.3 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.11.3/ADC-Studio-v0.11.3.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.11.3/ADC-Studio-v0.11.3.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.11.3/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.12.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.0/ADC-Studio-v0.12.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.0/ADC-Studio-v0.12.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.0/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 639 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 642 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.12.0 · MoonBit 时域示波器与区间分析
+
+时域波形的通道选择、游标测量、滚轮缩放、平移框选、总线进制和样本区间计算已迁入 MoonBit。保留 EOC 示例及区间 FFT、DNL / INL 联动。多通道 CSV 按采样时刻逐行生成并分块导出。
 
 ## v0.11.3 · 闭环仿真调度与设计文件对照
 

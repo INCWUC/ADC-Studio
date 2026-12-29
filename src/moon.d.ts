@@ -408,6 +408,29 @@ declare module '*/adc-kernel.mjs' {
   export function errorRms(r: Records, c: Coeff): number
 
   type Lane = Required<import('./scope').Lane>
+  export function outputValues(x: Float64Array, bits: number): Float64Array
+  export function lanePlan(
+    channels: import('./capture').Channel[],
+    used: number[],
+    mode: string,
+    time: number,
+    clock: number,
+    edge: boolean,
+  ): {
+    id: number
+    name: string
+    unit: string
+    bus: boolean
+    digital: boolean
+    main: boolean
+    required: boolean
+  }[]
+  export function scopeWindow(
+    l: Lane,
+    start: number,
+    fs: number,
+    edge: boolean,
+  ): { a: number; b: number } | undefined
   export function scopeLower(lane: Lane, t: number, after: boolean): number
   export function laneValue(lane: Lane, t: number): number
   export function observedMargins(lanes: Lane[], t: number): number[]

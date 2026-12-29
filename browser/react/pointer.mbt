@@ -36,3 +36,33 @@ pub extern "js" fn Element::local_point(self : Element, e : Event) -> Point? =
 ///|
 pub extern "js" fn Element::capture(self : Element, e : Event) -> Unit =
   #| (node,e) => node?.setPointerCapture(e.pointerId)
+
+///|
+pub extern "js" fn Event::shift(self : Event) -> Bool =
+  #| e=>e.shiftKey
+
+///|
+pub extern "js" fn Event::target_attr(self : Event, key : String) -> String =
+  #| (e,key)=>e.target.closest('['+key+']')?.getAttribute(key)??''
+
+///|
+pub extern "js" fn Element::wheel(
+  self : Element,
+  apply : (Event, Double) -> Unit,
+) -> () -> Unit =
+  #| (node,apply)=>{
+  #|   const handler=e=>apply(e,e.deltaY)
+  #|   node.addEventListener('wheel',handler,{passive:false})
+  #|   return ()=>node.removeEventListener('wheel',handler)
+  #| }
+
+///|
+pub extern "js" fn Element::toggle_fullscreen(
+  self : Element,
+  failed : () -> Unit,
+) -> Unit =
+  #| (node,failed)=>{
+  #|   const task=document.fullscreenElement?document.exitFullscreen?.():node?.requestFullscreen?.()
+  #|   if(task)task.catch(failed)
+  #|   else failed()
+  #| }

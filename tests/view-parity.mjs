@@ -497,6 +497,52 @@ async function exercise(url) {
     await button('载入阵列').first().click()
     await p.locator('main[data-page="cdac"]').waitFor()
     pages['yield-seed'] = await field('失配种子').inputValue()
+    await go('wave')
+    await button('EOC 示例').click()
+    await p.getByText(/前次翻转至采样/).waitFor()
+    const svg = p.locator('.scope-svg')
+    const waveState = async (key) => {
+      await ready(p)
+      await snapshot(key)
+      pages[key + '-traces'] = await svg.evaluate((node) => ({
+        paths: [...node.querySelectorAll('path')].map((x) => x.getAttribute('d')),
+        labels: [...node.querySelectorAll('text')].map((x) => x.textContent),
+      }))
+    }
+    await field('总线进制').selectOption('16')
+    await waveState('scope-hex')
+    await download('区间 CSV', 'wave-eoc-selection')
+    await button('浅色').click()
+    await field('总线进制').selectOption('2')
+    await button('放大').click()
+    await waveState('scope-binary')
+    await button('复位').click()
+    await button('框选').click()
+    const dragWave = async (from, to) => {
+      await svg.scrollIntoViewIfNeeded()
+      const area = await svg.boundingBox()
+      await p.mouse.move(area.x + from, area.y + 54)
+      await p.mouse.down()
+      await p.mouse.move(area.x + to, area.y + 75, { steps: 4 })
+      await p.mouse.up()
+      await ready(p)
+    }
+    await dragWave(780, 281)
+    await waveState('scope-box')
+    await download('区间 CSV', 'wave-box-selection')
+    await button('平移').click()
+    await dragWave(341, 272)
+    await waveState('scope-pan')
+    await button('游标').click()
+    await dragWave(255, 386)
+    await waveState('scope-cursor')
+    await button('全览').click()
+    await button('选中全部').click()
+    await waveState('scope-full')
+    await download('区间 CSV', 'wave-whole-file')
+    await p.setViewportSize({ width: 375, height: 790 })
+    await button('复位').click()
+    await waveState('scope-mobile')
     return pages
   } finally {
     await p.context().close()

@@ -1,7 +1,7 @@
 import * as engine from '../_build/adc-kernel.mjs'
 import { wave, useIds, type CaptureSettings, type FileInfo } from './capture'
 import type { Dataset } from './cadence'
-import { type Source, sampleTime, offsetCode } from './dsp'
+import type { Source } from './dsp'
 
 export type Lane = {
   name: string
@@ -16,36 +16,36 @@ export type Lane = {
   threshold?: number
 }
 export function scopeChannels(data: Dataset, info: FileInfo, s: CaptureSettings) {
-  const used = useIds(info, s)
+  const channels = engine.lanePlan(
+    info.channels,
+    useIds(info, s),
+    s.mode,
+    s.time,
+    s.clock,
+    s.sampling === 'edge',
+  )
   const lanes: Lane[] = []
-  for (const c of info.channels) {
-    if (c.kind === 'time' || s.time === c.id || c.n < 2) continue
-    const main = used.includes(c.id)
-    const digital = main && !['volt', 'diff'].includes(s.mode)
-    const clock = s.sampling === 'edge' && s.clock === c.id
+  for (const { id, name, unit, bus, digital, main, required } of channels) {
     try {
-      const w = wave(data, info, s, c.id, !main)
+      const w = wave(data, info, s, id, !main)
       if (!w.t && s.sampling !== 'rows') continue
-      const bus = c.kind === 'bus' || (digital && s.mode !== 'bits')
       lanes.push({
-        name: c.name,
-        id: c.id,
+        name,
+        id,
         t: w.t,
         v: w.v,
         scale: w.t ? w.scale : 1 / s.fs,
-        unit: bus ? 'code' : c.unit || (c.kind === 'logic' ? 'logic' : 'V'),
+        unit,
         hold: w.hold || bus,
         bus,
         digital,
         threshold: main && s.mode === 'bits' ? s.logic : undefined,
       })
     } catch {
-      if (main || clock) throw Error('无法对齐通道 ' + c.name + '，请检查时间轴。')
+      if (required) throw Error('无法对齐通道 ' + name + '，请检查时间轴。')
     }
   }
-  return lanes.sort(
-    (a, b) => Number(b.id === s.clock) - Number(a.id === s.clock) || Number(b.digital) - Number(a.digital),
-  )
+  return lanes
 }
 export function outputLane(s: Source, fs: number): Lane {
   return {
@@ -53,7 +53,7 @@ export function outputLane(s: Source, fs: number): Lane {
     id: -1,
     scale: s.times ? 1 : 1 / fs,
     t: s.times,
-    v: s.bits ? s.samples.map((v) => offsetCode(v, s.bits!)) : s.samples,
+    v: engine.outputValues(s.samples, s.bits ?? 0),
     bus: !!s.bits,
     hold: !!s.bits,
     unit: s.bits ? 'code' : 'FS',
@@ -73,11 +73,12 @@ export const observedMargins = (lanes: Lane[], t: number) => engine.observedMarg
 export const envelope = (l: Lane, t0: number, t1: number, w: number) =>
   engine.displayIndices(scopeLane(l), t0, t1, w)
 export function startingWindow(s: Source, fs: number, start: number) {
-  const time = (i: number) => sampleTime(s, i, fs)
-  const dt = 1 / fs,
-    pad = s.capture?.settings.sampling === 'edge' ? dt * 0.55 : 0
-  return [time(start) - pad, time(Math.min(s.samples.length - 1, start + (pad ? 7 : 127))) + pad] as [
-    number,
-    number,
-  ]
+  const range = engine.scopeWindow(
+    scopeLane(outputLane({ ...s, bits: undefined }, fs)),
+    start,
+    fs,
+    s.capture?.settings.sampling === 'edge',
+  )
+  if (!range) throw Error('无法确定有效时间范围。')
+  return [range.a, range.b] as [number, number]
 }
