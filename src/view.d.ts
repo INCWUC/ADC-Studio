@@ -571,4 +571,10 @@ declare module '*/adc-view.mjs' {
   export function sarTiming(a: Network, patch: SarPatch): Node
   export function sarConversion(a: Network, patch: SarPatch, send: () => void): Node
   export function sarRedundancy(a: Network, patch: SarPatch, compare: (a: Network) => number[]): Node
+  export function yieldPage(
+    a: Network,
+    patch: SarPatch,
+    xlsx: (sheet: string) => void,
+    inspect: (seed: number) => void,
+  ): Node
 }

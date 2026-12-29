@@ -58,3 +58,7 @@ pub extern "js" fn effect(key : String, setup : () -> () -> Unit) -> Unit =
 ///|
 pub extern "js" fn after(ms : Int32, task : () -> Unit) -> () -> Unit =
   #| (ms,task) => { const id=setTimeout(task,ms); return ()=>clearTimeout(id) }
+
+///|
+pub extern "js" fn now_ms() -> Double =
+  #| () => performance.now()
