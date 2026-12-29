@@ -1,4 +1,4 @@
-// Rows are the canonical source. Store related values together so deflate can
+// Rows are the canonical source. Store related values together so the compressor can
 // match names, units and runs of missing measurements across publications.
 function bibFields(r) {
   return [r.authors.replaceAll('; ', ' and '), r.title, r.url, r.doi]

@@ -24,3 +24,7 @@ const views = join(root, '_build/js/release/build/incwuc/adc_studio_browser/view
 const imports =
   "import * as ADCReact from 'react'\nimport {save as ADCSave} from '../src/files'\nimport {createPortal as ADCPortal} from 'react-dom'\nimport { icons as ADCIcons } from '../src/view-host'\n"
 writeFileSync(join(root, '_build/adc-view.mjs'), imports + readFileSync(views, 'utf8'))
+copyFileSync(
+  join(root, '_build/js/release/build/incwuc/adc_studio_browser/boot/boot.js'),
+  join(root, '_build/adc-boot.mjs'),
+)

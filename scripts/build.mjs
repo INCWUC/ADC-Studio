@@ -3,8 +3,9 @@ import { build, transform } from 'esbuild'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { columns, unpack } from './library.mjs'
-import { encode, decode, verifyZlib } from './codec.mjs'
-import { deflateSync, inflateSync } from 'node:zlib'
+import { encode, decode, adler32 } from './codec.mjs'
+import lzma from 'lzma'
+import { inflateBundle } from '../_build/adc-boot.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 const read = (p) => readFileSync(p, 'utf-8')
 const licenses =
@@ -14,6 +15,8 @@ const licenses =
   read('third_party/moonbit-core/NOTICE') +
   '\n' +
   read('third_party/moonbit-core/LICENSE') +
+  '\n\nLZMA-JS 2.3.2 · https://github.com/nmrugg/LZMA-JS\n' +
+  read('third_party/lzma/LICENSE') +
   '\n' +
   ['react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/inter', 'fflate']
     .map((pkg) => pkg + '\n' + read('node_modules/' + pkg + '/LICENSE'))
@@ -90,19 +93,28 @@ const css = [
 const styles = (await transform(css, { loader: 'css', minify: true, target: 'es2022', charset: 'utf8' })).code
 const sections = [styles, prefix, worker, js]
 assert(!sections.some((s) => s.includes('\0')))
-// Storing WOFF2 directly avoids a second Base64 expansion. The zlib check
+// Storing WOFF2 directly avoids a second Base64 expansion. The payload checksum
 // covers the font and code together. Give the loader exact output sizes.
 const payload = Buffer.concat([font, Buffer.from(sections.join('\0'))])
-// Smaller zlib blocks give the JS, Chinese copy and columnar data separate
-// frequency tables without splitting the shared module across bundles.
-const compressed = deflateSync(payload, { level: 9, memLevel: 6 })
+// The development-only encoder emits LZMA1 (lc=3, lp=0, pb=2) with a
+// 2 MiB history window. Prove losslessness with the shipped decoder.
+const compressed = Uint8Array.from(
+  lzma.compress(new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength), 5),
+)
 const packed = encode(compressed)
 const restored = decode(packed, compressed.length)
-assert(!/[<>&]/.test(packed) && compressed.equals(restored) && payload.equals(inflateSync(restored)))
-verifyZlib(restored, payload)
+assert(!/[<>&]/.test(packed))
+assert.deepEqual(restored, compressed)
+const plain = new Uint8Array(payload.length)
+assert(inflateBundle(restored, plain) && payload.equals(plain), 'Offline bundle verification failed')
 const loader = await build({
   entryPoints: ['scripts/unpack.mjs'],
-  define: { BUNDLE_BYTES: String(payload.length), FONT_BYTES: String(font.length) },
+  define: {
+    BUNDLE_BYTES: String(payload.length),
+    FONT_BYTES: String(font.length),
+    PACKED_SUM: String(adler32(compressed)),
+    PLAIN_SUM: String(adler32(plain)),
+  },
   bundle: true,
   write: false,
   minify: true,

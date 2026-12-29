@@ -6,7 +6,7 @@
   "scripts": {
     "test:views": "npm run build && node tests/view-parity.mjs",
     "test:parity": "node tests/numeric.mjs && node tests/parity.mjs",
-    "test": "node tests/numeric.mjs && node tests/cadence.mjs && node tests/analysis.mjs && node tests/bench.mjs && node tests/sar.mjs && node tests/next.mjs && node tests/refine.mjs && node tests/benchmark.mjs && node tests/design-group.mjs",
+    "test": "node tests/numeric.mjs && node tests/bundle.mjs && node tests/cadence.mjs && node tests/analysis.mjs && node tests/bench.mjs && node tests/sar.mjs && node tests/next.mjs && node tests/refine.mjs && node tests/benchmark.mjs && node tests/design-group.mjs",
     "build": "node scripts/build.mjs",
     "check": "node scripts/moon.mjs && tsc -p tsconfig.json",
     "test:moon": "moon test --target js --deny-warn && moon test --target wasm-gc --deny-warn",
@@ -33,6 +33,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.25.12",
+    "lzma": "2.3.2",
     "playwright-core": "^1.55.0",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3"

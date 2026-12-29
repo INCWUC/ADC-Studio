@@ -1,14 +1,14 @@
 // Synchronous local startup also works on file://, without a server, fetch,
 // WebAssembly, or a browser-specific compression API.
-import { unzlibSync } from 'fflate'
-import { decode, verifyZlib } from './codec.mjs'
+import { inflateBundle } from '../_build/adc-boot.mjs'
+import { decode, adler32 } from './codec.mjs'
 const data = document.getElementById('studio-bundle')
 const root = document.getElementById('root')
 try {
   const compressed = decode(data.textContent, Number(data.dataset.size))
-  const plain = unzlibSync(compressed, { out: new Uint8Array(BUNDLE_BYTES) })
-  if (plain.length !== BUNDLE_BYTES) throw Error('Length')
-  verifyZlib(compressed, plain)
+  if (adler32(compressed) !== PACKED_SUM) throw Error('Damaged input')
+  const plain = new Uint8Array(BUNDLE_BYTES)
+  if (!inflateBundle(compressed, plain) || adler32(plain) !== PLAIN_SUM) throw Error('Damaged output')
   const decoder = new TextDecoder('utf-8', { fatal: true })
   const [css, shared, worker, main] = decoder.decode(plain.subarray(FONT_BYTES)).split('\0')
   if (!css || !shared || !worker || !main) throw Error('Invalid bundle')
