@@ -71,7 +71,7 @@ pub fn[T] use_state(initial : T) -> (T, (T) -> Unit) {
 }
 
 ///|
-priv struct State {
+pub(all) struct State {
   value : Opaque
   set : (Opaque) -> Unit
 }
@@ -79,3 +79,15 @@ priv struct State {
 ///|
 extern "js" fn state(initial : Opaque) -> State =
   #| initial => { const [value,set] = ADCReact.useState(initial); return {value,set} }
+
+///|
+pub extern "js" fn lazy_state(initial : () -> Opaque) -> State =
+  #| initial => { const [value,set] = ADCReact.useState(initial); return {value,set} }
+
+///|
+pub extern "js" fn persist(
+  key : String,
+  value : Opaque,
+  update : () -> Unit,
+) -> Unit =
+  #| (key,value,update) => ADCReact.useEffect(()=>{ update() },[key,value])

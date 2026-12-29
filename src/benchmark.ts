@@ -298,18 +298,7 @@ export function designTable(bench: Benchmark) {
   ]
 }
 
-export const mapKeys = [
-  'map-benchmark',
-  'map-x',
-  'map-y',
-  'map-types',
-  'map-all-types',
-  'map-ranges',
-  'map-query',
-  'map-venue',
-  'map-year',
-  'map-sort',
-]
+export const mapKeys = engine.mapKeys()
 export function validMapSettings(tools: Record<string, unknown>) {
   const b = tools['map-benchmark'] as Benchmark | undefined
   if (b !== undefined) {

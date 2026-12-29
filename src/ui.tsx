@@ -3,87 +3,28 @@ import { createPortal } from 'react-dom'
 import { BookOpen, Check, ChevronDown, CircleHelp, Info, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { ManualBody, type ManualId, type WindowId } from './manuals'
 import { clamp, metric } from './dsp'
-import { mapKeys } from './benchmark'
+import {
+  projectKeys as listKeys,
+  prepareTool,
+  loadTools,
+  savedTools,
+  toolState,
+} from '../_build/adc-view.mjs'
 
-export const projectKeys = [
-  ...mapKeys,
-  'ns-design',
-  'roots',
-  'root-osr',
-  'root-bits',
-  'ntf-level',
-  'search-max',
-  'fir-plan',
-  'tone-plan',
-  'sar-lab',
-  'sar-training',
-  'sar-validation',
-  'sar-alignment',
-  'sar-align-options',
-  'pvt-data',
-  'pvt-limits',
-  'pvt-traces',
-  'pvt-mode',
-  'pvt-params',
-  'pvt-auto',
-  'paper-style',
-  'paper-colors',
-  'paper-dpi',
-  'scope-dark',
-  'scope-base',
-  'scope-marks',
-]
-export function savedTools(template = false) {
-  return Object.fromEntries(
-    projectKeys
-      .filter(
-        (k) =>
-          workspace.has(k) &&
-          (!template ||
-            ![
-              ...mapKeys,
-              'pvt-data',
-              'pvt-traces',
-              'sar-training',
-              'sar-validation',
-              'sar-alignment',
-              'sar-align-options',
-            ].includes(k)),
-      )
-      .map((k) => [k, workspace.get(k)]),
-  )
-}
-export function loadTools(snapshot: Record<string, unknown>) {
-  workspace.delete('map-page')
-  for (const k of projectKeys) {
-    workspace.delete(k)
-    if (Object.hasOwn(snapshot, k)) workspace.set(k, snapshot[k])
-  }
-}
+export { prepareTool, loadTools, savedTools }
+export const projectKeys = listKeys(false)
 type Child = React.ReactNode
 export type Notify = (s: string) => void
 
-// Persist small tool settings across in-app navigation, never raw samples to disk.
-const workspace = new Map<string, unknown>()
-// Pass a new setting to a different tool immediately before navigation.
-export function prepareTool<T>(key: string, init: () => T, change: (v: T) => T) {
-  workspace.set(key, change(workspace.has(key) ? (workspace.get(key) as T) : init()))
-}
 export function useToolState<T>(
   key: string,
   initial: T | (() => T),
 ): [T, React.Dispatch<React.SetStateAction<T>>] {
-  const [state, set] = useState<T>(() =>
-    workspace.has(key)
-      ? (workspace.get(key) as T)
-      : typeof initial === 'function'
-        ? (initial as () => T)()
-        : initial,
+  const { value, set } = toolState<T>(
+    key,
+    typeof initial === 'function' ? (initial as () => T) : () => initial,
   )
-  useEffect(() => {
-    workspace.set(key, state)
-  }, [key, state])
-  return [state, set]
+  return [value, set]
 }
 
 export function IconBtn({
