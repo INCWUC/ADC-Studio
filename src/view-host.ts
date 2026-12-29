@@ -1,6 +1,9 @@
 // Statically imported icons keep the offline bundle tree-shakeable.
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Binary,
   BookOpen,
   Check,
   ChevronDown,
@@ -12,6 +15,8 @@ import {
   Gauge,
   Info,
   Lightbulb,
+  Pause,
+  Play,
   RotateCcw,
   SlidersHorizontal,
   Timer,
@@ -20,6 +25,9 @@ import {
 } from 'lucide-react'
 export const icons = {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Binary,
   BookOpen,
   Check,
   ChevronDown,
@@ -31,6 +39,8 @@ export const icons = {
   Gauge,
   Info,
   Lightbulb,
+  Pause,
+  Play,
   RotateCcw,
   SlidersHorizontal,
   Timer,

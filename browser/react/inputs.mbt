@@ -49,3 +49,12 @@ pub extern "js" fn copy_text(content : String, done : (Bool) -> Unit) -> Unit =
   #|   Promise.resolve().then(()=>navigator.clipboard.writeText(text))
   #|     .then(()=>done(true),()=>done(false))
   #| }
+
+///|
+/// Use a stable key for teardown before replacing a timer or subscription.
+pub extern "js" fn effect(key : String, setup : () -> () -> Unit) -> Unit =
+  #| (key,setup) => ADCReact.useEffect(setup,[key])
+
+///|
+pub extern "js" fn after(ms : Int32, task : () -> Unit) -> () -> Unit =
+  #| (ms,task) => { const id=setTimeout(task,ms); return ()=>clearTimeout(id) }
