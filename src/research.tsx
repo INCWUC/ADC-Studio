@@ -46,7 +46,13 @@ import {
   type Paper,
 } from './survey'
 import { FamilyFilters, RangeFilters, Scatter } from './surveyMap'
+import { DesignCompare } from './designCompare'
 import {
+  designList,
+  designLetter,
+  designIndex,
+  editDesignPoint,
+  appendDesigns,
   emptyBenchmark,
   neighbors,
   proximity,
@@ -246,24 +252,29 @@ function Collection({ id, selected, choose, notify, a }: Props) {
     [sort, by] = useToolState(id + '-sort', 'year')
   const library = id === 'library'
   const map = id === 'map'
-  const [editor, editDesign] = useState(false)
+  const [editor, editDesign] = useState<number | null>(null)
   const [comparison, setBench] = useToolState<Benchmark>('map-benchmark', emptyBenchmark)
   const bench = map ? comparison : emptyBenchmark
   const { design, factor } = bench
+  const points = designList(bench)
   const nearby = bench.view !== 'all'
   const updateBench = (next: Benchmark) => {
     setBench(next)
     flip(1)
   }
   const setDesign = (point: DesignPoint | null) => {
-    if (!point) {
-      updateBench(emptyBenchmark)
-      if (sort === 'nearest') by('year')
-    } else {
-      updateBench({ design: point, factor, view: design ? bench.view : 'zoom' })
+    if (editor === null) return
+    if (editor === points.length && point) {
+      const next = appendDesigns(bench, [point])
+      // A new alternative might be far outside the previous local window.
+      updateBench(design && next.view === 'zoom' ? { ...next, view: 'near' } : next)
       if (!design) by('nearest')
+    } else {
+      const next = editDesignPoint(bench, editor, point)
+      updateBench(next)
+      if (!next.design && sort === 'nearest') by('year')
     }
-    editDesign(false)
+    editDesign(null)
   }
   const [source, setSource] = useToolState('library-source', 'topic')
   const topic = library && source === 'topic'
@@ -562,10 +573,12 @@ function Collection({ id, selected, choose, notify, a }: Props) {
               bench={bench}
               peers={peers}
               update={updateBench}
-              edit={() => editDesign(true)}
+              edit={() => editDesign(designIndex(bench))}
+              add={() => editDesign(points.length)}
               notify={notify}
             />
           )}
+          {bench.group && <DesignCompare bench={bench} update={updateBench} edit={editDesign} />}
           <section className="card paper-list">
             <div className="inline-actions">
               <h3>
@@ -675,7 +688,15 @@ function Collection({ id, selected, choose, notify, a }: Props) {
           <Credit />
         </>
       )}
-      {editor && <DesignEditor a={a} current={design} apply={setDesign} close={() => editDesign(false)} />}
+      {editor !== null && (
+        <DesignEditor
+          a={a}
+          current={points[editor] ?? null}
+          suggested={editor === points.length && design ? '设计 ' + designLetter(editor) : undefined}
+          apply={setDesign}
+          close={() => editDesign(null)}
+        />
+      )}
       {article && <ArticleDialog doc={article} close={() => openArticle(null)} openPoint={openPoint} />}
       {focus && (
         <Modal

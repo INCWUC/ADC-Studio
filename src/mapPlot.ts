@@ -1,6 +1,14 @@
 import { clamp } from './dsp'
 import { papers, type Dimension, type Paper } from './survey'
-import { performanceOf, plottable, scaleValue, type Axis, type Benchmark } from './benchmark'
+import {
+  designIndex,
+  designList,
+  performanceOf,
+  plottable,
+  scaleValue,
+  type Axis,
+  type Benchmark,
+} from './benchmark'
 
 export const xTitle = (key: Dimension) => (key === 'bw' ? '信号带宽 (Hz · 对数)' : '采样速度 (S/s · 对数)')
 export function tick(v: number) {
@@ -23,10 +31,14 @@ export function scales(axis: Axis, xAxis: Dimension, W: number, H: number, bench
   const visible = zoom ? rows.filter((p) => Math.abs(Math.log10(p[xAxis]) - center) <= radius) : rows
   const ys = (visible.length ? visible : rows).map((p) => transform(value(p)))
   const xs = papers.filter((p) => p[xAxis] > 0).map((p) => Math.log10(p[xAxis]))
-  const mine = design ? performanceOf(design)[axis] : null
-  if (design) xs.push(Math.log10(design[xAxis]))
-  const mark = plottable(mine, axis) ? transform(scaleValue(mine, axis)) : null
-  if (mark !== null) ys.push(mark)
+  const targets = designList(bench).map((point, index) => {
+    const v = performanceOf(point)[axis]
+    const inside = !zoom || Math.abs(Math.log10(point[xAxis]) - center) <= radius
+    if (!zoom) xs.push(Math.log10(point[xAxis]))
+    const mark = inside && plottable(v, axis) ? transform(scaleValue(v, axis)) : null
+    if (mark !== null) ys.push(mark)
+    return { index, point, mark, missing: !plottable(v, axis) }
+  })
   const floor = Math.min(...ys),
     ceil = Math.max(...ys)
   const unit = log ? 1 : Math.max(1, Math.ceil((ceil - floor) / 6 / 5) * 5)
@@ -51,8 +63,44 @@ export function scales(axis: Axis, xAxis: Dimension, W: number, H: number, bench
     : Math.max(1, Math.ceil(((xHi - xLo) * (W < 470 ? 38 : 48)) / (R - L)))
   const yTicks = Array.from({ length: 1 + Math.floor((hi - lo) / step) }, (_, i) => lo + i * step)
   const dots = visible.map((p) => ({ p, cx: x(p[xAxis]), cy: y(transform(value(p))) }))
-  const marker = design && mark !== null ? { cx: x(design[xAxis]), cy: y(mark) } : null
-  return { dots, value, log, L, R, T, B, x, y, xTicks, yTicks, xStep, marker }
+  const markers = targets.flatMap(({ index, point, mark }) =>
+    mark === null ? [] : [{ index, cx: x(point[xAxis]), cy: y(mark) }],
+  )
+  const marker = markers.find((m) => m.index === designIndex(bench)) ?? null
+  const labels = bench.group ? placeLabels(markers, L, R, T, B) : []
+  const status = targets.map((t) => (t.missing ? '缺功耗' : t.mark === null ? '图外' : ''))
+  return { dots, value, log, L, R, T, B, x, y, xTicks, yTicks, xStep, marker, markers, labels, status }
 }
 export type Dot = ReturnType<typeof scales>['dots'][number]
 export const diamond = 'M0 -10L10 0L0 10L-10 0Z'
+// Label dense PVT points with leaders. Only the badges move, never the
+// measurement coordinates. The same placement routine is used for exports.
+type Position = { cx: number; cy: number; index: number }
+function placeLabels(markers: Position[], left: number, right: number, top: number, bottom: number) {
+  const badges: (Position & { x: number; y: number })[] = []
+  for (const m of markers) {
+    let best = Infinity,
+      bx = 0,
+      by = 0
+    for (let radius = 26; radius <= 150; radius += 21) {
+      if (radius > best) break
+      for (let i = 0; i < 24; i++) {
+        const angle = ((i - 3) * Math.PI) / 12
+        const x = m.cx + radius * Math.cos(angle),
+          y = m.cy + radius * Math.sin(angle)
+        if (x < left + 11 || x > right - 11 || y < top + 11 || y > bottom - 11) continue
+        const clash = badges.some((b) => Math.hypot(b.x - x, b.y - y) < 24)
+        const covers = markers.some((p) => Math.hypot(p.cx - x, p.cy - y) < 21)
+        const cost = radius + (clash ? 500 : 0) + (covers ? 220 : 0) + Math.abs(Math.sin(angle)) * 2
+        if (cost < best) {
+          bx = x
+          by = y
+          best = cost
+        }
+      }
+    }
+    badges.push({ ...m, x: bx, y: by })
+  }
+  return badges
+}
+export const pointInk = ['#c55b08', '#007798', '#7142be', '#b53969', '#167952', '#335fcc']

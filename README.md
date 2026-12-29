@@ -1,14 +1,35 @@
-# ADC Studio v0.7.0
+# ADC Studio v0.8.0
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。离线文件约 607 KB，已含 27 个工具、示例生成器、字体和文献数据。日常使用无需安装依赖或启动服务器。源码、预览图和用户工程单独存放。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。离线文件约 614 KB，已含 27 个工具、示例生成器、字体和文献数据。日常使用无需安装依赖或启动服务器。源码、预览图和用户工程单独存放。
 
-[手机深色外观](previews/Mobile.png) · [波形与取样](previews/Cadence.png) · [论文绘图](previews/PaperStudio.png) · [历次发布](https://github.com/INCWUC/ADC-Studio/releases) · [MIT 许可证](LICENSE)
+[下载 v0.8.0 单文件版](https://github.com/INCWUC/ADC-Studio/releases/download/v0.8.0/ADC-Studio-v0.8.0.html) · [手机深色外观](previews/Mobile.png) · [波形与取样](previews/Cadence.png) · [论文绘图](previews/PaperStudio.png) · [历次发布](https://github.com/INCWUC/ADC-Studio/releases) · [MIT 许可证](LICENSE)
 
 ![频谱分析首屏](ADC-Studio-Preview.png)
 
+## v0.8.0 多设计对标与 PVT 工况比较
+
+**在同一张性能地图上比较 2–6 个设计点。** 用 A–F 标记各个设计，橙色菱形标记当前基准。点击编号、上方的设计卡片或下方对比表中的名称，即可切换基准。相近文献、中位数和对比表会一起更新。
+
+### 用五个工艺角试一次
+
+1. 进入「PVT 批量分析」，点「加载示例」。程序默认选择前三个有效工况，再勾选 FS 和 SF，点「送入性能地图」。
+2. 选 TT 作为基准，按需填写各行总功耗，单位为 mW。功耗未知时可以留空。点「添加到地图」查看五个工况。
+3. 在「设计对比」表中查看 SS 相对 TT 的 SNDR 变化。再点 SS 设为基准，TT 行显示约 **+11.90 dB**。表格使用未舍入的原始值计算差异。
+
+![五个 PVT 示例工况标在 Murmann 性能图上](previews/PVT-Map.png)
+
+示例波形由程序合成。图中和[设计对比表](previews/Designs.png)中的功耗按 TT、SS、FF、FS、SF 顺序手填了 1.0、0.8、1.5、1.1 和 1.2 mW，仅用于演示。工艺角 SS 与性能表中的 SS（单斜率 ADC）含义不同。
+
+### 添加、编辑和保存
+
+- **直接添加**　在「性能地图」点「我的 ADC」，已有设计时用加号新增。也可在「频谱分析」点「设计对标」，选择「保留并新增」或「替换并查看」。进入编辑窗口可改名、补功耗或移除单个设计。
+- **从 PVT 带入**　采用勾选行在上次运行时使用的采样率、OSR、输入频率和 SNDR。只传递指标与工况标签。筛选后暂时隐藏的勾选行也会列出。已有设计时可追加，也可明确选择「替换整组」。超过 6 个点时不会自动丢弃原设计。
+- **读图与对比**　图上方比较基准与相近论文的中位数。图下方逐行比较设计与基准，SNDR、Schreier 显示本行减基准的 dB 差值，功耗、Walden 显示本行除以基准的倍率。缺少功耗的点仍可比较 SNDR。测量位置重叠时，编号由引线分开，坐标不移动。「放大」视图外的点会标记为「图外」。
+- **导出与复用**　「设计对比 CSV」保存自己的全部设计点、基准标记、指标与差异。「相近工况 CSV」保存基准与相近文献。SVG 和 PNG 图例会列出全部设计点。完整工程保留设计组和基准，精简工程与模板省略这些信息。旧版单点工程可直接打开并继续追加。
+
 ## v0.7.0 把自己的 ADC 标到性能地图
 
-**从频谱开始**　分析单音码流后，点频谱图下方的「设计对标」。窗口从已应用的 FFT 读取采样率、分析带宽和 SNDR。检查输入频率，有总功耗时再填写功耗。点「添加到地图」，橙色菱形会标出设计位置。已有设计点时，确认替换才会更新。
+**从频谱开始**　分析单音码流后，点频谱图下方的「设计对标」。窗口从已应用的 FFT 读取采样率、分析带宽和 SNDR。检查输入频率，有总功耗时再填写功耗。点「添加到地图」，橙色菱形会标出设计位置。已有设计点时可保留原设计并新增，或确认替换当前基准。
 
 **从设计指标开始**　也可在「研究工具 → 性能地图」点「我的 ADC」，输入设计名称和指标。可直接改写 FFT 给出的数值。修改采样率、带宽或 SNDR 后，来源会标为手动输入。单位切换会换算数值。功耗留空时，设计点只出现在 SNDR 图中。
 
@@ -22,7 +43,7 @@
 
 - **怎样算相近**　例如选择 2 倍内，10 MS/s、1 MHz 的设计会匹配 5–20 MS/s 且带宽为 0.5–2 MHz 的记录，包含边界。「工况从近到远」对采样率和带宽分别取较大值除以较小值，按两个倍率中较大的一个升序排列。倍率相同时再比较另一项。
 - **怎样读差异**　中位数只用相近组中有当前指标的工作点。SNDR 和 Schreier 显示设计值减中位数，单位为 dB。功耗和 Walden 显示设计值除以中位数。设计带宽取 `fs / (2 × OSR)` 或手填值。设计 FoM 沿用工具内的 SNDR 公式，论文 FoM 沿用原表。比较前请核对输入频率、功耗边界及测试口径。
-- **保存和导出**　点图表右上角的下载按钮，可导出白底 SVG、2240 × 1264 PNG 或相近工况 CSV。CSV 包含设计点、相近组的全部工作点和逐项差异。表格的「导出 CSV」仍只导出列表里的文献记录。完整工程保存设计点、筛选条件、排序、视图和坐标轴，精简工程和模板省略这些内容。
+- **保存和导出**　点图表右上角的下载按钮，可导出白底 SVG、宽 2240 像素的 PNG 或相近工况 CSV。CSV 包含设计点、相近组的全部工作点和逐项差异。表格的「导出 CSV」仍只导出列表里的文献记录。完整工程保存设计点、筛选条件、排序、视图和坐标轴，精简工程和模板省略这些内容。
 
 试一试默认示例。新打开离线版，点「设计对标 → 添加到地图」。默认码流为 10 MS/s、带宽 5 MHz，SNDR 约 73.57 dB。2 倍范围内有 36 条相近记录，其中 34 条有高频 SNDR，中位数为 65.85 dB。可切换到「相近」查看这组记录在完整分布中的位置。
 
@@ -40,7 +61,7 @@
 
 在任一工具页的标题区点击 **[使用说明](previews/Manual.png)**，即可查看当前功能的用途、三个操作步骤、可复现的例子和注意事项。手机上，带波形文件的页面把按钮放在文件名右侧。点击右上角的关闭按钮、点窗口外或按 `Esc` 返回原处。
 
-当前 27 个工具页和 10 个独立窗口都有各自的说明。频谱、导入、SAR、闭环仿真和文献检索还提供 11 个进阶主题。打开说明会优先显示当前操作的章节。例如在「导入数据」选择 ViVA VCSV 示例后点「使用说明」，可先看「边沿取样」，再切到「总线码字」核对位序。关掉说明后，文件、取样设置和预览都还在。
+当前 27 个工具页和 11 个独立窗口都有各自的说明。频谱、导入、SAR、闭环仿真和文献检索还提供 11 个进阶主题。打开说明会优先显示当前操作的章节。例如在「导入数据」选择 ViVA VCSV 示例后点「使用说明」，可先看「边沿取样」，再切到「总线码字」核对位序。关掉说明后，文件、取样设置和预览都还在。
 
 顶部问号或 `?` 仍然打开全局「使用指南」，可按章节查询计算口径、快捷键、许可和数据来源。
 
@@ -142,7 +163,7 @@
 
 按 Ctrl+S 查看工程大小。完整工程保存当前会话，重复使用的同一文件或采样数组只写一份，未修改的内置示例按需重建。选择「精简保存」只保留当前码流、时间戳和相关设置，省略原始文件、其他码流、PVT 结果和实验室输入。需要原始通道或重新取样时，请保留完整工程或另存原始文件。模板仅含配置，适合重复测量不同波形。
 
-v0.7.0 可读 v0.4、v0.5、v0.6 与 v0.7 的 `.adcproj`，新工程沿用 ADCP06 格式。工程未经加密。刷新前请保存需要的数据。应用仅持久保存外观与布局偏好，数据分析与后台计算在浏览器本地进行。
+v0.8.0 可读 v0.4、v0.5、v0.6、v0.7 与 v0.8 的 `.adcproj`，新工程沿用 ADCP06 格式。工程未经加密。刷新前请保存需要的数据。应用仅持久保存外观与布局偏好，数据分析与后台计算在浏览器本地进行。
 
 ## v0.5 SAR ADC 实验室
 
@@ -332,7 +353,7 @@ npm run verify
 
 `verify` 依次执行严格类型检查、数值测试、打包、离线浏览器交互测试及多宽度布局检查。测试使用本机 Chrome 或 Edge，可通过环境变量 `CHROME_PATH` 指定路径。可选的 MAT 兼容性测试需要本机 Python、NumPy 和 SciPy，在运行前设置 `$env:ADC_MAT_TEST='1'`。测试输出位于 `test-results`。完整验证通过后，可以运行 `python tests/verify_exports.py`，用 NumPy 和 Matplotlib 交叉验证输出的频率、功率、幅度、PSD 和 Python 绘图脚本。另可运行 `npm run test:large` 验证 1,048,576 行文件的离线导入、预览、FFT、码密度、带通分析与 2 倍 FIR 抽取，并检查 1,048,575 点非二次幂 FFT、128 段平均和百万点工程回读。
 
-`npm run test:layout` 在两种外观和 11 种视口下遍历 27 个页面，共检查 594 个组合，包括页面溢出、表格内容重叠、SVG 文字遮挡和标签越界。`node tests/appearance.mjs` 单独检查系统主题响应、受限存储、键盘导航、手机操作和阵列间距。`node tests/manuals.mjs` 逐页检查说明入口、主题匹配、嵌套窗口、焦点恢复和草稿保留。`node tests/survey-map.mjs` 用原始性能表逐条核对高亮与背景数据点，覆盖混合架构、单位换算、范围边界和 CSV 导出。`node tests/benchmark-ui.mjs` 检查 FFT 设计点、相近工况、工程恢复和图表导出。`npm run previews` 重新构建离线版，使用内置示例更新首页和 `previews/` 中的 28 张截图。运行 `node scripts/previews.mjs --check` 可用当前 HTML 预演，保留已有图片。
+`npm run test:layout` 在两种外观和 11 种视口下遍历 27 个页面，共检查 594 个组合，包括页面溢出、表格内容重叠、SVG 文字遮挡和标签越界。`node tests/appearance.mjs` 单独检查系统主题响应、受限存储、键盘导航、手机操作和阵列间距。`node tests/manuals.mjs` 逐页检查说明入口、主题匹配、嵌套窗口、焦点恢复和草稿保留。`node tests/survey-map.mjs` 用原始性能表逐条核对高亮与背景数据点，覆盖混合架构、单位换算、范围边界和 CSV 导出。`node tests/benchmark-ui.mjs` 检查 FFT 设计点、相近工况、工程恢复和图表导出。`node tests/design-group-ui.mjs` 检查多设计与 PVT 导入、基准切换、工程兼容性和图例。`npm run previews` 重新构建离线版，使用内置示例更新首页和 `previews/` 中的 30 张截图。运行 `node scripts/previews.mjs --check` 可用当前 HTML 预演，保留已有图片。
 
 若已通过 `npm ci` 缓存依赖，可用 `npm run test:rebuild` 做离线复现检查。它在独立临时目录按锁定版本安装依赖，做类型检查并构建，逐字节比对根目录的 HTML，结束后清理临时目录。检查不会覆盖当前交付文件。
 
@@ -356,7 +377,7 @@ npm run verify
 - `src/measure.ts`、`src/jobs.ts` 负责延时扫描、批量测量和后台任务，`src/diagnostics.ts` 负责诊断。页面位于 `src/delay.tsx`、`src/pvt.tsx` 和 `src/paper.tsx`。图稿和表格的生成逻辑位于 `src/figure.ts`、`src/workbook.ts`。
 - `src/analyzer.tsx`、`src/frames.tsx`、`src/spectrum.tsx`、`src/charts.tsx` 负责频谱、分段检查、诊断及绘图。`src/records.tsx` 管理会话波形。
 - `src/design.tsx`、`src/studio.tsx`、`src/research.tsx`、`src/exports.tsx` 对应辅助设计、NS-SAR、研究和导出。
-- `src/survey.ts` 和 `src/surveyMap.tsx` 管理性能表与交互。`src/benchmark.ts` 和 `src/benchmarkView.tsx` 处理设计点与工况比较。`src/mapPlot.ts` 和 `src/mapExport.ts` 提供坐标计算和图表导出。
+- `src/survey.ts` 和 `src/surveyMap.tsx` 管理性能表与交互。`src/benchmark.ts` 和 `src/benchmarkView.tsx` 处理设计点与工况比较。`src/pvtBenchmark.tsx` 和 `src/designCompare.tsx` 负责批量送入、基准切换和设计对比。`src/mapPlot.ts` 和 `src/mapExport.ts` 提供坐标计算和图表导出。
 - `npm run examples` 可重新生成十五份演示文件。`npm run format` 整理源码格式。
 - 如需重建研究数据，可下载[原始工作簿](https://raw.githubusercontent.com/bmurmann/ADC-survey/main/xls/ADCsurvey_rev20260801.xlsx)，安装 openpyxl 后运行 `python scripts/survey.py ADCsurvey_rev20260801.xlsx`，再执行 `npm run build`。更新工作簿时请复核列定义、缺失标志和版本标注。
 

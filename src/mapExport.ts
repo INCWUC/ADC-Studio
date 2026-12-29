@@ -1,8 +1,18 @@
 import { save, type Notify } from './ui'
 import { hz } from './dsp'
-import { type Axis, axisLabels, type Benchmark, performanceOf, reading, sourceLabel } from './benchmark'
+import {
+  type Axis,
+  axisLabels,
+  designLetter,
+  designList,
+  designIndex,
+  type Benchmark,
+  performanceOf,
+  reading,
+  sourceLabel,
+} from './benchmark'
 import { type Paper, type Dimension, type Family, displayFamily, rate } from './survey'
-import { scales, diamond, tick, xTitle } from './mapPlot'
+import { scales, diamond, pointInk, tick, xTitle } from './mapPlot'
 
 type Figure = {
   axis: Axis
@@ -33,12 +43,20 @@ const inks: Record<Family, string> = {
   Subranging: '#1b427b',
   Algorithmic: '#30734b',
 }
-const W = 1120,
-  H = 632
+const W = 1120
+const pictureHeight = (b: Benchmark) => 632 + (b.group ? Math.ceil((1 + b.group.others.length) / 2) * 52 : 0)
 const esc = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const coord = (n: number) => +n.toFixed(3)
 export function mapSvg({ axis, xAxis, list, active, bench, band, filtered }: Figure) {
   const { design } = bench
+  const H = pictureHeight(bench)
+  const ref = designIndex(bench)
+  const badge = (i: number, x: number, y: number) => {
+    parts.push(
+      `<circle cx="${coord(x)}" cy="${coord(y)}" r="10" fill="${pointInk[i]}" stroke="${i === ref ? '#ffae38' : '#ffffff'}" stroke-width="2"/>`,
+    )
+    text(x, y + 4, designLetter(i), 'fill="#fff" font-size="12" font-weight="bold" text-anchor="middle"')
+  }
   const graph = scales(axis, xAxis, W - 64, 412, bench)
   const { L, T, R, B, x, y, xTicks, yTicks, xStep, marker, log, dots } = graph
   const matches = new Set(list)
@@ -68,7 +86,15 @@ export function mapSvg({ axis, xAxis, list, active, bench, band, filtered }: Fig
       parts.push(
         `<path d="${diamond}" transform="translate(42 69) scale(.8)" fill="#ffac36" stroke="#8e4e06"/>`,
       )
-    text(60, 74, design.name + ' · ' + sourceLabel[design.source], 'font-weight="bold" fill="#864200"')
+    text(
+      60,
+      74,
+      (bench.group ? '基准 ' + designLetter(ref) + ' · ' : '') +
+        design.name +
+        ' · ' +
+        sourceLabel[design.source],
+      'font-weight="bold" fill="#864200"',
+    )
     text(
       W - 32,
       74,
@@ -110,6 +136,15 @@ export function mapSvg({ axis, xAxis, list, active, bench, band, filtered }: Fig
       `<circle cx="${coord(cx)}" cy="${coord(cy)}" r="${radius}" fill="${inks[displayFamily(p, active)]}"/>`,
     )
   parts.push('</g>')
+  for (const m of graph.labels) {
+    parts.push(
+      `<path d="M${coord(m.cx)} ${coord(m.cy)}L${coord(m.x)} ${coord(m.y)}" stroke="#41536b" fill="none"/>`,
+    )
+    if (m.index !== ref)
+      parts.push(
+        `<path d="${diamond}" transform="translate(${coord(m.cx)} ${coord(m.cy)}) scale(.77)" stroke="white" stroke-width="2" fill="${pointInk[m.index]}"/>`,
+      )
+  }
   if (marker) {
     const px = coord(marker.cx),
       py = coord(marker.cy)
@@ -118,7 +153,31 @@ export function mapSvg({ axis, xAxis, list, active, bench, band, filtered }: Fig
       `<g transform="translate(${px} ${py})"><path d="${diamond}" fill="#ffac36" stroke="#fff" stroke-width="5"/><path d="${diamond}" fill="none" stroke="#8e4e06" stroke-width="1.5"/><circle r="3" fill="#122341"/></g>`,
     )
   }
+  for (const m of graph.labels) badge(m.index, m.x, m.y)
   parts.push('</g>')
+  if (bench.group)
+    designList(bench).forEach((p, i) => {
+      const x = 45 + (i % 2) * 532,
+        y = 602 + Math.floor(i / 2) * 52
+      badge(i, x, y + 5)
+      text(x + 20, y, p.name, 'font-weight="bold"')
+      text(
+        x + 20,
+        y + 20,
+        [
+          i === ref ? '基准' : '',
+          sourceLabel[p.source],
+          p.review ? '需复核' : '',
+          rate(p.fs),
+          hz(p.bw),
+          reading(performanceOf(p)[axis], axis),
+          graph.status[i],
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        'font-size="12"',
+      )
+    })
   let col = 0
   for (const family of families) {
     const px = 42 + (col % 8) * 130,
@@ -129,13 +188,13 @@ export function mapSvg({ axis, xAxis, list, active, bench, band, filtered }: Fig
   }
   text(
     32,
-    608,
+    H - 24,
     'B. Murmann · ADC Performance Survey 1997–2026  |  ISSCC & VLSI  |  2026-08-01',
     'font-size="12"',
   )
   text(
     W - 32,
-    608,
+    H - 24,
     design && axis === 'sndr' ? '设计 SNDR 的测试条件可能与文献 HF 不同' : 'BW = fsnyq / 2',
     'text-anchor="end" font-size="12"',
   )
@@ -158,7 +217,7 @@ export function exportMap(options: Figure, format: 'png' | 'svg', notify: Notify
     URL.revokeObjectURL(url)
     const c = document.createElement('canvas')
     c.width = 2 * W
-    c.height = 2 * H
+    c.height = 2 * pictureHeight(options.bench)
     const ctx = c.getContext('2d')
     if (!ctx) {
       failed()

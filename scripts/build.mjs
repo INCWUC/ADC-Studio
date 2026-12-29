@@ -76,6 +76,7 @@ const css = [
   'next',
   'tables',
   'benchmark',
+  'designCompare',
 ]
   .map((x) => read('src/' + x + '.css'))
   .join('\n')

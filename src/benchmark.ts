@@ -1,6 +1,7 @@
 import { type Analysis, metric, short } from './dsp'
 import { adcFom } from './models'
 import { families, type Paper, type Bounds } from './survey'
+import type { BatchRow, Plan } from './measure'
 
 export const axisLabels = {
   sndr: 'SNDR HF (dB)',
@@ -13,16 +14,100 @@ export const axes = Object.keys(axisLabels) as Axis[]
 export const factors = [1.25, 1.5, 2, 3, 5, 10]
 export type DesignPoint = {
   name: string
-  source: 'manual' | 'fft' | 'demo'
+  source: 'manual' | 'fft' | 'demo' | 'pvt' | 'pvtDemo'
+  review?: boolean
   fs: number
   bw: number
   sndr: number
   power: number | null
   fin: number | null
 }
-export type Benchmark = { design: DesignPoint | null; factor: number; view: 'all' | 'near' | 'zoom' }
+// Keep the reference point in the v0.7 field. Additional points are stored
+// once, in display order with the reference omitted. Its index restores A–F.
+export type Benchmark = {
+  design: DesignPoint | null
+  factor: number
+  view: 'all' | 'near' | 'zoom'
+  group?: { index: number; others: DesignPoint[] }
+}
 export const emptyBenchmark: Benchmark = { design: null, factor: 2, view: 'all' }
-export const sourceLabel = { manual: '手动输入', demo: '示例 FFT', fft: 'FFT 快照' }
+export const sourceLabel = {
+  manual: '手动输入',
+  demo: '示例 FFT',
+  fft: 'FFT 快照',
+  pvt: 'PVT 快照',
+  pvtDemo: 'PVT 示例',
+}
+export const maxDesigns = 6
+export const designLetter = (slot: number) => 'ABCDEF'[slot]
+export const designIndex = (bench: Benchmark) => bench.group?.index ?? 0
+export function designList(bench: Benchmark): DesignPoint[] {
+  if (!bench.design) return []
+  const points = bench.group?.others.slice() ?? []
+  points.splice(designIndex(bench), 0, bench.design)
+  return points
+}
+export function designGroup(bench: Benchmark, points: DesignPoint[], index: number): Benchmark {
+  if (points.length > maxDesigns || index < 0 || !Number.isInteger(index) || index >= points.length)
+    throw Error('设计点数量或基准位置无效')
+  const others = points.filter((_, i) => i !== index)
+  return {
+    design: points[index],
+    factor: bench.factor,
+    view: bench.view,
+    ...(others.length ? { group: { index, others } } : {}),
+  }
+}
+export function selectDesign(bench: Benchmark, index: number) {
+  return designGroup(bench, designList(bench), index)
+}
+export function editDesignPoint(bench: Benchmark, index: number, point: DesignPoint | null): Benchmark {
+  const points = designList(bench)
+  if (!Number.isInteger(index) || index < 0 || index >= points.length) throw Error('设计点不存在')
+  let ref = designIndex(bench)
+  if (point) points[index] = point
+  else {
+    points.splice(index, 1)
+    if (!points.length) return emptyBenchmark
+    if (index < ref || ref === points.length) ref--
+  }
+  return designGroup(bench, points, ref)
+}
+export function appendDesigns(bench: Benchmark, added: DesignPoint[], focus: number | null = null) {
+  const current = designList(bench)
+  if (
+    !added.length ||
+    added.some((d) => designError(d)) ||
+    (focus !== null && (!Number.isInteger(focus) || focus < 0 || focus >= added.length))
+  )
+    throw Error('请检查设计点数据')
+  const index = focus === null ? designIndex(bench) : current.length + focus
+  return designGroup({ ...bench, view: bench.design ? bench.view : 'zoom' }, [...current, ...added], index)
+}
+
+// PVT reuses the executed FFT plan for every valid row. The observed input
+// clock (row.result.fs) and the settings currently in the form may differ.
+export function pvtPoint(row: BatchRow, plan: Plan, example: boolean): DesignPoint {
+  const r = row.result
+  if (!r || row.error || !Number.isFinite(r.sndr)) throw Error('此工况缺少有效的 SNDR')
+  const { fs, osr } = plan.params
+  const process = /^(?:TT|FF|SS|FS|SF|TYP|SLOW|FAST)$/.test(row.process) ? row.process : ''
+  const vdd = Number.isFinite(row.vdd) ? row.vdd + 'V' : ''
+  const temp = Number.isFinite(row.temp) ? row.temp + '°C' : ''
+  const run = row.run && /^\d+$/.test(row.run) ? 'MC' + row.run : ''
+  const name = [process, vdd, temp, run].filter(Boolean).join(' ')
+  const point: DesignPoint = {
+    name: (name || '工况 ' + (row.index + 1)).slice(0, 32),
+    source: example ? 'pvtDemo' : 'pvt',
+    fs,
+    bw: fs / (2 * osr),
+    sndr: r.sndr,
+    power: null,
+    fin: Number.isFinite(r.fin) ? r.fin : null,
+    review: !!(r.clip || r.unstable || r.sndr > 200 || !Number.isFinite(r.sfdr) || !Number.isFinite(r.enob)),
+  }
+  return point
+}
 export type OperatingPoint = { fs: number; bw: number }
 export type Performance = Pick<Paper, Axis>
 
@@ -186,6 +271,55 @@ export function benchmarkRows(d: DesignPoint, rows: Paper[], factor: number) {
   ]
 }
 
+export function designTable(bench: Benchmark) {
+  const baseline = bench.design
+  if (!baseline) return []
+  const base = performanceOf(baseline)
+  return [
+    [
+      'Slot',
+      'Name',
+      'Reference',
+      'Source',
+      'Review',
+      'fs_Sps',
+      'BW_Hz',
+      'OSR',
+      'fin_Hz',
+      'SNDR_dB',
+      'Power_W',
+      'Walden_fJ_per_step',
+      'Schreier_dB',
+      'SNDR_minus_reference_dB',
+      'Power_over_reference',
+      'Walden_over_reference',
+      'Schreier_minus_reference_dB',
+    ],
+    ...designList(bench).map((point, index) => {
+      const m = performanceOf(point)
+      return [
+        designLetter(index),
+        point.name,
+        index === designIndex(bench) ? 1 : 0,
+        sourceLabel[point.source],
+        point.review ? 1 : 0,
+        point.fs,
+        point.bw,
+        point.fs / (2 * point.bw),
+        point.fin,
+        point.sndr,
+        point.power,
+        m.walden,
+        m.schreier,
+        point.sndr - baseline.sndr,
+        point.power !== null && baseline.power !== null ? point.power / baseline.power : null,
+        m.walden !== null && base.walden !== null ? m.walden / base.walden : null,
+        m.schreier !== null && base.schreier !== null ? m.schreier - base.schreier : null,
+      ]
+    }),
+  ]
+}
+
 export const mapKeys = [
   'map-benchmark',
   'map-x',
@@ -208,13 +342,31 @@ export function validMapSettings(tools: Record<string, unknown>) {
       (b.view !== 'all' && !b.design)
     )
       return false
-    const d = b.design
+    if (b.group !== undefined) {
+      const g = b.group
+      if (
+        !b.design ||
+        !g ||
+        !Array.isArray(g.others) ||
+        g.others.length < 1 ||
+        g.others.length >= maxDesigns ||
+        !Number.isInteger(g.index) ||
+        g.index < 0 ||
+        g.index > g.others.length
+      )
+        return false
+    }
+    if (b.design !== null && !b.design) return false
     if (
-      d !== null &&
-      (!d ||
-        designError(d) ||
-        !['fft', 'demo', 'manual'].includes(d.source) ||
-        (d.fin !== null && (!Number.isFinite(d.fin) || d.fin < 0 || d.fin > (d.fs / 2) * (1 + 1e-12))))
+      !designList(b).every(
+        (d) =>
+          d &&
+          !designError(d) &&
+          typeof d.source === 'string' &&
+          Object.hasOwn(sourceLabel, d.source) &&
+          (d.review === undefined || typeof d.review === 'boolean') &&
+          (d.fin === null || (Number.isFinite(d.fin) && d.fin >= 0 && d.fin <= (d.fs / 2) * (1 + 1e-12))),
+      )
     )
       return false
   }

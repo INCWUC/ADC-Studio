@@ -8,12 +8,27 @@ import {
   FileSpreadsheet,
   Image,
   PenLine,
+  Plus,
 } from 'lucide-react'
 import { clamp, hz } from './dsp'
 import { Pop, Seg, Select, useSize, useToolState, saveCSV, type Notify } from './ui'
+import { PointStrip } from './designCompare'
 import { DesignSummary } from './benchmarkView'
-import { type Axis, type Benchmark, axes, axisLabels, benchmarkRows, concise } from './benchmark'
-import { diamond, scales, tick, xTitle, type Dot } from './mapPlot'
+import {
+  type Axis,
+  type Benchmark,
+  axes,
+  axisLabels,
+  benchmarkRows,
+  concise,
+  designIndex,
+  designLetter,
+  designList,
+  designTable,
+  maxDesigns,
+  selectDesign,
+} from './benchmark'
+import { diamond, pointInk, scales, tick, xTitle, type Dot } from './mapPlot'
 import { exportMap } from './mapExport'
 import {
   color,
@@ -234,12 +249,14 @@ export function Scatter({
   bench,
   peers,
   edit,
+  add,
   update,
   notify,
 }: {
   bench: Benchmark
   peers: Paper[]
   edit: () => void
+  add: () => void
   update: (b: Benchmark) => void
   notify: Notify
   list: Paper[]
@@ -255,6 +272,11 @@ export function Scatter({
     H = height || 380,
     small = W < 470
   const { design } = bench
+  const points = designList(bench)
+  const refIndex = designIndex(bench)
+  const select = (index: number) => {
+    if (index !== refIndex) update(selectDesign(bench, index))
+  }
   useEffect(() => {
     if (!design) return
     const id = requestAnimationFrame(() => {
@@ -265,10 +287,8 @@ export function Scatter({
     })
     return () => cancelAnimationFrame(id)
   }, [design, holder])
-  const { dots, value, log, L, R, T, B, x, y, xTicks, yTicks, xStep, marker } = useMemo(
-    () => scales(axis, xAxis, W, H, bench),
-    [axis, xAxis, W, H, bench],
-  )
+  const { dots, value, log, L, R, T, B, x, y, xTicks, yTicks, xStep, marker, markers, labels, status } =
+    useMemo(() => scales(axis, xAxis, W, H, bench), [axis, xAxis, W, H, bench])
   const { lit, muted } = useMemo(() => {
     const matches = new Set(list)
     const lit: Dot[] = [],
@@ -313,10 +333,24 @@ export function Scatter({
           )}
         </div>
 
-        <button className={'button sm map-design-btn' + (design ? '' : ' primary')} onClick={edit}>
-          {design ? <PenLine /> : <Crosshair />}
-          {design ? '编辑设计点' : '我的 ADC'}
-        </button>
+        <div className="design-actions">
+          <button className={'button sm map-design-btn' + (design ? '' : ' primary')} onClick={edit}>
+            {design ? <PenLine /> : <Crosshair />}
+            {design ? '编辑设计点' : '我的 ADC'}
+          </button>
+          {design && (
+            <button
+              className="button sm primary add-design"
+              aria-label="新增设计点"
+              disabled={points.length >= maxDesigns}
+              title={points.length >= maxDesigns ? '已达 6 个设计点，请先移除一个' : '新增设计点'}
+              onClick={add}
+            >
+              <Plus />
+              <span>新增设计</span>
+            </button>
+          )}
+        </div>
         <div className="map-axes">
           <Seg<Dimension>
             active={xAxis}
@@ -348,7 +382,7 @@ export function Scatter({
             {(done) => (
               <>
                 <button
-                  disabled={invalid || (!lit.length && !marker)}
+                  disabled={invalid || (!lit.length && !markers.length)}
                   onClick={() => {
                     done()
                     plot('svg')
@@ -358,7 +392,7 @@ export function Scatter({
                   矢量图 · SVG
                 </button>
                 <button
-                  disabled={invalid || (!lit.length && !marker)}
+                  disabled={invalid || (!lit.length && !markers.length)}
                   onClick={() => {
                     done()
                     plot('png')
@@ -367,6 +401,17 @@ export function Scatter({
                   <Image />
                   高清图 · PNG
                 </button>
+                {bench.group && (
+                  <button
+                    onClick={() => {
+                      done()
+                      saveCSV('ADC_designs.csv', designTable(bench))
+                    }}
+                  >
+                    <FileSpreadsheet />
+                    设计对比 · CSV
+                  </button>
+                )}
                 {design && (
                   <button
                     disabled={invalid}
@@ -384,6 +429,7 @@ export function Scatter({
           </Pop>
         </div>
       </header>
+      {bench.group && <PointStrip bench={bench} axis={axis} status={status} select={select} />}
       {design && <DesignSummary bench={bench} peers={peers} axis={axis} update={update} edit={edit} />}
 
       <div className="scatter" ref={holder} data-filtered={filtered}>
@@ -448,6 +494,39 @@ export function Scatter({
             </g>
           )}
           <DotLayer {...layer} dots={lit} lit />
+          {labels.length > 0 && (
+            <g pointerEvents="none">
+              {labels.map((m) => (
+                <line
+                  key={m.index}
+                  x1={m.cx}
+                  y1={m.cy}
+                  x2={m.x}
+                  y2={m.y}
+                  stroke="var(--secondary)"
+                  strokeWidth="1.15"
+                />
+              ))}
+            </g>
+          )}
+          {markers
+            .filter((m) => m.index !== refIndex)
+            .map((m) => (
+              <g
+                key={m.index}
+                className="map-alternative"
+                pointerEvents="none"
+                transform={`translate(${m.cx} ${m.cy})`}
+              >
+                <path
+                  d={diamond}
+                  transform="scale(.77)"
+                  fill={pointInk[m.index]}
+                  stroke="var(--ink)"
+                  strokeWidth="1.8"
+                />
+              </g>
+            ))}
           {marker && design && (
             <g
               className="map-target"
@@ -467,6 +546,26 @@ export function Scatter({
               <circle r="3" fill="var(--ink)" />
             </g>
           )}
+          {labels.map((m) => (
+            <g
+              key={m.index}
+              data-design={designLetter(m.index)}
+              className="point-badge"
+              transform={`translate(${m.x} ${m.y})`}
+              onClick={() => select(m.index)}
+            >
+              <title>{designLetter(m.index) + ' · ' + points[m.index].name}</title>
+              <circle
+                r="10"
+                fill={pointInk[m.index]}
+                stroke={m.index === refIndex ? 'var(--trace-orange)' : 'var(--paper)'}
+                strokeWidth={m.index === refIndex ? 2.5 : 1.3}
+              />
+              <text y="4" fontSize="11.5" fontWeight="700" fill="white" textAnchor="middle">
+                {designLetter(m.index)}
+              </text>
+            </g>
+          ))}
           {cross && (
             <g pointerEvents="none">
               <path
@@ -480,7 +579,7 @@ export function Scatter({
             </g>
           )}
         </svg>
-        {!lit.length && !marker && (
+        {!lit.length && !markers.length && (
           <div className="scatter-empty">
             {invalid
               ? '请修正筛选范围'
@@ -520,7 +619,9 @@ export function Scatter({
                 : !list.length
                   ? '没有匹配记录，试试放宽条件。'
                   : ''}
-            相近工况 {peers.length} 条 · 采样率和带宽均在设计值的 1/{bench.factor} 至 {bench.factor} 倍内。
+            {bench.group ? '基准 ' + designLetter(refIndex) + ' · ' : ''}相近工况 {peers.length} 条 ·
+            采样率和带宽均在设计值的 1/{bench.factor} 至 {bench.factor} 倍内。
+            {status.includes('图外') && '切至「总览」可看图外设计。'}
           </span>
           <span>
             {axis === 'sndr' ? '设计 SNDR 的输入频率可能与文献 HF 不同。' : '请核对文献测量条件和功耗范围。'}

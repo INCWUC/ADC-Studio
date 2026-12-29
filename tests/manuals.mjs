@@ -245,6 +245,13 @@ try {
   await visit(parent, '我的 ADC')
   assert.equal(await field('设计名称').inputValue(), '手填设计')
   await dismiss()
+  await go('pvt')
+  await page.locator('.pvt-figure svg').waitFor()
+  await click('送入性能地图')
+  await field('工况 1 功耗').fill('0.75')
+  await visit(parent, '工况对标')
+  assert.equal(await field('工况 1 功耗').inputValue(), '0.75')
+  await dismiss()
   await page.setViewportSize({ width: 667, height: 320 })
   await go('ns')
   for (const tab of ['环路响应', '逐拍回放', '参数对照']) {
@@ -266,7 +273,7 @@ try {
   assert.equal(await help.count(), 0)
   assert.ok(await page.evaluate(() => getComputedStyle(document.body).overflow !== 'hidden'))
   assert.deepEqual(await keys(), ['adc-appearance'])
-  assert.equal(pages.size, routes.length + 10 + 11)
+  assert.equal(pages.size, routes.length + 11 + 11)
   console.log(
     visits,
     'help dialogs,',

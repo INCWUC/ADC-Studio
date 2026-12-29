@@ -60,8 +60,8 @@ export const groups = [
         id: 'pvt',
         name: 'PVT 批量分析',
         icon: Files,
-        keywords: '批处理 corner 工艺角 电压 温度 蒙特卡洛 Monte Carlo 多文件 Excel',
-        sub: '统一分析多个仿真工况，比较频谱、门限与指标分布',
+        keywords: '批处理 corner 工艺角 电压 温度 蒙特卡洛 Monte Carlo 多文件 Excel 工况对标 性能地图',
+        sub: '批量分析仿真工况，比较频谱、门限和设计差异',
       },
       {
         id: 'paper',
@@ -207,8 +207,8 @@ export const groups = [
         name: '性能地图',
         icon: ChartScatter,
         keywords:
-          '性能 分布 散点图 pareto survey Murmann ADC 类型 筛选 采样速度 采样率 带宽 SS 单斜率 SAR Pipeline 流水线 ΣΔ ΔΣ SigmaDelta Flash 设计点 我的 ADC 工况 对标',
-        sub: '在 Murmann 图上筛选架构，标出自己的 ADC 并比较相近工况',
+          '性能 分布 散点图 pareto survey Murmann ADC 类型 筛选 采样速度 采样率 带宽 SS 单斜率 SAR Pipeline 流水线 ΣΔ ΔΣ SigmaDelta Flash 设计点 我的 ADC 工况 对标 多设计 设计对比 基准 PVT',
+        sub: '在 Murmann 图上筛选架构，对照自己的设计与相近工况',
       },
       {
         id: 'library',

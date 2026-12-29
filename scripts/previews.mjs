@@ -59,6 +59,15 @@ try {
         y = Math.max(0, Math.floor(r.y) - 28)
       clip = { x, y, width: Math.min(width - x * 2, width), height: Math.min(height - y * 2, height) }
     }
+    if (focus === '.design-compare') {
+      const r = await find(focus).boundingBox()
+      clip = {
+        x: Math.floor(r.x) - 12,
+        y: Math.floor(r.y) - 12,
+        width: Math.ceil(r.width) + 24,
+        height: Math.ceil(r.height) + 24,
+      }
+    }
     const path = (name === 'ADC-Studio-Preview' ? '' : 'previews/') + name + '.png'
     assert.ok(!shots.has(path))
     const png = await page.screenshot({
@@ -185,14 +194,33 @@ try {
   assert.equal(await find('.map-lit circle').count(), 4)
   await save('Map-SS')
   await page.reload()
-  await go('fft', 'dark', {width:1440,height:960})
+  await go('fft', 'dark', { width: 1440, height: 960 })
   await click('设计对标')
   await click('添加到地图')
   await find('.map-target').waitFor()
-  assert.equal(await find('.map-lit circle').count(),34)
-  assert.equal(await find('[data-bench=median] b').innerText(),'65.85 dB')
+  assert.equal(await find('.map-lit circle').count(), 34)
+  assert.equal(await find('[data-bench=median] b').innerText(), '65.85 dB')
   await save('Benchmark')
-  assert.equal(shots.size, 28)
+  await page.reload()
+  await go('pvt', 'light', { width: 1440, height: 1080 })
+  await find('.pvt-figure svg').waitFor()
+  const picks = find('.batch-table input[type=checkbox]')
+  await picks.nth(3).check()
+  await picks.nth(4).check()
+  await click('送入性能地图')
+  const samplePower = ['1', '0.8', '1.5', '1.1', '1.2']
+  for (const [i, mw] of samplePower.entries())
+    await page.getByLabel('工况 ' + (i + 1) + ' 功耗', { exact: true }).fill(mw)
+  await click('添加到地图')
+  await find('.design-compare').waitFor()
+  assert.equal(await find('.point-badge').count(), 5)
+  await save('PVT-Map')
+  await click('设为基准 B')
+  await theme('dark')
+  await page.setViewportSize({ width: 1366, height: 620 })
+  assert.match(await find('.point-row').first().innerText(), /\+11\.90 dB/)
+  await save('Designs', '.design-compare')
+  assert.equal(shots.size, 30)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

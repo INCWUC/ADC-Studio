@@ -5,6 +5,12 @@ import { Field, Modal, Select, Seg, prepareTool, useToolState } from './ui'
 import { rate, units, type Paper } from './survey'
 import {
   axisLabels,
+  appendDesigns,
+  designList,
+  designIndex,
+  editDesignPoint,
+  maxDesigns,
+  designLetter,
   designError,
   difference,
   distribution,
@@ -64,38 +70,50 @@ export function BenchmarkShortcut({ a, dirty }: { a: Analysis; dirty: boolean })
     </>
   )
 }
+export function openBenchmark(bench: Benchmark) {
+  prepareTool<Benchmark>(
+    'map-benchmark',
+    () => emptyBenchmark,
+    () => bench,
+  )
+  prepareTool(
+    'map-page',
+    () => 1,
+    () => 1,
+  )
+  prepareTool(
+    'map-sort',
+    () => 'year',
+    () => 'nearest',
+  )
+  prepareTool(
+    'map-y',
+    () => 'sndr',
+    () => 'sndr',
+  )
+  location.hash = 'map'
+}
 function SendToMap({ a, close }: { a: Analysis; close: () => void }) {
   const [bench] = useToolState('map-benchmark', emptyBenchmark)
+  const count = designList(bench).length
+  const send = (point: DesignPoint, append: boolean) => {
+    const next =
+      bench.design && !append
+        ? editDesignPoint(bench, designIndex(bench), point)
+        : appendDesigns(bench, [point], 0)
+    close()
+    openBenchmark({ ...next, view: 'zoom' })
+  }
   return (
     <DesignEditor
       a={a}
       current={null}
       replacing={bench.design?.name}
+      suggested={count ? '设计 ' + designLetter(count < maxDesigns ? count : designIndex(bench)) : undefined}
       close={close}
+      append={bench.design && count < maxDesigns ? (point) => send(point, true) : undefined}
       apply={(point) => {
-        if (!point) return
-        prepareTool<Benchmark>(
-          'map-benchmark',
-          () => emptyBenchmark,
-          (existing) => ({ ...existing, design: point, view: 'zoom' }),
-        )
-        prepareTool(
-          'map-page',
-          () => 1,
-          () => 1,
-        )
-        prepareTool(
-          'map-sort',
-          () => 'year',
-          () => 'nearest',
-        )
-        prepareTool(
-          'map-y',
-          () => 'sndr',
-          () => 'sndr',
-        )
-        close()
-        location.hash = 'map'
+        if (point) send(point, false)
       }}
     />
   )
@@ -106,14 +124,19 @@ export function DesignEditor({
   apply,
   close,
   replacing,
+  suggested,
+  append,
 }: {
   a: Analysis
   current: DesignPoint | null
   apply: (d: DesignPoint | null) => void
   close: () => void
   replacing?: string
+  suggested?: string
+  append?: (d: DesignPoint) => void
 }) {
   const spectrum = spectrumPoint(a)
+  if (suggested) spectrum.name = suggested
   const issue = designError(spectrum)
   const [draft, set] = useState(() =>
     editorState(current ?? (issue ? { ...spectrum, source: 'manual', fin: null } : spectrum)),
@@ -125,7 +148,7 @@ export function DesignEditor({
   const design = { ...point, name: draft.name.trim() }
   const error = designError(design)
   const values = error ? null : performanceOf(design)
-  const markManual = { ...point, source: 'manual' as const, fin: null }
+  const markManual: DesignPoint = { ...point, source: 'manual', fin: null, review: undefined }
   const measure = (key: Numeric) => {
     const spec = measures[key],
       box = draft[key]
@@ -177,12 +200,18 @@ export function DesignEditor({
         className="design-editor"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!error) apply(design)
+          if (!error) {
+            if (append) append(design)
+            else apply(design)
+          }
         }}
       >
         <div className="design-source">
           <div>
-            <strong>{sourceLabel[point.source]}</strong>
+            <strong>
+              {sourceLabel[point.source]}
+              {point.review ? ' · 需复核' : ''}
+            </strong>
             <span>
               {manual
                 ? '填写同一设计工作点的指标。'
@@ -203,7 +232,10 @@ export function DesignEditor({
         {issue && <p className="small-note">当前 FFT 无法读取。{issue} 可手动填写。</p>}
         {replacing && (
           <p className="small-note design-replace">
-            确认后会替换地图中的「{replacing}」，并保留架构和范围筛选。
+            当前基准为「{replacing}」。
+            {append
+              ? '可保留原设计并新增一个点，或只替换当前基准。'
+              : '已达 6 个设计点，可替换基准或回到地图移除一个点。'}
           </p>
         )}
         <Field label="设计名称">
@@ -270,8 +302,13 @@ export function DesignEditor({
           <button type="button" className="button" onClick={close}>
             取消
           </button>
+          {append && (
+            <button type="button" className="button" disabled={!!error} onClick={() => apply(design)}>
+              替换并查看
+            </button>
+          )}
           <button className="button primary" disabled={!!error} type="submit">
-            {replacing ? '替换并查看' : current ? '更新设计点' : '添加到地图'}
+            {append ? '保留并新增' : replacing ? '替换并查看' : current ? '更新设计点' : '添加到地图'}
           </button>
         </div>
       </form>
@@ -301,10 +338,12 @@ export function DesignSummary({
       <div className="design-name">
         <strong title={d.name}>
           <i aria-hidden="true" />
+          {bench.group ? '基准 ' + designLetter(designIndex(bench)) + ' · ' : ''}
           {d.name}
         </strong>
         <span>
-          {sourceLabel[d.source]} · {rate(d.fs)} · {hz(d.bw)}
+          {sourceLabel[d.source]}
+          {d.review ? ' · 需复核' : ''} · {rate(d.fs)} · {hz(d.bw)}
         </span>
       </div>
       <div className="design-stat" data-bench="mine">

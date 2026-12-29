@@ -7,6 +7,7 @@ import {
   ArrowRight,
   SlidersHorizontal,
   ChartNoAxesCombined,
+  ChartScatter,
   Download,
   FlaskConical,
 } from 'lucide-react'
@@ -26,6 +27,8 @@ import { type Trace, compose, vectorSVG, screenPalette, initialStyle } from './f
 import { startJob, useJob } from './jobs'
 import { workbook } from './workbook'
 import { Field, Panel, NumberBox, Select, useToolState, saveCSV, save } from './ui'
+import { pvtPoint, type DesignPoint } from './benchmark'
+import { PVTBenchmark } from './pvtBenchmark'
 type Batch = { files: File[]; example: boolean; rows: BatchRow[]; plan?: Plan }
 const metrics: Kpi[] = ['sndr', 'sfdr', 'enob']
 const units = { sndr: 'dB', sfdr: 'dBc', enob: 'bit' }
@@ -195,6 +198,7 @@ export function PVTPage({ a, add, publish, open, pending, consumed }: Props) {
   }))
   const [limits, limit] = useToolState<Limits>('pvt-limits', defaultsPVT)
   const [selected, choose] = useToolState<number[]>('pvt-traces', [])
+  const [points, stagePoints] = useState<DesignPoint[] | null>(null)
   const [kpi, pick] = useState<Kpi>('sndr'),
     [filter, show] = useState('all'),
     [order, sort] = useState('file')
@@ -546,6 +550,24 @@ export function PVTPage({ a, add, publish, open, pending, consumed }: Props) {
               <button className="plain" onClick={() => choose([])}>
                 清空叠加 ({selected.length}/6)
               </button>
+              <button
+                className="button sm primary pvt-to-map"
+                aria-haspopup="dialog"
+                disabled={
+                  busy ||
+                  !plan ||
+                  !selected.length ||
+                  selected.some(
+                    (i) => !rows[i]?.result || !Number.isFinite(rows[i].result?.sndr) || !!rows[i].error,
+                  )
+                }
+                onClick={() => {
+                  if (plan) stagePoints(selected.map((i) => pvtPoint(rows[i], plan, example)))
+                }}
+              >
+                <ChartScatter />
+                送入性能地图
+              </button>
             </div>
             {plan && (
               <p className="lab-note">
@@ -637,6 +659,7 @@ export function PVTPage({ a, add, publish, open, pending, consumed }: Props) {
           </div>
         </>
       )}
+      {points && <PVTBenchmark points={points} close={() => stagePoints(null)} />}
       <p className="lab-note">
         文件名示例
         TT_1.8V_27C_MC03.csv。未识别的工况字段留空。默认门限为示例值，请按设计目标设置。统计包含所有可计算的该项指标。点击文件名可在频谱页复核。
