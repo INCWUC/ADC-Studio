@@ -176,4 +176,14 @@ declare module '*/adc-view.mjs' {
       ideal: boolean,
     ) => void
   }): Node
+
+  type Focus = { title: string; bin: number }
+  type Multi = import('./tones').ToneResult
+  export function tonesPage(
+    a: Analysis,
+    name: string,
+    defaults: import('./tones').TonePlan,
+    example: () => void,
+    draw: (r: Multi | undefined, band: boolean, focus: Focus | undefined) => Child,
+  ): Node
 }
