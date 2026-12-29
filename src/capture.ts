@@ -1,4 +1,13 @@
-import { type Column, maxSamples } from './data'
+import {
+  acquire,
+  timeline,
+  previewWave,
+  previewEnvelope,
+  channelStats,
+  checkTimes,
+  countTransitions,
+} from '../_build/adc-kernel.mjs'
+import { type Column } from './data'
 import { type Dataset, type Format, formatTitle } from './cadence'
 import { pow2floor, type Source, type Params, valid, hz, num, short, clamp } from './dsp'
 
@@ -141,34 +150,8 @@ export function getChannel(c: Column, id: number): Channel {
   const v = c.v,
     n = v.length,
     scale = c.scale || 1
-  let min = Infinity,
-    max = -Infinity,
-    bad = 0,
-    duplicates = 0,
-    ordered = true
-  for (let i = 0; i < n; i++) {
-    const x = v[i]
-    if (!Number.isFinite(x)) {
-      bad++
-      continue
-    }
-    if (x < min) min = x
-    if (x > max) max = x
-    if (c.kind === 'time' && i) {
-      if (x === v[i - 1]) duplicates++
-      if (x < v[i - 1]) ordered = false
-    }
-  }
-  let fs: number | null = null
-  if (c.kind === 'time' && !bad && ordered && !duplicates && n > 1) {
-    const dt = (max - min) / (n - 1)
-    fs = 1 / (dt * scale)
-    for (let i = 1; i < n; i++)
-      if (Math.abs(v[i] - v[i - 1] - dt) > 0.005 * dt) {
-        fs = null
-        break
-      }
-  }
+  const { min, max, bad, duplicates, fs: rate } = channelStats(v, c.kind === 'time', scale)
+  const fs = rate || null
   return {
     id,
     name: c.name,
@@ -351,16 +334,6 @@ export function useIds(info: FileInfo, s: CaptureSettings) {
 export function axisId(info: FileInfo, s: CaptureSettings, id: number) {
   return s.time === -2 ? (info.channels[id]?.axis ?? -1) : s.time
 }
-function lower(x: Float64Array, v: number, after = false) {
-  let l = 0,
-    h = x.length
-  while (l < h) {
-    const m = l + Math.floor((h - l) / 2)
-    if (x[m] < v || (after && x[m] === v)) l = m + 1
-    else h = m
-  }
-  return l
-}
 type Signal = {
   id: number
   axisId: number
@@ -384,14 +357,8 @@ export function wave(data: Dataset, info: FileInfo, s: CaptureSettings, id: numb
   if (!n) throw Error(c.name + ' 没有采样值。')
   if (t && n !== t.length) throw Error(c.name + ' 与所选时间轴长度不一致，请选择对应的 X 列。')
   if (t) {
-    if (t.length < 2) throw Error(c.name + ' 的时间点不足。')
-    for (let i = 0; i < t.length; i++) {
-      if (!Number.isFinite(t[i])) throw Error(c.name + ' 的时间轴第 ' + (i + 1) + ' 行为空或无效。')
-      if (i && t[i] < t[i - 1])
-        throw Error(
-          c.name + ' 的时间轴在第 ' + (i + 1) + ' 行回跳，可能含有多个仿真工况，请按单条瞬态轨迹导出。',
-        )
-    }
+    const issue = checkTimes(t, c.name)
+    if (issue) throw Error(issue)
   }
   const digital = c.kind === 'logic' || c.kind === 'bus'
   let v = c.v
@@ -417,22 +384,6 @@ export function wave(data: Dataset, info: FileInfo, s: CaptureSettings, id: numb
     end: t ? t[n - 1] * k : (n - 1) / s.fs,
   }
 }
-function sampleFn(w: Signal, tolerance: number, track?: (gap: number) => void, begin?: number) {
-  const t = w.t!
-  let j = begin === undefined ? 0 : Math.max(0, lower(t, begin / w.scale) - 1)
-  return (time: number) => {
-    const x = time / w.scale,
-      tol = tolerance / w.scale
-    if (time < w.start - tolerance || time > w.end + tolerance)
-      throw Error(w.name + ' 的采样时刻超出有效时间范围。')
-    while (j + 1 < t.length && t[j + 1] <= x + tol) j++
-    if (j === t.length - 1 || Math.abs(x - t[j]) <= tol || w.hold) return w.v[j]
-    const d = t[j + 1] - t[j]
-    if (track) track(d * w.scale)
-    const f = (x - t[j]) / d
-    return w.v[j] + f * (w.v[j + 1] - w.v[j])
-  }
-}
 // Count transitions between delay settings even when a pulse returns to
 // the same code before the next sample. Never interpolate a packed word.
 export function transitionCounts(
@@ -446,163 +397,18 @@ export function transitionCounts(
 ) {
   const hits = new Uint32Array(n)
   for (const id of useIds(info, s)) {
-    const w = wave(data, info, s, id),
-      t = w.t!
-    let edge = 0
-    for (let i = 1; i < t.length; i++) {
-      const a = w.v[i - 1],
-        b = w.v[i]
-      if (a === b) continue
-      let cross = t[i]
-      if (s.mode === 'bits' && Number.isFinite(a + b)) {
-        if (a >= s.logic === b >= s.logic) continue
-        if (!w.hold) cross = t[i - 1] + ((t[i] - t[i - 1]) * (s.logic - a)) / (b - a)
-      }
-      const when = cross * w.scale
-      while (edge < times.length && times[edge] - s.phaseSec + start + (n - 1) * step < when - step * 1e-7)
-        edge++
-      if (edge === times.length) break
-      for (let j = edge; j < times.length; j++) {
-        const offset = (when - times[j] + s.phaseSec - start) / step
-        if (offset < -1e-7) break
-        const index = Math.ceil(offset - 1e-7)
-        if (index >= 0 && index < n) hits[index]++
-      }
-    }
+    const w = wave(data, info, s, id)
+    if (!w.t) throw Error('重采样需要每条波形的时间轴，请选择时间列。')
+    countTransitions(asTrace(w, info), s, times, start, step, hits)
   }
   return hits
 }
-function clockEdges(w: Signal, s: CaptureSettings, from: number, to: number, tol: number) {
-  const t = w.t!,
-    v = w.v,
-    level = s.threshold,
-    times: number[] = []
-  let count = 0
-  for (let j = 1; j < v.length; j++) {
-    const a = v[j - 1],
-      b = v[j]
-    if (!Number.isFinite(a) || !Number.isFinite(b)) {
-      if (t[j] * w.scale >= from - tol && t[j - 1] * w.scale <= to + tol && count)
-        throw Error(
-          '时钟 ' + w.name + ' 在 ' + timeLabel(t[j] * w.scale) + ' 处存在无效电平。请先截取连续的稳定区间。',
-        )
-      continue
-    }
-    if (s.falling ? !(a >= level && b < level) : !(a < level && b >= level)) continue
-    const edge = (w.hold ? t[j] : t[j - 1] + ((t[j] - t[j - 1]) * (level - a)) / (b - a)) * w.scale
-    const sample = edge + s.phaseSec
-    if (sample < from - tol || sample > to + tol) continue
-    if (count++ % s.stride !== 0) continue
-    if (Math.floor((count - 1) / s.stride) < s.skip) continue
-    times.push(sample)
-    if (times.length > maxSamples) throw Error('边沿过多，请限制时间范围或增大边沿间隔。')
-  }
-  if (!times.length) throw Error('没有检测到可用的时钟边沿。请检查时钟、方向、阈值与时间范围。')
-  return new Float64Array(times)
+const noTime = new Float64Array()
+function asTrace(w: Signal, info: FileInfo) {
+  const c = info.channels[w.id]
+  return { ...w, t: w.t ?? noTime, low: c.min, high: c.max }
 }
 
-function makePreviewTrace(w: Signal, begin: number, end: number) {
-  if (!w.t) return { time: [] as number[], value: [] as number[] }
-  const t = w.t
-  const lo = Math.max(0, lower(t, begin / w.scale) - 1),
-    stop = Math.min(t.length, lower(t, end / w.scale, true) + 1)
-  const time: number[] = [],
-    value: number[] = []
-  const stride = Math.max(1, Math.ceil((stop - lo) / 500))
-  const put = (i: number) => {
-    time.push(t[i] * w.scale)
-    value.push(w.v[i])
-  }
-  for (let i = lo; i < stop; i += stride) {
-    let mn = i,
-      mx = i
-    for (let j = i + 1; j < Math.min(i + stride, stop); j++) {
-      if (w.v[j] < w.v[mn]) mn = j
-      if (w.v[j] > w.v[mx]) mx = j
-    }
-    put(Math.min(mn, mx))
-    if (mn !== mx) put(Math.max(mn, mx))
-  }
-  return { time, value }
-}
-// Only the small interval shown on screen is reconstructed. Preserve the
-// independent transition times of P/N and of all bit lines, including crossings
-// between simulator breakpoints. The acquisition itself always uses the full data.
-function previewOutput(
-  waves: Signal[],
-  s: CaptureSettings,
-  left: number,
-  right: number,
-  points: InspectResult['points'],
-  tol: number,
-) {
-  const digital = s.mode !== 'volt' && s.mode !== 'diff'
-  const step = digital || waves.every((w) => w.hold)
-  if (waves.some((w) => !w.t)) return { time: [], value: [], step, approx: false }
-  const intervals = waves.map((w) => {
-    const t = w.t!
-    const lo = lower(t, left / w.scale),
-      hi = lower(t, right / w.scale, true)
-    return { lo, hi }
-  })
-  const count = intervals.reduce((n, p) => n + p.hi - p.lo, 0)
-  const approx = count > 2400
-  const ticks = [left, ...points.map((p) => p.t), right]
-  if (approx) {
-    // Preserve extrema of dense analog signals as well as every sample marker.
-    for (const w of waves) {
-      const envelope = makePreviewTrace(w, left, right)
-      for (const t of envelope.time) if (left < t && t < right) ticks.push(t)
-      if (ticks.length > 3200) break
-    }
-    for (let j = 1; j < 640; j++) ticks.push(left + ((right - left) * j) / 640)
-  } else {
-    waves.forEach((w, k) => {
-      const t = w.t!,
-        { lo, hi } = intervals[k]
-      for (let j = lo; j < hi; j++) ticks.push(t[j] * w.scale)
-      if (s.mode !== 'bits' || w.hold) return
-      for (let j = Math.max(lo, 1); j <= Math.min(hi, t.length - 1); j++) {
-        const a = w.v[j - 1],
-          b = w.v[j]
-        if (!Number.isFinite(a + b) || a >= s.logic === b >= s.logic) continue
-        const cross = (t[j - 1] + ((t[j] - t[j - 1]) * (s.logic - a)) / (b - a)) * w.scale
-        const after = cross + Math.max(tol * 2, (t[j] - t[j - 1]) * w.scale * 1e-8)
-        if (after > left && after < right) ticks.push(after)
-      }
-    })
-  }
-  ticks.sort((a, b) => a - b)
-  const read = waves.map((w) => sampleFn(w, tol, undefined, left))
-  const time: number[] = [],
-    value: number[] = []
-  const half = 2 ** (s.bits - 1)
-  for (const t of ticks) {
-    if (time.length && time[time.length - 1] === t) continue
-    let v = 0
-    for (let i = 0; i < read.length; i++) {
-      const y = read[i](t)
-      if (!Number.isFinite(y)) {
-        v = NaN
-        break
-      }
-      v = s.mode === 'bits' ? 2 * v + Number(y >= s.logic) : i === 0 ? y : v - y
-    }
-    if (digital && s.twos && s.mode !== 'signed' && v >= half) v -= 2 * half
-    if (step && value.length && value[value.length - 1] === v && t !== right) continue
-    time.push(t)
-    value.push(v)
-  }
-  return { time, value, step, approx }
-}
-function tooShort(count: number) {
-  if (count < 64)
-    throw Error(
-      '当前得到 ' + num(Math.max(0, count)) + ' 个样本，FFT 至少需要 64 点。请检查采样率、时钟及截取范围。',
-    )
-  if (count > maxSamples || !Number.isFinite(count))
-    throw Error('取样超过 2,097,152 点，请缩小时间范围或降低目标采样率。')
-}
 export function extract(
   data: Dataset,
   info: FileInfo,
@@ -652,39 +458,26 @@ export function extract(
     warnings.push('已忽略文件中的时间列，逐行使用手动采样率。')
   if (waves.some((w) => w.start !== first || w.end !== last))
     warnings.push('仅使用所选信号共同覆盖的时间段。')
-  let row0 = 0,
-    times: Float64Array,
-    fs = s.fs,
-    method = ''
-  if (s.sampling === 'rows') {
-    if (waves.some((w) => !!w.t !== !!main.t)) throw Error('部分信号缺少时间轴，请统一时间列。')
-    const x = main.t
-    row0 = (x ? lower(x, (from - tol) / main.scale) : Math.max(0, Math.ceil((from - tol) * s.fs))) + s.skip
-    const stop = x
-      ? lower(x, (to + tol) / main.scale, true)
-      : Math.min(main.v.length, Math.floor((to + tol) * s.fs) + 1)
-    const count = stop - row0
-    tooShort(count)
-    times = Float64Array.from({ length: count }, (_, j) => (x ? x[j + row0] * main.scale : (row0 + j) / s.fs))
-    for (const w of waves.slice(1)) {
-      if (w.v.length < stop) throw Error('列长度不一致。请用固定采样率或时钟边沿对齐波形。')
-      if (w.t && w.t !== x)
-        for (let i = 0; i < count; i++) {
-          if (Math.abs(w.t[i + row0] * w.scale - times[i]) > tol)
-            throw Error('所选信号的 X 列时间点不同。请改用固定采样率或时钟边沿对齐。')
-        }
-    }
-    method = x ? '按时间列逐行取样' : '按文件顺序逐行取样'
-  } else if (s.sampling === 'grid') {
-    const start = from + s.phaseSec + s.skip / s.fs
-    if (start < first - tol || s.phaseSec < 0) throw Error('固定取样的延时请填写非负值。')
-    const count = Math.floor((to - start + tol) * fs) + 1
-    tooShort(count)
-    times = Float64Array.from({ length: count }, (_, j) => start + j / fs)
-    method = '固定 ' + hz(fs, 6) + ' · 延时 ' + timeLabel(s.phaseSec)
-  } else {
-    times = clockEdges(clock!, s, from, to, tol)
-    tooShort(times.length)
+  const traces = waves.map((w) => asTrace(w, info))
+  const timing = timeline(
+    traces,
+    clock ? asTrace(clock, info) : traces[0],
+    s,
+    from,
+    to,
+    tol,
+    timeLabel,
+    num,
+    short,
+  )
+  const { times, fs, minPeriod, maxPeriod, worstEdge, deltaPct } = timing
+  const count = times.length,
+    t0 = times[0],
+    t1 = times[count - 1]
+  let method = ''
+  if (s.sampling === 'rows') method = main.t ? '按时间列逐行取样' : '按文件顺序逐行取样'
+  else if (s.sampling === 'grid') method = '固定 ' + hz(fs, 6) + ' · 延时 ' + timeLabel(s.phaseSec)
+  else {
     method =
       clock!.name +
       ' ' +
@@ -695,25 +488,6 @@ export function extract(
       timeLabel(s.phaseSec)
     if (s.stride !== 1) method += ' · 每 ' + s.stride + ' 个边沿'
   }
-  const count = times.length,
-    t0 = times[0],
-    t1 = times[count - 1]
-  if ((s.sampling === 'rows' && main.t) || clock) fs = (count - 1) / (t1 - t0)
-  if (!Number.isFinite(fs) || fs < 1e-3 || fs > 1e14)
-    throw Error('无法推算采样率，请核对时间单位与数据顺序。')
-  let minPeriod = Infinity,
-    maxPeriod = 0,
-    worstEdge = 1
-  for (let j = 1; j < count; j++) {
-    const dt = times[j] - times[j - 1]
-    if (!(dt > 0)) throw Error('存在重复或倒序的采样时刻。请改用固定采样率，或检查时钟阈值。')
-    minPeriod = Math.min(minPeriod, dt)
-    maxPeriod = Math.max(maxPeriod, dt)
-    if (Math.abs(dt * fs - 1) > Math.abs((times[worstEdge] - times[worstEdge - 1]) * fs - 1)) worstEdge = j
-  }
-  const deltaPct = 100 * Math.max(Math.abs(maxPeriod * fs - 1), Math.abs(1 - minPeriod * fs))
-  if (s.sampling === 'rows' && deltaPct > 0.5000001)
-    throw Error('检测到非等间隔时间点。请切换为「固定采样率」并填写 ADC 采样率，或按「时钟边沿」取样。')
   if (clock) {
     if (deltaPct > 20)
       throw Error(
@@ -736,79 +510,8 @@ export function extract(
     if (Math.abs(s.phaseSec) >= minPeriod / s.stride)
       warnings.push('延时超过一个原始边沿周期，样本可能来自另一转换周期。')
   }
-  const half = 2 ** (s.bits - 1)
-  const samples = new Float64Array(count)
-  let maximum = -Infinity,
-    minimum = Infinity,
-    dc = 0,
-    clip = 0,
-    maxGap = 0,
-    near = 0
-  let firstClip = -1,
-    firstNear = -1,
-    maxGapAt = -1,
-    reading = 0
-  const track = (d: number) => {
-    if (d > maxGap) {
-      maxGap = d
-      maxGapAt = reading
-    }
-  }
-  const getters = waves.map((w) =>
-    s.sampling === 'rows' ? (_time: number, j: number) => w.v[row0 + j] : sampleFn(w, tol, track, t0),
-  )
-  let firstRaw = 0
-  for (let j = 0; j < count; j++) {
-    reading = j
-    const t = times[j]
-    let raw = 0
-    for (let k = 0; k < waves.length; k++) {
-      const v = getters[k](t, j)
-      if (!Number.isFinite(v))
-        throw Error(
-          waves[k].name +
-            ' 在第 ' +
-            (j + 1) +
-            ' 个取样点（' +
-            timeLabel(t) +
-            '）含 X/Z、空值或非数值。请调整采样相位、截取时间或跳过启动区间。',
-        )
-      if (s.mode === 'bits') {
-        raw = raw * 2 + Number(v >= s.logic)
-        const c = info.channels[waves[k].id]
-        if (c.max > c.min && Math.abs(v - s.logic) < 0.05 * (c.max - c.min)) {
-          if (!near) firstNear = j
-          near++
-        }
-      } else raw += k === 0 ? v : -v
-    }
-    if (digital) {
-      const signed = s.mode === 'signed'
-      if (!Number.isInteger(raw) || raw < (signed ? -half : 0) || raw >= (signed ? half : 2 * half))
-        throw Error(
-          '第 ' +
-            (j + 1) +
-            ' 个码字为 ' +
-            short(raw, 6) +
-            '，超出 ' +
-            s.bits +
-            ' 位整数范围。请核对格式、位宽与编码。',
-        )
-      if (s.twos && !signed && raw >= half) raw -= half * 2
-      samples[j] = raw / half - (signed || s.twos ? 0 : 1)
-    } else samples[j] = (raw - s.offset) / s.normalizedBy
-    const v = samples[j]
-    if (!Number.isFinite(v) || Math.abs(v) > 1e10) throw Error('幅度超出范围，请核对满量程与信号单位。')
-    if (!j) firstRaw = raw
-    minimum = Math.min(minimum, v)
-    maximum = Math.max(maximum, v)
-    dc += v
-    if (Math.abs(v) > 1.00000001) {
-      if (!clip) firstClip = j
-      clip++
-    }
-  }
-  dc /= count
+  const { samples, minimum, maximum, dc, clip, maxGap, near, firstClip, firstNear, maxGapAt, firstRaw } =
+    acquire(traces, s, timing, tol, timeLabel, num, short)
   if (near) warnings.push(num(near) + ' 个位电平靠近判决阈值，请避开切换沿。')
   if (maxGap * fs > 1.05)
     warnings.push('个别插值区间超过采样周期，原始波形可能较稀疏。高精度测量优先使用 Spectre strobe 输出。')
@@ -882,29 +585,18 @@ export function extract(
     const start = clamp(Math.floor(position) || 0, 0, count - 13)
     const left = Math.max(first, times[start] - 0.6 / fs),
       right = Math.min(last, times[start + 12] + 0.65 / fs)
-    const analog = digital
-      ? []
-      : waves.map((w) =>
-          s.sampling === 'rows'
-            ? (_: number, j: number) => w.v[row0 + j]
-            : sampleFn(w, tol, undefined, times[start]),
-        )
-    const points = Array.from({ length: 13 }, (_, i) => {
-      const j = start + i,
-        t = times[j],
-        v = samples[j]
-      const raw = digital
-        ? (v + (s.twos || s.mode === 'signed' ? 0 : 1)) * half
-        : analog[0](t, j) - (analog[1]?.(t, j) ?? 0)
-      return { t, v, raw }
-    })
-    const rawTrace = previewOutput(waves, s, left, right, points, tol)
-    const clockTrace = clock ? makePreviewTrace(clock, left, right) : { time: [], value: [] }
-    const events: number[] = []
-    if (clock) {
-      for (let j = lower(times, left + s.phaseSec); j < times.length && times[j] <= right + s.phaseSec; j++)
-        events.push(times[j] - s.phaseSec)
-    }
+    const { points, events, ...rawTrace } = previewWave(
+      traces,
+      s,
+      !!clock,
+      timing,
+      samples,
+      start,
+      left,
+      right,
+      tol,
+    )
+    const clockTrace = clock ? previewEnvelope(asTrace(clock, info), left, right) : { time: [], value: [] }
     const trace = {
       ...rawTrace,
       left,

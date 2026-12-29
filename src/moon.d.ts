@@ -192,4 +192,88 @@ declare module '*/adc-kernel.mjs' {
   export function parseWave(text: string, format: string): WaveData
   export function timeUnit(s: string): number
   export function isTime(s: string): boolean
+
+  type SamplePlan = import('./capture').CaptureSettings
+  type Signal = {
+    name: string
+    t: Float64Array
+    v: Float64Array
+    scale: number
+    hold: boolean
+    low: number
+    high: number
+  }
+  type Formatters = [(t: number) => string, (n: number) => string, (v: number, d: number) => string]
+  type Timeline = {
+    times: Float64Array<ArrayBuffer>
+    row0: number
+    fs: number
+    minPeriod: number
+    maxPeriod: number
+    worstEdge: number
+    deltaPct: number
+  }
+  export function channelStats(
+    data: Float64Array,
+    time: boolean,
+    scale: number,
+  ): { min: number; max: number; fs: number; bad: number; duplicates: number }
+  export function lower(x: Float64Array, v: number, after?: boolean): number
+  export function checkTimes(t: Float64Array, name: string): string
+  export function countTransitions(
+    w: Signal,
+    p: SamplePlan,
+    times: Float64Array,
+    start: number,
+    step: number,
+    hits: Uint32Array,
+  ): void
+  export function timeline(
+    w: Signal[],
+    clock: Signal,
+    p: SamplePlan,
+    start: number,
+    end: number,
+    tol: number,
+    ...format: Formatters
+  ): Timeline
+  export function acquire(
+    w: Signal[],
+    p: SamplePlan,
+    t: Timeline,
+    tol: number,
+    ...format: Formatters
+  ): {
+    samples: Float64Array<ArrayBuffer>
+    firstRaw: number
+    minimum: number
+    maximum: number
+    dc: number
+    clip: number
+    maxGap: number
+    near: number
+    firstClip: number
+    firstNear: number
+    maxGapAt: number
+  }
+
+  export function previewWave(
+    w: Signal[],
+    p: SamplePlan,
+    clock: boolean,
+    timing: Timeline,
+    samples: Float64Array,
+    start: number,
+    left: number,
+    right: number,
+    tol: number,
+  ): {
+    points: import('./capture').InspectResult['points']
+    time: number[]
+    value: number[]
+    events: number[]
+    step: boolean
+    approx: boolean
+  }
+  export function previewEnvelope(w: Signal, begin: number, end: number): { time: number[]; value: number[] }
 }

@@ -144,5 +144,15 @@ for (const file of readdirSync('examples', { recursive: true }).filter((f) => /\
       same('parsed fields', c[k], right.cols[i][k])
   }
 }
+for (const { name } of now.examples) {
+  const text = readFileSync('examples/' + name, 'utf8')
+  function measure(api) {
+    const raw = api.parseWaveText(text, 'auto', name)
+    const info = api.describe(raw, api.defaults)
+    const capture = api.extract(raw, info, info.initial, api.defaults)
+    return { source: capture.source, preview: [0, 101, 880].map((i) => capture.previewAt(i)) }
+  }
+  same('Cadence records', measure(old), measure(now), 1e-13, 1e-13)
+}
 console.log('Reference commit:', baseline)
 console.table(results)
