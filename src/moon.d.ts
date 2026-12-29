@@ -118,9 +118,7 @@ declare module '*/adc-kernel.mjs' {
   export function halfband(n: number): Float64Array<ArrayBuffer> | undefined
   export function autoFactor(osr: number): number
   export function minimumInput(p: Plan): number
-  export function firResponse(
-    p: Plan,
-  ):
+  export function firResponse(p: Plan):
     | {
         b: Float64Array<ArrayBuffer>
         ripple: number
@@ -138,4 +136,37 @@ declare module '*/adc-kernel.mjs' {
     start: number,
     factor: number,
   ): Float64Array<ArrayBuffer> | undefined
+
+  type TonePlan = import('./tones').TonePlan
+  type Band = { lo: number; hi: number; w: number }
+  export function toneBounds(
+    df: number,
+    dc: number,
+    last: number,
+    half: number,
+    radius: number,
+    p: TonePlan,
+  ): Band
+  export function twoToneSamples(): Float64Array<ArrayBuffer>
+  export function measureTones(
+    power: Float64Array,
+    fs: number,
+    n: number,
+    window: string,
+    band: Band,
+    p: TonePlan,
+  ): Band & {
+    freq: number[]
+    products: (import('./tones').Product & { db: number; dbc: number })[]
+    weak: boolean
+    total: number
+    noise: number
+    spurBin: number
+    spur: number
+    sndr: number
+    sfdr: number
+    imd2: number
+    imd3: number
+    reference: number
+  }
 }

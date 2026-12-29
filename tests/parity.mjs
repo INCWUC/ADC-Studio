@@ -104,5 +104,19 @@ for (const factor of [2, 4, 8, 16, 32, 64, 128])
       same('FIR outputs', old.decimate(input, p), now.decimate(input, p), 1e-13, 1e-12)
       if (!cyclic) same('FIR response', old.firResponse(p), now.firResponse(p), 1e-9, 1e-12)
     }
+const dual = old.twoTone()
+same('dual demo', dual.samples, now.twoTone().samples)
+for (const win of old.winTypes)
+  for (const auto of [true, false]) {
+    const p = { ...dual.params, win }
+    const opts = { ...old.toneDefault, auto, frequencies: [1001000, 1123000] }
+    same(
+      'intermodulation',
+      old.measureTones(old.analyze(dual, p), opts),
+      now.measureTones(now.analyze(dual, p), opts),
+      1e-8,
+      1e-12,
+    )
+  }
 console.log('Reference commit:', baseline)
 console.table(results)

@@ -174,3 +174,42 @@ pub fn output_times(
 ) -> FixedArray[Double]? {
   out.times(fs, start, factor)
 }
+
+///|
+#export_name("twoToneSamples")
+pub fn two_tone_samples() -> FixedArray[Double] {
+  @dsp.two_tone()
+}
+
+///|
+#export_name("toneBounds")
+pub fn tone_bounds(
+  df : Double,
+  dc : Int32,
+  last : Int32,
+  half : Int32,
+  radius : Int32,
+  p : @dsp.TonePlan,
+) -> @dsp.Band {
+  @dsp.tone_bounds(df, dc, last, half, radius, p)
+}
+
+///|
+extern "js" fn invalid_tones(msg : String) -> @dsp.Multitone =
+  #| (message) => { throw new Error(message) }
+
+///|
+#export_name("measureTones")
+pub fn measure_tones(
+  power : FixedArray[Double],
+  fs : Double,
+  n : Int32,
+  window : String,
+  b : @dsp.Band,
+  p : @dsp.TonePlan,
+) -> @dsp.Multitone {
+  match @dsp.measure_tones(power, fs, n, window, b, p) {
+    Ok(result) => result
+    Err(e) => invalid_tones(e)
+  }
+}
