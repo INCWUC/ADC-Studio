@@ -566,4 +566,9 @@ declare module '*/adc-view.mjs' {
     load: (f: File, apply: (c: SarConfig) => void, warn: (s: string) => void) => void
   }): Node
   export function sarArray(a: Network, patch: (p: Partial<SarConfig>) => void, download: () => void): Node
+
+  type SarPatch = (p: Partial<SarConfig>) => void
+  export function sarTiming(a: Network, patch: SarPatch): Node
+  export function sarConversion(a: Network, patch: SarPatch, send: () => void): Node
+  export function sarRedundancy(a: Network, patch: SarPatch, compare: (a: Network) => number[]): Node
 }

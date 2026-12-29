@@ -1,8 +1,9 @@
+import { sarTiming } from '../_build/adc-view.mjs'
 import { parseWeights } from '../_build/adc-kernel.mjs'
 import { useState, useEffect, useRef } from 'react'
-import { Upload, FileCheck2, X, SlidersHorizontal } from 'lucide-react'
+import { Upload, FileCheck2, X } from 'lucide-react'
 import type { Source } from './dsp'
-import { Field, NumberBox, Panel, useToolState, type Notify, Toggle } from './ui'
+import { Field, NumberBox, useToolState, type Notify } from './ui'
 import { readWave, type Dataset } from './cadence'
 import { type Network, type SarConfig } from './sarCore'
 
@@ -35,19 +36,8 @@ export function box(
     </Field>
   )
 }
-export function timing({ a: { c, n }, patch }: Props) {
-  return (
-    <Panel title="比较与建立" icon={<SlidersHorizontal />} cls="lab-controls">
-      {box('建立时间', c.time, (time) => patch({ time }), 0.001, 1e5, 'ns')}
-      {box('时间常数 τ', c.tau, (tau) => patch({ tau }), 0, 1e4, 'ns')}
-      {box('比较器失调', c.offset, (offset) => patch({ offset }), -100, 100, 'LSB')}
-      <Toggle name="冗余区间居中" checked={c.centered} change={(centered) => patch({ centered })} />
-      <p className="lab-note">
-        τ 为零时按充分建立处理。居中会把比较门限上移标称重叠宽度的一半，需实际电路支持。
-      </p>
-      {n * c.time > 1000 / c.fs && <div className="hint warning">各拍建立时间之和已超过一个采样周期。</div>}
-    </Panel>
-  )
+export function timing({ a, patch }: Props) {
+  return sarTiming(a, patch)
 }
 export function useInputFile(key: string) {
   const [file, set] = useToolState<File | null>(key, null)

@@ -944,4 +944,5 @@ declare module '*/adc-kernel.mjs' {
   export function surveyPresets(key: import('./survey').Dimension): Bounds[]
   export function surveyBounds(b: Bounds): { low: number; high: number; error: string; active: boolean }
   export function convertRange(b: Bounds, unit: number): Bounds
+  export function compareSar(a: SarNetwork): number[]
 }
