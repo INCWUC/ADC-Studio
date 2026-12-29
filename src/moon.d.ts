@@ -630,4 +630,45 @@ declare module '*/adc-kernel.mjs' {
     sigma: number
     rms: number
   }
+
+  type PaperRecord = import('./survey').Paper
+  type Family = import('./survey').Family
+  type Point = import('./benchmark').DesignPoint
+  export function classify(arch: string, title: string): Family[]
+  export function matchesResearch(
+    p: PaperRecord,
+    filter: {
+      types: Family[]
+      all: boolean
+      venue: string
+      since: number
+      fsLow: number
+      fsHigh: number
+      bwLow: number
+      bwHigh: number
+    },
+  ): boolean
+  export function proximity(
+    fs: number,
+    bw: number,
+    rfs: number,
+    rbw: number,
+  ): { worst: number; other: number }
+  export function neighbors(papers: PaperRecord[], fs: number, bw: number, factor: number): number[]
+  export function distribution(values: number[], log: boolean): { count: number; median: number }
+  export function changeDesign(
+    points: Point[],
+    current: number,
+    action: string,
+    index: number,
+    items: Point[],
+  ): { points: Point[]; reference: number } | undefined
+  export function designIssue(
+    name: string,
+    fs: number,
+    bw: number,
+    sndr: number,
+    power: number,
+    known: boolean,
+  ): string
 }

@@ -310,5 +310,59 @@ for (const [loop] of old.architectures)
       )
     }
   }
+for (const [arch, title] of [
+  ['S-i-n-g-le Slope', ''],
+  ['SS', 'SAR NS'],
+  ['TI/SAR', 'N-oise Shaping'],
+  ['Pipelined', 'SAR internal NS---SAR'],
+  ['SAR', 'NS -\tSAR'],
+  ['SDSC', ''],
+  ['SS_1', ''],
+])
+  same('Family boundaries', old.classify(arch, title), now.classify(arch, title))
+same('Murmann classification and links', old.papers, now.papers)
+for (const axis of old.axes)
+  same('Survey statistics', old.distribution(old.papers, axis), now.distribution(now.papers, axis))
+for (const d of [
+  { fs: 1e6, bw: 1e4 },
+  { fs: 130e6, bw: 65e6 },
+  { fs: 5e9, bw: 2.1e9 },
+]) {
+  for (const k of [...old.factors, Infinity])
+    same(
+      'Survey neighbor order',
+      old.neighbors(old.papers, d, k).map((p) => p.index),
+      now.neighbors(now.papers, d, k).map((p) => p.index),
+    )
+}
+function compareDesigns(lib) {
+  const points = lib.papers
+    .filter((p) => p.sndr != null && p.bw <= p.fs / 2)
+    .slice(0, 6)
+    .map(({ fs, bw, sndr, power }, i) => ({
+      fs,
+      bw,
+      sndr,
+      power,
+      fin: null,
+      name: 'ADC ' + i,
+      source: 'manual',
+    }))
+  let bench = lib.appendDesigns(lib.emptyBenchmark, points.slice(0, 4), 2)
+  bench = lib.appendDesigns(bench, points.slice(4))
+  return points.flatMap((point, i) => {
+    const selected = lib.selectDesign(bench, i)
+    return points.map((_, j) => [
+      lib.designTable(lib.editDesignPoint(selected, j, point)),
+      lib.editDesignPoint(selected, j, null),
+    ])
+  })
+}
+same('6-point design state', compareDesigns(old), compareDesigns(now))
+for (const key of ['fs', 'bw', 'sndr', 'power'])
+  for (const v of ['1e6', undefined, 1e-40, -Infinity, NaN, 0, 1e18]) {
+    const d = { name: 'ADC', fs: 1e6, bw: 0.25e6, sndr: 60, power: null, [key]: v }
+    same('Design validation', old.designError(d), now.designError(d))
+  }
 console.log('Reference commit:', baseline)
 console.table(results)

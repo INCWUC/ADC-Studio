@@ -29,6 +29,7 @@ export async function reference() {
     'nsLoop',
     'scope',
     'benchmark',
+    'survey',
     'mapPlot',
     'figure',
     'diagnostics',

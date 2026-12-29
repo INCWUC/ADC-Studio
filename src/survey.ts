@@ -1,3 +1,4 @@
+import * as engine from '../_build/adc-kernel.mjs'
 import { hz } from './dsp'
 import data from '../data/survey.json'
 import { indexText, linkedArticles, publicationDOI } from './literature'
@@ -26,27 +27,8 @@ export const families = Object.keys(labels) as Family[]
 export const color = (family: Family) => labels[family][1]
 export const description = (family: Family) => labels[family][0]
 
-export function classify(arch: string, title: string) {
-  const tags: Family[] = []
-  // NS-SAR is the existing title-assisted candidate search. Don't infer a
-  // converter's other architectures from mentions of internal quantizers.
-  if (/SAR/i.test(arch + ' ' + title) && /noise[\s-]*shap|ns[\s-]*sar|sar[\s-]*ns/i.test(title))
-    tags.push('NS-SAR')
-  if (/single[\s-]*slope|\bSS\b/i.test(arch)) tags.push('SS')
-  if (/pipe/i.test(arch)) tags.push('Pipeline')
-  if (/\bSD(?:CT|SC|DT)\b/i.test(arch)) tags.push('ΣΔ')
-  if (/\bSAR\b/i.test(arch)) tags.push('SAR')
-  if (/flash/i.test(arch)) tags.push('Flash')
-  if (/\bVCO\b/i.test(arch)) tags.push('VCO')
-  if (/folding/i.test(arch)) tags.push('Folding')
-  if (/two-step/i.test(arch)) tags.push('Two-Step')
-  if (/time-based/i.test(arch)) tags.push('Time-based')
-  if (/incremental/i.test(arch)) tags.push('Incremental')
-  if (/subranging/i.test(arch)) tags.push('Subranging')
-  if (/algorithmic/i.test(arch)) tags.push('Algorithmic')
-  if (/\bTI\b/i.test(arch)) tags.push('TI')
-  if (!tags.length) tags.push('其他')
-  return tags
+export function classify(arch: string, title: string): Family[] {
+  return engine.classify(arch, title)
 }
 
 export const papers = data.map((p, index) => {

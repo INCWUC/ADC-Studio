@@ -1,3 +1,4 @@
+import * as engine from '../_build/adc-kernel.mjs'
 import { type Analysis, metric, short } from './dsp'
 import { adcFom } from './models'
 import { families, type Paper, type Bounds } from './survey'
@@ -58,31 +59,27 @@ export function designGroup(bench: Benchmark, points: DesignPoint[], index: numb
     ...(others.length ? { group: { index, others } } : {}),
   }
 }
+function change(bench: Benchmark, action: 'select' | 'edit' | 'add', index: number, items: DesignPoint[]) {
+  const group =
+    Number.isInteger(index) &&
+    engine.changeDesign(designList(bench), designIndex(bench), action, index, items)
+  if (!group) throw Error(action === 'edit' ? '设计点不存在' : '设计点数量或基准位置无效')
+  return group.points.length ? designGroup(bench, group.points, group.reference) : emptyBenchmark
+}
 export function selectDesign(bench: Benchmark, index: number) {
-  return designGroup(bench, designList(bench), index)
+  return change(bench, 'select', index, [])
 }
 export function editDesignPoint(bench: Benchmark, index: number, point: DesignPoint | null): Benchmark {
-  const points = designList(bench)
-  if (!Number.isInteger(index) || index < 0 || index >= points.length) throw Error('设计点不存在')
-  let ref = designIndex(bench)
-  if (point) points[index] = point
-  else {
-    points.splice(index, 1)
-    if (!points.length) return emptyBenchmark
-    if (index < ref || ref === points.length) ref--
-  }
-  return designGroup(bench, points, ref)
+  return change(bench, 'edit', index, point ? [point] : [])
 }
 export function appendDesigns(bench: Benchmark, added: DesignPoint[], focus: number | null = null) {
-  const current = designList(bench)
   if (
     !added.length ||
     added.some((d) => designError(d)) ||
     (focus !== null && (!Number.isInteger(focus) || focus < 0 || focus >= added.length))
   )
     throw Error('请检查设计点数据')
-  const index = focus === null ? designIndex(bench) : current.length + focus
-  return designGroup({ ...bench, view: bench.design ? bench.view : 'zoom' }, [...current, ...added], index)
+  return change(bench.design ? bench : { ...bench, view: 'zoom' }, 'add', focus ?? -1, added)
 }
 
 // PVT reuses the executed FFT plan for every valid row. The observed input
@@ -124,27 +121,16 @@ export function spectrumPoint(a: Analysis): DesignPoint {
   }
 }
 export function designError(d: DesignPoint) {
-  if (
-    typeof d.name !== 'string' ||
-    !d.name.trim() ||
-    d.name.length > 32 ||
-    /[\u0000-\u001f\u007f\ufffe\uffff]/.test(d.name)
+  // Project files are untyped. Reject numeric strings before entering the typed kernel.
+  const scalar = (n: unknown) => (typeof n === 'number' ? n : NaN)
+  return engine.designIssue(
+    typeof d.name === 'string' ? d.name : '',
+    scalar(d.fs),
+    scalar(d.bw),
+    scalar(d.sndr),
+    d.power === null ? 0 : scalar(d.power),
+    d.power !== null,
   )
-    return '请填写 1 到 32 个字符的设计名称。'
-  if (!Number.isFinite(d.fs) || d.fs <= 0) return '采样率需要大于零。'
-  if (!Number.isFinite(d.bw) || d.bw <= 0) return '信号带宽需要大于零。'
-  if (d.bw > (d.fs / 2) * (1 + 1e-12)) return '信号带宽不能超过采样率的一半。'
-  if (!Number.isFinite(d.sndr)) return '请填写有效的 SNDR。'
-  if (d.power !== null && (!Number.isFinite(d.power) || d.power <= 0)) return '功耗需要大于零，未知时可留空。'
-  // Bound the number of decades/ticks even for malformed project files.
-  if (
-    d.bw < 1e-9 ||
-    d.fs > 1e15 ||
-    Math.abs(d.sndr) > 1000 ||
-    (d.power !== null && (d.power < 1e-18 || d.power > 1e9))
-  )
-    return '数值超出绘图范围，请核对单位。'
-  return ''
 }
 export function performanceOf(d: DesignPoint): Performance {
   const { power, sndr, bw } = d
@@ -156,28 +142,20 @@ export function performanceOf(d: DesignPoint): Performance {
 // The larger of the two symmetric factors decides inclusion. Both dimensions
 // must satisfy the limit. Tie-break on the other factor, then the Survey row.
 export function proximity(p: OperatingPoint, d: OperatingPoint) {
-  const speed = Math.max(p.fs / d.fs, d.fs / p.fs)
-  const width = Math.max(p.bw / d.bw, d.bw / p.bw)
-  return { worst: Math.max(speed, width), other: Math.min(speed, width) }
+  return engine.proximity(p.fs, p.bw, d.fs, d.bw)
 }
 export function neighbors(rows: Paper[], d: DesignPoint, factor: number) {
-  return rows
-    .filter((p) => p.fs > 0 && p.bw > 0)
-    .map((p) => ({ p, ...proximity(p, d) }))
-    .filter((item) => item.worst <= factor * (1 + 1e-12))
-    .sort((a, b) => a.worst - b.worst || a.other - b.other || a.p.index - b.p.index)
-    .map((item) => item.p)
+  return engine.neighbors(rows, d.fs, d.bw, factor).map((i) => rows[i])
 }
 export function plottable(n: number | null, axis: Axis): n is number {
   return n !== null && Number.isFinite(n) && (!(axis === 'power' || axis === 'walden') || n > 0)
 }
 export function distribution(rows: Performance[], axis: Axis) {
-  const values = rows
-    .map((p) => p[axis])
-    .filter((v): v is number => plottable(v, axis))
-    .sort((a, b) => a - b)
-  const n = values.length
-  return { count: n, median: n ? (values[(n - 1) >> 1] + values[n >> 1]) / 2 : null }
+  const { count, median } = engine.distribution(
+    rows.map((row) => row[axis] ?? NaN),
+    axis === 'power' || axis === 'walden',
+  )
+  return { count, median: count ? median : null }
 }
 export const scaleValue = (v: number, axis: Axis) => (axis === 'power' ? v * 1e3 : v)
 export function concise(value: number) {

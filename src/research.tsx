@@ -1,3 +1,4 @@
+import * as engine from '../_build/adc-kernel.mjs'
 import { useState, useMemo } from 'react'
 import {
   ArrowRight,
@@ -299,15 +300,18 @@ function Collection({ id, selected, choose, notify, a }: Props) {
   const matching = useMemo(() => {
     const speed = interval(ranges.fs),
       bandwidth = interval(ranges.bw)
-    return records.filter(
-      (p) =>
-        p.year >= since &&
-        (venue === 'all' || p.venue === venue) &&
-        (!types.length ||
-          (all ? types.every((tag) => p.tags.includes(tag)) : types.some((tag) => p.tags.includes(tag)))) &&
-        speed.includes(p.fs) &&
-        bandwidth.includes(p.bw),
-    )
+    if (speed.error || bandwidth.error) return []
+    const filter = {
+      types,
+      all,
+      venue,
+      since,
+      fsLow: speed.low,
+      fsHigh: speed.high,
+      bwLow: bandwidth.low,
+      bwHigh: bandwidth.high,
+    }
+    return records.filter((p) => engine.matchesResearch(p, filter))
   }, [records, types, all, ranges, venue, since])
   const peers = useMemo(() => (design ? neighbors(matching, design, factor) : []), [matching, design, factor])
   const list = useMemo(() => {
