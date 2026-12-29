@@ -5,3 +5,4 @@ test-results/
 *.log
 /_build/
 /.mooncakes/
+pkg.generated.mbti

@@ -1,4 +1,9 @@
-import { dbp, amp, offsetCode } from '../_build/js/release/build/incwuc/adc_studio_browser/web/web.js'
+import {
+  dbp,
+  amp,
+  offsetCode,
+  planFft as transformFor,
+} from '../_build/js/release/build/incwuc/adc_studio_browser/web/web.js'
 export { dbp, amp, offsetCode }
 // Full scale is the peak value of a full-scale sine, normalized to 1.
 export type WindowName = 'Hann' | 'Blackman-Harris' | 'BH7' | 'Rectangular' | 'Hamming'
@@ -135,88 +140,8 @@ export function makeDemo(mode = 0): Source {
   }
 }
 
-// Bluestein's transform handles arbitrary record lengths on the original
-// frequency grid. Padding is internal to the convolution, not the measurement.
-function chirpPlan(n: number) {
-  const size = 2 ** Math.ceil(Math.log2(2 * n - 1))
-  const c = new Float64Array(n),
-    s = new Float64Array(n)
-  const br = new Float64Array(size),
-    bi = new Float64Array(size)
-  const ar = new Float64Array(size),
-    ai = new Float64Array(size)
-  for (let i = 0; i < n; i++) {
-    const phase = (Math.PI * ((i * i) % (2 * n))) / n
-    c[i] = br[i] = Math.cos(phase)
-    s[i] = bi[i] = Math.sin(phase)
-    if (i) {
-      br[size - i] = c[i]
-      bi[size - i] = s[i]
-    }
-  }
-  radix2(br, bi)
-  return (re: Float64Array, im: Float64Array) => {
-    for (let i = 0; i < n; i++) {
-      ar[i] = re[i] * c[i] + im[i] * s[i]
-      ai[i] = im[i] * c[i] - re[i] * s[i]
-    }
-    ar.fill(0, n)
-    ai.fill(0, n)
-    radix2(ar, ai)
-    for (let i = 0; i < size; i++) {
-      const u = ar[i] * br[i] - ai[i] * bi[i]
-      ai[i] = -(ar[i] * bi[i] + ai[i] * br[i])
-      ar[i] = u
-    }
-    radix2(ar, ai)
-    for (let i = 0; i < n; i++) {
-      re[i] = (ar[i] * c[i] - ai[i] * s[i]) / size
-      im[i] = (-ai[i] * c[i] - ar[i] * s[i]) / size
-    }
-  }
-}
-function transformFor(n: number) {
-  return n & (n - 1) ? chirpPlan(n) : radix2
-}
 export function fft(re: Float64Array, im: Float64Array) {
-  if (!re.length || re.length !== im.length) throw Error('FFT 数组长度不符')
-  transformFor(re.length)(re, im)
-}
-function radix2(re: Float64Array, im: Float64Array) {
-  const n = re.length
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j ^= bit
-    if (i < j) {
-      const a = re[j],
-        b = im[j]
-      re[j] = re[i]
-      im[j] = im[i]
-      re[i] = a
-      im[i] = b
-    }
-  }
-  for (let size = 2; size <= n; size *= 2) {
-    const ar = Math.cos(-tau / size),
-      ai = Math.sin(-tau / size),
-      h = size / 2
-    for (let i = 0; i < n; i += size) {
-      let wr = 1,
-        wi = 0
-      for (let j = i; j < i + h; j++) {
-        const tr = wr * re[j + h] - wi * im[j + h],
-          ti = wr * im[j + h] + wi * re[j + h]
-        re[j + h] = re[j] - tr
-        im[j + h] = im[j] - ti
-        re[j] += tr
-        im[j] += ti
-        const old = wr
-        wr = wr * ar - wi * ai
-        wi = old * ai + wi * ar
-      }
-    }
-  }
+  if (!transformFor(re.length)(re, im)) throw Error('FFT 数组长度不符')
 }
 function windowVal(win: WindowName, x: number) {
   const coeff = winCoeff[win]
