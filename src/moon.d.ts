@@ -693,4 +693,42 @@ declare module '*/adc-kernel.mjs' {
     labels: (Observation & MapMark)[]
     status: string[]
   }
+
+  export function timeLabel(x: number, digits: number): string
+  export function formatNumber(x: number, digits: number): string
+  export function shortDecimal(x: number, digits: number): string
+  export function formatCount(x: number): string
+  export function formatHz(x: number, digits: number): string
+  export function frameStats(
+    rows: import('./dsp').FrameResult[],
+    df: number,
+  ): {
+    freq: number
+    level: number
+    sndr: number
+    incomplete: number
+    worst: number | undefined
+    warnings: string[]
+  }
+  export function fftIssue(
+    d: {
+      fs: number
+      n: number
+      osr: number
+      nh: number
+      frames: number
+      radius: number
+      start: number
+      dcBins: number
+      manual: boolean
+      fin: number
+    },
+    length: number,
+  ): string
+
+  type Review = import('./dsp').Analysis
+  type Finding = import('./diagnostics').Finding
+  export function spectrumWarnings(a: Review, rateChanged: boolean, search: string, width: number): string[]
+  export function reviewTiming(c: import('./capture').CaptureRecord, clock: string, rate: number): Finding[]
+  export function reviewSpectrum(a: Review, n: number, window: string, bits: number): Finding[]
 }

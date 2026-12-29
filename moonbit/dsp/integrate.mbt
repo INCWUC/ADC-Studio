@@ -54,29 +54,23 @@ fn last_bin(p : SpectrumConfig) -> Int32 {
 
 ///|
 pub fn SpectrumConfig::valid(self : SpectrumConfig) -> Bool {
-  self.n >= 64 &&
-  self.n <= 1048576 &&
-  self.fs >= 0.001 &&
-  self.fs <= 1.0e14 &&
-  self.osr >= 1.0 &&
-  self.n.to_double() / (2.0 * self.osr) >= 12.0 &&
-  self.orders >= 2 &&
-  self.orders <= 12 &&
-  self.frames >= 1 &&
-  self.frames <= 128 &&
-  self.radius >= 0 &&
-  self.radius <= 64 &&
-  self.guard_bins >= 0 &&
-  self.guard_bins <= (self.n.to_double() / 2.0 / self.osr).floor().to_int() - 12 &&
-  window_coefficients(self.window).length() > 0 &&
-  (match self.search {
-    Manual(fin) =>
-      fin > 0.0 &&
-      fin < self.fs / 2.0 &&
-      (fin * self.n.to_double() / self.fs + 0.5).floor().to_int() >
-      self.guard_bins
-    _ => true
-  })
+  let draft : Draft = {
+    n: self.n.to_double(),
+    fs: self.fs,
+    osr: self.osr,
+    nh: self.orders.to_double(),
+    frames: self.frames.to_double(),
+    radius: self.radius.to_double(),
+    start: 0.0,
+    dcBins: self.guard_bins.to_double(),
+    manual: self.search is Manual(_),
+    fin: match self.search {
+      Manual(f) => f
+      _ => 0.0
+    },
+  }
+  draft.issue(134217728) is None &&
+  window_coefficients(self.window).length() > 0
 }
 
 ///|

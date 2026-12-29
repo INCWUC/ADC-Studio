@@ -2,6 +2,7 @@ import {
   acquire,
   timeline,
   previewWave,
+  timeLabel as showTime,
   previewEnvelope,
   channelStats,
   checkTimes,
@@ -141,11 +142,7 @@ export const timeScales: [number, string][] = [
   [1e-12, 'ps'],
   [1e-15, 'fs'],
 ]
-export function timeLabel(sec: number, digits = 5) {
-  if (sec === 0) return '0 s'
-  const [factor, unit] = timeScales.find(([k]) => Math.abs(sec) >= k * 0.999999999) ?? timeScales.at(-1)!
-  return short(sec / factor, digits) + ' ' + unit
-}
+export const timeLabel = (sec: number, digits = 5) => showTime(sec, digits)
 export function getChannel(c: Column, id: number): Channel {
   const v = c.v,
     n = v.length,

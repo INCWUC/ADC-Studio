@@ -11,6 +11,7 @@ function same(group, a, b, abs = 0, rel = 0) {
     relativeTolerance: rel,
     maxAbsoluteError: 0,
     values: 0,
+    otherValues: 0,
   })
   if (typeof a === 'number' && typeof b === 'number') {
     r.values++
@@ -25,7 +26,10 @@ function same(group, a, b, abs = 0, rel = 0) {
   } else if (a && typeof a === 'object') {
     assert.deepEqual(Object.keys(b).sort(), Object.keys(a).sort(), group + ' fields')
     for (const key of Object.keys(a)) same(group, a[key], b[key], abs, rel)
-  } else assert.deepEqual(b, a, group)
+  } else {
+    r.otherValues++
+    assert.deepEqual(b, a, group)
+  }
 }
 for (const bits of [1, 2, 8, 12, 16, 24, 32]) {
   for (const x of [-2, -1, -0.5, -1e-15, 0, 1e-15, 0.5, 1, 2])
@@ -69,6 +73,8 @@ for (const win of old.winTypes)
       }
       const prev = old.analyze(s, p),
         cur = now.analyze(s, p)
+      same('Diagnostic evidence', old.diagnose(prev), now.diagnose(cur))
+      same('Analysis warnings', old.issues(prev), now.issues(cur))
       for (const [k, expected] of Object.entries(prev)) {
         if (['source', 'x', 'p'].includes(k)) continue
         if (k === 'power') same('power bins', expected, cur[k], 1e-14, 1e-12)
@@ -388,5 +394,54 @@ for (const axis of old.axes)
         }
         same('Survey layout pixels', project(old), project(now), 1e-9, 1e-12)
       }
+for (const field of ['n', 'start', 'fs', 'frames', 'dcBins', 'osr', 'radius', 'nh', 'fin'])
+  for (const x of [NaN, -1, 0, 0.5, 1, 6, 64, 128, 1e6, Infinity]) {
+    const p = { ...old.defaults, search: 'manual', fin: 1e5, [field]: x }
+    const s = { samples: { length: 65536 } }
+    same('FFT draft validation', old.valid(s, p), now.valid(s, p))
+  }
+for (const v of [
+  -Infinity,
+  -1e9,
+  -0.00000001,
+  -0,
+  1e-14,
+  0.00099999999999,
+  1,
+  999.99999999999,
+  1e6,
+  1e12,
+  1.005,
+  NaN,
+])
+  for (const digits of [0, 1, 2, 6, 9])
+    for (const f of ['hz', 'metric', 'short', 'timeLabel', 'num'])
+      same('Displayed units', old[f](v, digits), now[f](v, digits))
+{
+  const p = { ...old.defaults, n: 2048, frames: 2 }
+  const s = {
+    params: p,
+    name: 'review',
+    bits: 12,
+    times: Float64Array.from({ length: 4096 }, (_, i) => i / 11e6),
+    capture: {
+      clock: 'EOC',
+      settings: { sampling: 'edge' },
+      near: 12,
+      deltaPct: 2,
+      minPeriod: 1e-7,
+      maxPeriod: 1.2e-7,
+      maxGap: 3e-7,
+      warnings: ['有波动', '复核'],
+    },
+    samples: Float64Array.from({ length: 4096 }, (_, i) =>
+      Math.max(-1, Math.min(1, (i > 2048 ? 0.8 : 1.15) * Math.sin((2 * Math.PI * 5 * i) / 2048))),
+    ),
+  }
+  const prev = old.analyze(s, p),
+    cur = now.analyze(s, p)
+  same('Timing evidence', old.diagnose(prev), now.diagnose(cur))
+  same('Timing warnings', old.issues(prev), now.issues(cur))
+}
 console.log('Reference commit:', baseline)
 console.table(results)

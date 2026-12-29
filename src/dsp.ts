@@ -9,6 +9,12 @@ import {
   peakOffset,
   noiseTrend as trend,
   analyzeSpectrum,
+  formatNumber,
+  shortDecimal,
+  formatCount,
+  formatHz,
+  frameStats as segmentStats,
+  fftIssue,
 } from '../_build/adc-kernel.mjs'
 export { dbp, amp, offsetCode, peakOffset }
 // Full scale is the peak value of a full-scale sine, normalized to 1.
@@ -73,26 +79,10 @@ export const clamp = (n: number, l: number, h: number) => Math.min(h, Math.max(l
 export const pow2floor = (n: number) => 2 ** Math.floor(Math.log2(n))
 export const tau = 2 * Math.PI
 export const normal = (seed = 3141592) => noiseSource(seed | 0)
-export function metric(x: number, d = 2) {
-  if (!Number.isFinite(x)) return '—'
-  const value = x.toFixed(d)
-  return value[0] === '-' && Number(value) === 0 ? value.slice(1) : value
-}
-export function short(x: number, d = 3) {
-  return Number.isFinite(x) ? String(+x.toFixed(d)) : '—'
-}
-export const num = (n: number) => n.toLocaleString('en-US')
-export function hz(f: number, d = 3) {
-  if (!Number.isFinite(f)) return '—'
-  const magnitude = Math.abs(f) * (1 + 1e-12)
-  return magnitude >= 1e9
-    ? short(f / 1e9, d) + ' GHz'
-    : magnitude >= 1e6
-      ? short(f / 1e6, d) + ' MHz'
-      : magnitude >= 1e3
-        ? short(f / 1e3, d) + ' kHz'
-        : short(f, d) + ' Hz'
-}
+export const metric = (x: number, d = 2) => formatNumber(x, d)
+export const short = (x: number, d = 3) => shortDecimal(x, d)
+export const num = formatCount
+export const hz = (f: number, d = 3) => formatHz(f, d)
 export function makeDemo(mode = 0): Source {
   const fs = mode === 1 ? 32e6 : 10e6
   let samples: Float64Array | undefined
@@ -112,23 +102,22 @@ export function fft(re: Float64Array, im: Float64Array) {
 }
 export function valid(s: Source, p: Params) {
   const { frames = 1, dcBins = 0, radius = widthFor(p.win) } = p
-  if (!Number.isInteger(frames) || frames < 1 || frames > 128) return '平均段数需在 1 到 128 之间'
-  if (!Number.isInteger(dcBins) || dcBins < 0 || dcBins > Math.floor(p.n / 2 / p.osr) - 12)
-    return '排除低频点后有效带宽不足，请减少直流保护点数或增大 FFT 点数'
-  if (!Number.isInteger(radius) || radius < 0 || radius > 64) return '谱线积分半宽需在 0 到 64 之间'
-  if (p.search === 'manual' && !(p.fin && p.fin > 0 && p.fin < p.fs / 2))
-    return '请输入 0 到 Fs/2 之间的基波频率'
-  if (p.search === 'manual' && Math.round((p.fin! * p.n) / p.fs) <= dcBins)
-    return '指定频率落在直流保护区，请增加点数或调整输入频率'
-  if (p.start + p.n * frames > s.samples.length && frames > 1)
-    return '该点数和平均段数需要 ' + num(p.n * frames) + ' 点，请减小点数或平均段数'
-  if (!(p.fs >= 1e-3 && p.fs <= 1e14)) return '采样频率必须在 0.001 Hz 至 100 THz 之间'
-  if (!Number.isInteger(p.start) || p.start < 0 || p.start + p.n > s.samples.length)
-    return '起始点之后的数据不足，请减少 FFT 点数或调整起始点'
-  if (!Number.isInteger(p.n) || p.n < 64 || p.n > 1048576) return 'FFT 点数必须是 64 至 1,048,576 的整数'
-  if (!(p.osr >= 1 && p.n / (2 * p.osr) >= 12)) return '所选带宽少于 12 个频点，请增加点数或降低 OSR'
-  if (!Number.isInteger(p.nh) || p.nh < 2 || p.nh > 12) return '谐波阶数需在 2 到 12 之间'
-  return ''
+  const input = (v: unknown) => (typeof v === 'number' ? v : NaN)
+  return fftIssue(
+    {
+      fs: input(p.fs),
+      n: input(p.n),
+      osr: input(p.osr),
+      start: input(p.start),
+      nh: input(p.nh),
+      frames: input(frames),
+      dcBins: input(dcBins),
+      radius: input(radius),
+      manual: p.search === 'manual',
+      fin: input(p.fin),
+    },
+    s.samples.length,
+  )
 }
 export type Tone = {
   order: number
@@ -158,20 +147,8 @@ export type FrameResult = {
   reason: string
 }
 export function frameStats(rows: FrameResult[], df: number) {
-  const good = rows.filter((v) => !v.reason && Number.isFinite(v.sndr))
-  const span = (key: 'level' | 'sndr' | 'freq') =>
-    good.length > 1 ? Math.max(...good.map((v) => v[key])) - Math.min(...good.map((v) => v[key])) : NaN
-  const freq = span('freq') / df,
-    level = span('level'),
-    sndr = span('sndr')
-  const incomplete = rows.length - good.length
-  const warnings: string[] = []
-  if (incomplete) warnings.push(incomplete + ' 段无法单独测量')
-  if (freq > 0.5) warnings.push('主峰相差 ' + short(freq, 3) + ' 个频点')
-  if (level > 1) warnings.push('基波电平极差 ' + metric(level) + ' dB')
-  if (sndr > 3) warnings.push('SNDR 极差 ' + metric(sndr) + ' dB')
-  const worst = good.reduce<FrameResult | undefined>((a, b) => (!a || a.sndr > b.sndr ? b : a), undefined)
-  return { incomplete, level, sndr, freq, worst: worst?.index, warnings }
+  const result = segmentStats(rows, df)
+  return { ...result, worst: result.worst ?? undefined }
 }
 export function analyze(s: Source, p: Params) {
   const msg = valid(s, p)
