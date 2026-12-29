@@ -595,4 +595,29 @@ declare module '*/adc-view.mjs' {
       measured: { time: number; vp: number; vn: number; decision: number }[]
     },
   ): Node
+
+  type Coef = import('./sarCore').Coeff
+  export function calibrationPage(io: {
+    a: Network
+    patch: SarPatch
+    output?: ReturnType<typeof import('./sarFit').evaluateCalibration>
+    problem: string
+    using_files: boolean
+    training: boolean
+    validation: boolean
+    training_input: Child
+    validation_input: Child
+    example: (test: boolean) => void
+    publish: (corrected: boolean) => void
+    verify: () => void
+    save: (v: Coef) => void
+    load: (f: File, apply: (v: Coef) => void, warn: (s: string) => void) => void
+  }): Node
+
+  type Dataset = import('./cadence').Dataset
+  export function waveFile(
+    file: File | undefined,
+    update: (file?: File) => void,
+    read: (file: File, done: (d: Dataset) => void, failed: (text: string) => void) => void,
+  ): { data: Dataset | undefined; picker: (title: string, changed?: () => void) => Node }
 }
