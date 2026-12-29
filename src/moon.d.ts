@@ -936,4 +936,9 @@ declare module '*/adc-kernel.mjs' {
   export function normalizedText(text: string): string
   export function searchIndex(text: string): string
   export function matcher(q: string): (text: string) => boolean
+
+  type Bounds = import('./survey').Bounds
+  export function surveyPresets(key: import('./survey').Dimension): Bounds[]
+  export function surveyBounds(b: Bounds): { low: number; high: number; error: string; active: boolean }
+  export function convertRange(b: Bounds, unit: number): Bounds
 }

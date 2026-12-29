@@ -681,5 +681,21 @@ for (const q of [
     now.papers.filter((p) => newer(p.text)).map((p) => p.index),
   )
 }
+for (const key of ['fs', 'bw']) {
+  same('Survey preset list', old.presets(key), now.presets(key))
+  for (const range of [
+    ...old.presets(key),
+    ...['.1', '0.00003', '1.5e-2', '0.3', '2', '-2', '0x10', '1e+', '1_2', '0', '1e99', '1e-28', ''].map(
+      (min) => ({ min, max: '1.00', unit: 2, custom: true }),
+    ),
+  ]) {
+    const { includes, ...a } = old.interval(range)
+    const { includes: check, ...b } = now.interval(range)
+    same('Survey range endpoints', a, b)
+    for (const x of [null, 1, 30, 1e4, 1e8]) same('Survey range checks', includes(x), check(x))
+    for (let unit = 0; unit < 4; unit++)
+      same('Converted range units', old.convertUnit(range, unit), now.convertUnit(range, unit))
+  }
+}
 console.log('Reference commit:', baseline)
 console.table(results)

@@ -1,15 +1,6 @@
-import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import {
-  ChartScatter,
-  Check,
-  ChevronDown,
-  Crosshair,
-  Download,
-  FileSpreadsheet,
-  Image,
-  PenLine,
-  Plus,
-} from 'lucide-react'
+import { rangeFilter, familyFilters } from '../_build/adc-view.mjs'
+import { memo, useEffect, useMemo, useState } from 'react'
+import { ChartScatter, Crosshair, Download, FileSpreadsheet, Image, PenLine, Plus } from 'lucide-react'
 import { clamp, hz } from './dsp'
 import { Pop, Seg, Select, useSize, useToolState, saveCSV, type Notify } from './ui'
 import { PointStrip } from './designCompare'
@@ -39,10 +30,7 @@ import {
   dimensions,
   quantity,
   rate,
-  units,
   interval,
-  presets,
-  convertUnit,
   type Bounds,
   type Dimension,
   type Family,
@@ -52,7 +40,7 @@ import {
 type Ranges = Record<Dimension, Bounds>
 
 function RangeFilter({
-  dimension: d,
+  dimension,
   value,
   change,
 }: {
@@ -60,75 +48,25 @@ function RangeFilter({
   value: Bounds
   change: (r: Bounds) => void
 }) {
-  const label = quantity[d]
-  const choices = presets(d)
-  const available = units(d)
-  const { low, high, error, active } = interval(value)
-  const selected = value.custom
-    ? -1
-    : choices.findIndex((r) => {
-        const other = interval(r)
-        return active === other.active && low === other.low && high === other.high
-      })
-  const limits = (r: Bounds, i: number): [number, string] => [
-    i,
-    i === 0
-      ? '不限'
-      : (!r.min ? '≤ ' + r.max : !r.max ? '≥ ' + r.min : r.min + '–' + r.max) + ' ' + available[r.unit],
-  ]
-  const field = (key: 'min' | 'max', name: string) => (
-    <input
-      inputMode="decimal"
-      placeholder={name}
-      aria-label={label + name}
-      value={value[key]}
-      aria-invalid={!!error}
-      aria-describedby={error ? 'error-' + d : undefined}
-      onChange={(e) => change({ ...value, custom: true, [key]: e.target.value })}
-    />
-  )
-  return (
-    <div role="group" className="survey-range" aria-label={label} data-custom={selected < 0}>
-      <b>{label}</b>
-      <Select
-        label={label + '范围'}
-        items={[...choices.map(limits), [-1, '自定义']]}
-        value={selected}
-        change={(i) => change(i < 0 ? { ...value, custom: true } : choices[i])}
-      />
-      <div className={'range-bounds' + (error ? ' invalid' : active ? ' active' : '')}>
-        {field('min', '下限')}
-        <span>–</span>
-        {field('max', '上限')}
-        <Select
-          label={label + '单位'}
-          items={available.map((label, i) => [i, label] as [number, string])}
-          value={value.unit}
-          change={(unit) => change(convertUnit(value, unit))}
-        />
-      </div>
-      {error && (
-        <span role="alert" id={'error-' + d}>
-          {label}
-          {error}
-        </span>
-      )}
-    </div>
+  return rangeFilter(dimension, value, !!value.custom, (range, custom) =>
+    change(custom ? { ...range, custom: true } : range),
   )
 }
 export function RangeFilters({ ranges, update }: { ranges: Ranges; update: (v: Ranges) => void }) {
   return (
     <div className="survey-ranges">
       {dimensions.map((d) => (
-        <RangeFilter key={d} dimension={d} value={ranges[d]} change={(v) => update({ ...ranges, [d]: v })} />
+        <RangeFilter
+          key={d}
+          dimension={d}
+          value={ranges[d]}
+          change={(value) => update({ ...ranges, [d]: value })}
+        />
       ))}
     </div>
   )
 }
-
-const common: Family[] = ['SS', 'SAR', 'NS-SAR', 'Pipeline', 'ΣΔ', 'Flash', 'VCO', 'TI', '其他']
-const extra = families.filter((tag) => !common.includes(tag))
-
+const familyOptions = families.map((name) => ({ name, description: description(name), ink: color(name) }))
 export function FamilyFilters({
   active,
   select,
@@ -140,52 +78,8 @@ export function FamilyFilters({
   all: boolean
   match: (v: boolean) => void
 }) {
-  const [more, expand] = useState(false)
-  const button = (tag: Family) => {
-    const on = active.includes(tag)
-    return (
-      <button
-        key={tag}
-        className={!more && !on && ['Flash', 'TI', 'VCO', '其他'].includes(tag) ? 'map-secondary' : undefined}
-        title={description(tag)}
-        aria-pressed={on}
-        style={{ '--family': color(tag) } as CSSProperties}
-        onClick={() => select(on ? active.filter((t) => t !== tag) : [...active, tag])}
-      >
-        {on ? <Check aria-hidden="true" /> : <i />}
-        {tag}
-      </button>
-    )
-  }
-  return (
-    <div className="map-keys" role="group" aria-label="按架构筛选">
-      <b>ADC 类型</b>
-      <button aria-pressed={!active.length} onClick={() => select([])}>
-        全部
-      </button>
-      {common.map(button)}
-      {extra.filter((tag) => more || active.includes(tag)).map(button)}
-      <button className="map-more" aria-expanded={more} onClick={() => expand(!more)}>
-        {more ? '收起' : '更多'}
-        <ChevronDown aria-hidden="true" />
-      </button>
-      {active.length > 1 ? (
-        <Select
-          label="类型匹配方式"
-          value={all ? 'all' : 'any'}
-          items={[
-            ['any', '任一类型'],
-            ['all', '同时满足'],
-          ]}
-          change={(v) => match(v === 'all')}
-        />
-      ) : (
-        <span>可多选</span>
-      )}
-    </div>
-  )
+  return familyFilters(familyOptions, active, select, all, match)
 }
-
 const DotLayer = memo(function DotLayer({
   dots,
   active,

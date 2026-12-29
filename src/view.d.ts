@@ -489,4 +489,20 @@ declare module '*/adc-view.mjs' {
     edit: () => void
     update: (view: import('./benchmark').Benchmark['view'], factor: number) => void
   }): Node
+
+  type Bounds = import('./survey').Bounds
+  type Family = import('./survey').Family
+  export function rangeFilter(
+    dimension: string,
+    b: Bounds,
+    custom: boolean,
+    change: (b: Bounds, custom: boolean) => void,
+  ): Node
+  export function familyFilters(
+    families: { name: Family; ink: string; description: string }[],
+    active: Family[],
+    select: (v: Family[]) => void,
+    all: boolean,
+    set: (v: boolean) => void,
+  ): Node
 }

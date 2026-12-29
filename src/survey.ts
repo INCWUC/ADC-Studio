@@ -55,48 +55,14 @@ export type Bounds = { min: string; max: string; unit: number; custom?: boolean 
 export const unrestricted: Bounds = { min: '', max: '', unit: 2 }
 export const emptyRanges = { fs: unrestricted, bw: unrestricted }
 
-export function presets(d: Dimension): Bounds[] {
-  const u = d === 'fs' ? 2 : 1
-  return [
-    unrestricted,
-    { min: '', max: '1', unit: u },
-    { min: '1', max: '10', unit: u },
-    { min: '10', max: '100', unit: u },
-    { min: '100', max: '1000', unit: u },
-    { min: '1', max: '10', unit: u + 1 },
-    { min: '10', max: '100', unit: u + 1 },
-    { min: '100', max: '', unit: u + 1 },
-  ]
+export const presets = engine.surveyPresets
+export function convertUnit(b: Bounds, unit: number) {
+  return { ...b, ...engine.convertRange(b, unit) }
 }
-
-// Use decimal units and inclusive endpoints. Remove roundoff introduced by
-// rescaling (e.g. 0.00003 MS/s must still include exactly 30 S/s).
-function scaled(text: string, exponent: number) {
-  if (!/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text.trim())) return NaN
-  return Number((Number(text) * 1000 ** exponent).toPrecision(15))
-}
-export function convertUnit(range: Bounds, unit: number) {
-  const convert = (s: string) => {
-    const n = scaled(s, range.unit - unit)
-    return Number.isFinite(n) ? String(n) : s
-  }
-  return { ...range, unit, min: convert(range.min), max: convert(range.max) }
-}
-export function interval({ min, max, unit }: Bounds) {
-  const low = min.trim() ? scaled(min, unit) : 0
-  const high = max.trim() ? scaled(max, unit) : Infinity
-  const error =
-    !Number.isFinite(low) || (max.trim() && !Number.isFinite(high))
-      ? '请输入非负数'
-      : low > high
-        ? '下限不能高于上限'
-        : ''
-  const active = !!(min.trim() || max.trim())
+export function interval(b: Bounds) {
+  const r = engine.surveyBounds(b)
   return {
-    low,
-    high,
-    error,
-    active,
-    includes: (v: number | null) => !active || (v !== null && !error && v >= low && v <= high),
+    ...r,
+    includes: (v: number | null) => !r.active || (v !== null && !r.error && v >= r.low && v <= r.high),
   }
 }
