@@ -1,8 +1,12 @@
-# ADC Studio · v0.12.4
+# ADC Studio · v0.13.0
 
-**[下载 v0.12.4 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.4/ADC-Studio-v0.12.4.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.4/ADC-Studio-v0.12.4.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.12.4/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.13.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.0/ADC-Studio-v0.13.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.0/ADC-Studio-v0.13.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.0/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 649 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 653 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.13.0 · 论文绘图工作台与高分辨率导出
+
+论文绘图的配置、曲线叠加、图例、预览和导出参数由 MoonBit 管理。矢量 PDF 与 SVG 复用同一份图形数据，PNG 由 MoonBit 计算物理尺寸和分辨率元数据，浏览器负责栅格化和文件保存。
 
 ## v0.12.4 · 性能图矢量导出与设计基准表
 

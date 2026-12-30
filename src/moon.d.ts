@@ -1022,4 +1022,14 @@ declare module '*/adc-kernel.mjs' {
     original: NonNullable<ReturnType<typeof transferSar>>
     fitted: NonNullable<ReturnType<typeof transferSar>>
   }
+
+  export function rasterSize(
+    width: number,
+    height: number,
+    dpi: number,
+  ): { width: number; height: number } | undefined
+  export function pngDensity(
+    bytes: Uint8Array,
+    dpi: number,
+  ): { header: Uint8Array<ArrayBuffer>; parts: { start: number; end: number }[] } | undefined
 }

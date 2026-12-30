@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { Download, Layers } from 'lucide-react'
 import { type Source, num, hz, capturedRate } from './dsp'
 import { Modal, bytes, baseName } from './ui'
@@ -7,7 +7,7 @@ import { recordLimit } from './project'
 // A selection retains only small tokens. Removing a record releases its
 // waveform, and a rename keeps the token without copying the buffers.
 const ids = new WeakMap<Source, symbol>()
-function token(s: Source) {
+export function token(s: Source) {
   if (!ids.has(s)) ids.set(s, Symbol())
   return ids.get(s)!
 }
@@ -26,11 +26,6 @@ export function renamed(s: Source, alias: string) {
   const next = { ...s, alias: alias || undefined }
   ids.set(next, token(s))
   return next
-}
-export function useCompared(options: Source[], initial?: Source) {
-  const [keys, choose] = useState(() => (initial ? [token(initial)] : []))
-  const live = useMemo(() => keys.flatMap((key) => options.filter((s) => token(s) === key)), [keys, options])
-  return [live, (items: Source[]) => choose(items.map(token))] as const
 }
 function usage(data: Source[]) {
   const files = new Set<File>(),

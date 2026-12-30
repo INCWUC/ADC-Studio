@@ -116,3 +116,19 @@ pub fn spectrum_figure(
     Err(msg) => invalid_preview_size(msg)
   }
 }
+
+///|
+#export_name("rasterSize")
+pub fn raster_size(
+  width : Double,
+  height : Double,
+  dpi : Int32,
+) -> @figure.RasterSize? {
+  @figure.raster_size(width, height, dpi)
+}
+
+///|
+#export_name("pngDensity")
+pub fn png_density(data : Bytes, dpi : Int32) -> @figure.PngDensity? {
+  @figure.png_density(data, dpi)
+}

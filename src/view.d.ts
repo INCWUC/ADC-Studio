@@ -734,4 +734,25 @@ declare module '*/adc-view.mjs' {
     editor: (b: Benchmark, i: number, update: UpdateBench, close: () => void) => Child
     modal: (title: string, usage: 'measurement' | 'citation', close: () => void, children: Child) => Child
   }): Node
+
+  export function paperPage(io: {
+    a: Analysis
+    source: Source
+    sources: Source[]
+    group: Trace[]
+    initialBatch: boolean
+    token: (s: Source) => symbol
+    initial: symbol[]
+    rate: (s: Source) => number
+    valid: (s: Source) => boolean
+    trace: (s: Source, label: string) => Trace
+    download: (
+      source: string,
+      ext: 'pdf' | 'svg' | 'png',
+      content: string,
+      width: number,
+      height: number,
+      dpi: number,
+    ) => void
+  }): Node
 }
