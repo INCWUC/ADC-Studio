@@ -8,6 +8,18 @@ import lzma from 'lzma'
 import { inflateBundle } from '../_build/adc-boot.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 const read = (p) => readFileSync(p, 'utf-8')
+// Avoid publishing an offline page whose embedded version differs from the
+// independently packaged library or the workspace import.
+const { version } = JSON.parse(read('package.json'))
+const lock = JSON.parse(read('package-lock.json'))
+assert.equal(lock.version, version)
+assert.equal(lock.packages[''].version, version)
+for (const module of ['moonbit', 'browser']) {
+  const manifest = read(module + '/moon.mod')
+  assert.equal(manifest.match(/^version\s*=\s*"([^"]+)"/m)?.[1], version, module + ' module version')
+}
+assert(read('browser/moon.mod').includes('"incwuc/adc_studio@' + version + '"'), 'browser library version')
+
 const licenses =
   'ADC Studio\n' +
   read('LICENSE') +

@@ -1,10 +1,13 @@
 {
   "name": "adc-studio",
-  "version": "0.17.10",
+  "version": "0.18.0",
   "license": "MIT",
   "description": "Local ADC analysis and design workbench",
   "scripts": {
     "stats": "node scripts/source-stats.mjs",
+    "dist": "node scripts/distribution.mjs",
+    "test:exports": "python tests/verify_exports.py && python tests/verify_v03.py && python tests/verify_v04.py && python tests/verify_v05.py && python tests/verify_v06.py && python tests/verify_v061.py",
+    "verify:full": "moon fmt --check && moon check --target js --deny-warn && npm run test:moon && npm run test:library && npm run verify && node tests/parity.mjs && npm run scenarios && node tests/view-parity.mjs && npm run test:exports && npm run test:large && npm run test:rebuild",
     "scenarios": "node tests/scenarios.mjs",
     "test:library": "node tests/library.mjs",
     "test:views": "npm run build && node tests/view-parity.mjs",
