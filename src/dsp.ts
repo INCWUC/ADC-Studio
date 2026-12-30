@@ -1,5 +1,7 @@
 import {
   dbp,
+  sampleTime as timeAtIndex,
+  capturedRate as recordRate,
   normal as noiseSource,
   demoValues,
   amp,
@@ -67,13 +69,12 @@ export const winCoeff = Object.fromEntries(winTypes.map((k) => [k, windowCoeffic
 export function widthFor(w: WindowName) {
   return w === 'Rectangular' ? 0 : winCoeff[w].length
 }
+const uniform = new Float64Array()
 export function sampleTime(s: Source, i: number, fs: number) {
-  return s.times?.[i] ?? i / fs
+  return timeAtIndex(s.times ?? uniform, i, fs)
 }
 export function capturedRate(s: Source) {
-  const t = s.times
-  if (t && t.length > 1 && t[t.length - 1] > t[0]) return (t.length - 1) / (t[t.length - 1] - t[0])
-  return s.params.fs
+  return recordRate(s.times ?? uniform, s.params.fs)
 }
 export const clamp = (n: number, l: number, h: number) => Math.min(h, Math.max(l, n))
 export const pow2floor = (n: number) => 2 ** Math.floor(Math.log2(n))

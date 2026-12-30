@@ -755,4 +755,32 @@ declare module '*/adc-view.mjs' {
       dpi: number,
     ) => void
   }): Node
+
+  type ExportData = {
+    a: Analysis
+    name: string
+    base: string
+    alias_name: string
+    capture?: Capture
+    signal: string
+    sampling: string
+    times: Float64Array
+    captured_rate: number
+    encoding: { bits: number; mode: string; twos: boolean; normalizedBy: number; offset: number }
+    version: string
+    notes: string[]
+    diagnostics: import('./diagnostics').Finding[]
+    metrics: Parameters<typeof metricCards>[1]
+    python: string
+    matlab: string
+    verilog: string
+    report: () => string
+  }
+  export function exportResult(io: ExportData, kind: import('./exports').Kind): void
+  export function exportPage(
+    io: ExportData,
+    window: string,
+    plot: (kind: 'paper' | 'svg' | 'png') => void,
+    notify: (text: string) => void,
+  ): Node
 }

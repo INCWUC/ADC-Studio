@@ -1,39 +1,25 @@
 import { version } from '../package.json'
-import {
-  Code2,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  FileImage,
-  FileChartColumn,
-  FileJson,
-  Braces,
-  SlidersHorizontal,
-  Layers,
-} from 'lucide-react'
+import { exportResult as dispatch, exportPage } from '../_build/adc-view.mjs'
+import python from './templates/plot_adc.py'
+import matlab from './templates/plot_adc.m'
+import verilog from './templates/adc_stimulus.va'
 import {
   type Analysis,
   hz,
   metric,
   metricInfo,
   num,
-  sampleTime,
-  offsetCode,
   toneStatus,
   resolvedTone,
   capturedRate,
-  winCoeff,
   windowNames,
   searchNames,
-  dbp,
 } from './dsp'
-import { baseName, saveCSV, save, numericCSV, type Notify } from './ui'
-import { toneRows, issues, captureFields } from './analyzer'
-import { saveFrames } from './frames'
+import { baseName, type Notify } from './ui'
+import { metricLabels, issues, captureFields } from './analyzer'
 import { diagnose } from './diagnostics'
-import { Spectrum, exportPlot } from './spectrum'
+import { exportPlot } from './spectrum'
 import { formatTitle } from './cadence'
-
 export type Kind =
   | 'frames'
   | 'data'
@@ -216,298 +202,47 @@ export function report(a: Analysis) {
       '<br>',
     )}</p>${!a.reason && Number.isFinite(a.slope) ? '<p>噪声谱斜率约 ' + metric(a.slope, 1) + ' dB/dec，拟合范围 ' + hz(a.slopeLo) + ' 至 ' + hz(a.slopeHi) + '。</p>' : ''}<small>满量程归一化峰值 1，分段去加权均值，基波按${searchNames[a.search]}确定。除 DC 外再排除 ${a.dcBins} 个低频点，谱线积分半宽 ±${a.radius} 个频点。带内噪声与失真按窗能量校正。THD 采用相对基波的 H2 至 H${p.nh} 可分离带内分量。ENOB 未作输入幅度补偿。此报告用于快速分析，需结合真实测试条件复核。</small></html>`
 }
-function py(a: Analysis) {
-  const { n, win, fs, osr } = a.p
-  return `# ADC Studio | python plot_adc.py your_samples.csv
-# Reproduce periodic window, weighted demeaning and linear power averaging.
-import sys
-import numpy as np
-import matplotlib.pyplot as plt
-N, fs, osr, frames = ${n}, ${fs}, ${osr}, ${a.frames}
-coeff = ${JSON.stringify(winCoeff[win])}
-samples = np.loadtxt(sys.argv[1], delimiter=',', skiprows=1, usecols=1)
-assert len(samples) == frames * N
-x = samples.reshape((frames, N))
-t = 2 * np.pi * np.arange(N) / N
-w = sum(c*np.cos(k*t) for k,c in enumerate(coeff))
-mu = (x @ w)[:,None] / w.sum()
-f = np.fft.rfftfreq(N, d=1/fs)
-power = np.mean(np.abs(np.fft.rfft(w*(x-mu), axis=1) / w.sum())**2, axis=0) * 4
-power[0] *= .5
-if N % 2 == 0:
-    power[-1] *= .5
-dbfs = 10*np.log10(np.maximum(power,1e-30))
-plt.plot(f, dbfs, lw=.6)
-plt.axvline(fs/2/osr, c='orange', ls='--', label='Bandwidth')
-plt.xlabel('Frequency (Hz)')
-plt.ylabel('Magnitude (dBFS)')
-plt.ylim(-160, 5)
-plt.grid(alpha=.25)
-plt.legend()
-plt.tight_layout()
-plt.show()
-`
-}
-function matlab(a: Analysis) {
-  const { n, win, fs, osr } = a.p
-  return `% ADC Studio | choose the exported *_samples.csv
-[file,folder] = uigetfile('*.csv');
-if isequal(file,0), return; end
-data = readmatrix(fullfile(folder,file),'NumHeaderLines',1);
-N = ${n}; fs = ${fs}; osr = ${osr}; frames = ${a.frames};
-coeff = ${JSON.stringify(winCoeff[win])};
-assert(size(data,1)==N*frames)
-x = reshape(data(:,2),N,frames);
-t = 2*pi*(0:N-1)'/N;
-w = cos(t*(0:numel(coeff)-1))*coeff(:);
-mu = (w'*x)/sum(w);
-X = fft(w.*(x-mu),[],1)/sum(w);
-p = 4*mean(abs(X(1:floor(N/2)+1,:)).^2,2);
-p(1) = p(1)/2;
-if mod(N,2)==0, p(end) = p(end)/2; end
-plot((0:floor(N/2))*fs/N,10*log10(max(p,1e-30)));
-xline(fs/(2*osr),'--');
-grid on; ylim([-160 5]);
-xlabel('Frequency (Hz)'); ylabel('Magnitude (dBFS)');
-`
-}
-export function exportResult(a: Analysis, kind: Kind) {
-  const base = baseName(a.source.name)
-  switch (kind) {
-    case 'data': {
-      const { bits, capture } = a.source
-      const setup = capture?.settings
-      const header =
-        'time_s,normalized' +
-        (bits ? ',offset_binary_code' : '') +
-        (setup ? (bits ? ',input_code' : ',input_value') : '')
-      return numericCSV(base + '_samples.csv', header, a.x.length, (i) => {
-        const v = a.x[i],
-          t = sampleTime(a.source, i + a.p.start, a.p.fs)
-        let line = t + ',' + v
-        if (bits) {
-          const half = 2 ** (bits - 1)
-          const offset = offsetCode(v, bits)
-          line += ',' + offset
-          if (setup) {
-            const signed = offset - half
-            const original =
-              setup.mode === 'signed' ? signed : setup.twos ? (signed + 2 * half) % (2 * half) : offset
-            line += ',' + original
-          }
-        } else if (setup) line += ',' + (v * setup.normalizedBy + setup.offset)
-        return line
-      })
-    }
-    case 'fft': {
-      return numericCSV(
-        base + '_spectrum.csv',
-        'frequency_Hz,amplitude_dBFS,power_relative_FS,PSD_dBFS_per_Hz',
-        a.spectrum.length,
-        (i) => i * a.df + ',' + a.spectrum[i] + ',' + a.power[i] + ',' + dbp(a.power[i] / a.df),
-      )
-    }
-    case 'tones':
-      return saveCSV(base + '_harmonics.csv', toneRows(a))
-    case 'stats':
-      return saveCSV(base + '_metrics.csv', [
-        ['metric', 'value', 'unit'],
-        ...metricInfo.map(([k, name, u]) => [name, Number.isFinite(a[k]) ? a[k] : 'NA', u]),
-        ['Sample rate', a.p.fs, 'Hz'],
-        ['Captured rate', capturedRate(a.source), 'Hz'],
-        [
-          'Status',
-          a.reason ||
-            (!Number.isFinite(a.sndr)
-              ? 'SNDR 不可用'
-              : a.stability.warnings.length || a.clip
-                ? '需复核'
-                : 'OK'),
-          '',
-        ],
-        ['Notes', issues(a).join(' / '), ''],
-        ['Version', version, ''],
-        ['Alias', a.source.alias, ''],
-        ['Frequency', Number.isFinite(a.signalHz) ? a.signalHz : 'NA', 'Hz'],
-        ['N', a.p.n, ''],
-        ['OSR', a.p.osr, ''],
-        ['Frames', a.frames, ''],
-        ['Bandwidth', a.p.fs / (2 * a.p.osr), 'Hz'],
-        ['Search', a.search, ''],
-        ['DC guard', a.dcBins, 'bins'],
-        ['Integration radius', a.radius, 'bins'],
-        ['Noise', Number.isFinite(a.noiseDb) ? a.noiseDb : 'NA', 'dBFS'],
-        ['Density', Number.isFinite(a.density) ? a.density : 'NA', 'dBFS/Hz'],
-        ['First timestamp', sampleTime(a.source, a.p.start, a.p.fs), 's'],
-        ['Last timestamp', sampleTime(a.source, a.p.start + a.x.length - 1, a.p.fs), 's'],
-        ['Signal', a.source.capture?.signal ?? '', ''],
-        ['Method', a.source.capture?.method ?? '', ''],
-        ['Window', a.p.win, ''],
-        ['Noise slope', Number.isFinite(a.slope) ? a.slope : 'NA', 'dB/dec'],
-        ['Max harmonic', a.p.nh, ''],
-        ['Start', a.p.start, 'samples'],
-        ['Source', a.source.name, ''],
-      ])
-    case 'params':
-      return save(
-        base + '_settings.json',
-        JSON.stringify(
-          {
-            version,
-            source: a.source.name,
-            alias: a.source.alias,
-            capture: a.source.capture,
-            params: a.p,
-            capturedRateHz: capturedRate(a.source),
-            frames: a.frames,
-            segments: a.segments.length ? a.segments : undefined,
-            stability: a.segments.length ? a.stability : undefined,
-            signalHz: a.signalHz,
-            windowCoefficients: winCoeff[a.p.win],
-            notes: issues(a),
-            diagnostics: diagnose(a),
-          },
-          null,
-          2,
-        ),
-        'application/json',
-      )
-    case 'frames':
-      return saveFrames(a)
-    case 'report':
-      return save(base + '_report.html', report(a), 'text/html;charset=utf-8')
-    case 'python':
-      return save('plot_adc.py', py(a))
-    case 'matlab':
-      return save('plot_adc.m', matlab(a))
-    case 'verilog':
-      return save(
-        'adc_stimulus.va',
-        `// ADC Studio: fundamental stimulus only, not a reconstruction of the ADC.
-\`include "disciplines.vams"
-\`include "constants.vams"
-module adc_stimulus(out);
-  output out;
-  electrical out;
-  parameter real f_in = ${a.tones[0].freq.toExponential(12)};
-  parameter real vpeak = ${Math.pow(10, a.tones[0].db / 20).toExponential(12)};
-  parameter real vcm = 0.0;
-  analog begin
-    V(out) <+ vcm + vpeak*sin(2.0*\`M_PI*f_in*$abstime);
-    $bound_step(1.0/(64.0*f_in));
-  end
-endmodule
-`,
-      )
+
+const uniform = new Float64Array()
+function exportData(a: Analysis) {
+  const s = a.source
+  const c = s.capture,
+    config = c?.settings
+  return {
+    a,
+    base: baseName(s.name),
+    name: s.name,
+    alias_name: s.alias ?? '',
+    capture: c,
+    signal: c?.signal ?? '',
+    sampling: c?.method ?? '',
+    encoding: {
+      bits: s.bits ?? 0,
+      mode: config?.mode ?? '',
+      twos: !!config?.twos,
+      normalizedBy: config?.normalizedBy ?? 1,
+      offset: config?.offset ?? 0,
+    },
+    times: s.times ?? uniform,
+    captured_rate: capturedRate(s),
+    version,
+    notes: issues(a),
+    diagnostics: diagnose(a),
+    metrics: metricLabels,
+    python,
+    matlab,
+    verilog,
+    report: () => report(a),
   }
 }
-
-function SamplePreview({ a }: { a: Analysis }) {
-  // Keep this overview independent of the FFT length and of the plot's zoom.
-  const samples = a.x.subarray(0, 64)
-  const peak = Math.max(1e-12, ...samples.map(Math.abs))
-  const path = Array.from(
-    samples,
-    (sample, i) => (i ? 'L' : 'M') + i * 4 + ' ' + (23 - (19 * sample) / peak).toFixed(2),
-  ).join('')
-  return (
-    <svg
-      className="sample-preview"
-      viewBox="0 0 252 46"
-      role="img"
-      aria-label={'前 ' + samples.length + ' 个采样点的相对幅度'}
-    >
-      <path d="M0 23H252" stroke="currentColor" opacity=".38" strokeDasharray="3 4" />
-      <path
-        d={path}
-        stroke="currentColor"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        strokeWidth="2"
-        fill="none"
-      />
-    </svg>
-  )
+export function exportResult(a: Analysis, kind: Kind) {
+  dispatch(exportData(a), kind)
 }
-
 export function ExportPage({ a, notify }: { a: Analysis; notify: Notify }) {
-  const items = [
-    ['report', '分析报告', 'HTML · 可打印为 PDF', FileChartColumn],
-    ['data', '当前采样段', 'CSV · 时间与归一化幅值', FileSpreadsheet],
-    ['stats', '动态指标', 'CSV · 指标与配置', FileSpreadsheet],
-    ['tones', '谐波详情', 'CSV · 谐波、幅值与频率', FileSpreadsheet],
-    ['fft', '频谱数据', 'CSV · 全部 FFT 频点', FileSpreadsheet],
-    ['params', '分析设置', 'JSON · 参数与诊断', FileJson],
-    ['png', '深色频谱图', 'PNG · 当前视图 3×', FileImage],
-    ['paper', '白底频谱图', 'SVG · 论文用矢量图', FileImage],
-    ['svg', '深色频谱图', 'SVG · 可编辑矢量图', FileImage],
-    ['python', 'Python', '读取采样段 CSV 绘图', Code2],
-    ['matlab', 'MATLAB', '读取采样段 CSV 绘图', Code2],
-    ['verilog', 'Verilog-A', '归一化基波正弦激励模板', Braces],
-  ] as const
-  return (
-    <div className="stack">
-      <div className="card export-source">
-        <FileText />
-        <div className="export-name">
-          <b>{a.source.alias || a.source.name}</b>
-          <span>
-            {hz(a.p.fs)}　·　{num(a.p.n)} 点 × {a.frames} 段　·　{windowNames[a.p.win]}
-          </span>
-        </div>
-        <SamplePreview a={a} />
-        <div className="lab-actions">
-          {a.frames > 1 && (
-            <button
-              className="button sm export-item"
-              title="CSV · 各段时间与动态表现"
-              onClick={() => {
-                exportResult(a, 'frames')
-                notify('已生成 分段检查')
-              }}
-            >
-              <Layers />
-              分段检查 · CSV
-              <Download />
-            </button>
-          )}
-          <a className="button sm" href="#fft">
-            <SlidersHorizontal />
-            调整设置
-          </a>
-        </div>
-      </div>
-      <div className="exports">
-        {items.map(([kind, title, sub, Icon]) => (
-          <button
-            key={kind}
-            className="card export-item"
-            data-format={sub.includes(' · ') ? sub.split(' · ')[0] : 'code'}
-            disabled={kind === 'verilog' && !!a.reason}
-            title={kind === 'verilog' && a.reason ? a.reason : undefined}
-            onClick={() => {
-              if (kind === 'png' || kind === 'svg' || kind === 'paper') {
-                exportPlot('export', a, kind, notify)
-                return
-              }
-              exportResult(a, kind)
-              notify('已生成 ' + title)
-            }}
-          >
-            <Icon />
-            <div>
-              <h4>{title}</h4>
-              <p>{sub}</p>
-            </div>
-            <Download />
-          </button>
-        ))}
-      </div>
-      <p className="small-note">
-        在下方图中缩放后可导出局部频谱。Python 和 MATLAB
-        绘图脚本需配合同一分析设置下的「当前采样段」文件。Verilog-A 仅生成单音测试激励，不含 ADC 电路模型。
-      </p>
-      <Spectrum a={a} markers={true} floor={false} band={false} notify={notify} id="export" />
-    </div>
+  return exportPage(
+    exportData(a),
+    windowNames[a.p.win],
+    (kind) => exportPlot('export', a, kind, notify),
+    notify,
   )
 }

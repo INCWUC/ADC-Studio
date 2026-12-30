@@ -1032,4 +1032,7 @@ declare module '*/adc-kernel.mjs' {
     bytes: Uint8Array,
     dpi: number,
   ): { header: Uint8Array<ArrayBuffer>; parts: { start: number; end: number }[] } | undefined
+
+  export function sampleTime(times: Float64Array, i: number, fs: number): number
+  export function capturedRate(times: Float64Array, fs: number): number
 }

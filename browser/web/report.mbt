@@ -44,3 +44,19 @@ pub fn csv_chunks(
 ) -> FixedArray[String] {
   @report.numeric_csv(header, n, line)
 }
+
+///|
+#export_name("sampleTime")
+pub fn absolute_time(
+  times : FixedArray[Double],
+  index : Int32,
+  fs : Double,
+) -> Double {
+  @report.sample_time(times, index, fs)
+}
+
+///|
+#export_name("capturedRate")
+pub fn captured_rate(times : FixedArray[Double], fs : Double) -> Double {
+  @report.captured_rate(times, fs)
+}

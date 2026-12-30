@@ -662,6 +662,37 @@ async function exercise(url) {
     await p.setViewportSize({ width: 375, height: 790 })
     await button('复位').click()
     await waveState('scope-mobile')
+    await p.setViewportSize({ width: 1440, height: 920 })
+    await go('export')
+    await snapshot('export-page')
+    const nameOfVersion = url === index ? JSON.parse(readFileSync('package.json', 'utf8')).version : '0.8.0'
+    for (const title of [
+      '当前采样段',
+      '动态指标',
+      '谐波详情',
+      '频谱数据',
+      '分析设置',
+      'Python',
+      'MATLAB',
+      'Verilog-A',
+    ]) {
+      const control = p.locator('.export-item').filter({ hasText: title })
+      const [file] = await Promise.all([p.waitForEvent('download'), control.click()])
+      let content = readFileSync(await file.path(), 'utf8')
+      if (title === '动态指标') {
+        const version = '"Version","' + nameOfVersion + '",""'
+        assert(content.includes(version))
+        content = content.replace(version, '<version>')
+      }
+      if (title === '分析设置') {
+        const doc = JSON.parse(content)
+        assert.equal(doc.version, nameOfVersion)
+        delete doc.version
+        content = doc
+      }
+      pages['export-' + title] = { filename: file.suggestedFilename(), content }
+      await file.delete()
+    }
     return pages
   } finally {
     await p.context().close()

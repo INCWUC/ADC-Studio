@@ -1,8 +1,12 @@
-# ADC Studio · v0.13.0
+# ADC Studio · v0.13.1
 
-**[下载 v0.13.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.0/ADC-Studio-v0.13.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.0/ADC-Studio-v0.13.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.0/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.13.1 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.1/ADC-Studio-v0.13.1.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.1/ADC-Studio-v0.13.1.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.1/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 653 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 654 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.13.1 · 导出中心与码流还原
+
+采样时间、偏移二进制码、补码和有符号整数还原，以及频谱、PSD、指标、设置和分段数据导出由 MoonBit 驱动。保留 Python、MATLAB、Verilog-A 模板源码，构建时嵌入单文件，运行时按当前设置生成。
 
 ## v0.13.0 · 论文绘图工作台与高分辨率导出
 

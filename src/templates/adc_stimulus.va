@@ -1,0 +1,14 @@
+// ADC Studio: fundamental stimulus only, not a reconstruction of the ADC.
+`include "disciplines.vams"
+`include "constants.vams"
+module adc_stimulus(out);
+  output out;
+  electrical out;
+  parameter real f_in = ADC_STUDIO_FREQ;
+  parameter real vpeak = ADC_STUDIO_AMPLITUDE;
+  parameter real vcm = 0.0;
+  analog begin
+    V(out) <+ vcm + vpeak*sin(2.0*`M_PI*f_in*$abstime);
+    $bound_step(1.0/(64.0*f_in));
+  end
+endmodule

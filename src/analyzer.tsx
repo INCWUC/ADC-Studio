@@ -21,7 +21,7 @@ import { basicIssues, issues, diagnose } from './diagnostics'
 import { samplingNames, modeNames } from './capture'
 import { formatTitle } from './cadence'
 import { baseName, type Notify } from './ui'
-const metricLabels = metricInfo.map(([id, label, unit, help]) => ({ id, label, unit, help }))
+export const metricLabels = metricInfo.map(([id, label, unit, help]) => ({ id, label, unit, help }))
 export function Metrics({ a }: { a: Analysis }) {
   return metricCards(a, metricLabels)
 }
