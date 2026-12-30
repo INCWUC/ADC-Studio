@@ -799,4 +799,31 @@ declare module '*/adc-view.mjs' {
     rename: (s: Source, alias: string) => void
     backup: () => string
   }): Node
+
+  type ProjectFile = import('./project').Snapshot
+  type ProjectPreview = { snapshot: ProjectFile; template: boolean; compact: boolean; label: string }
+  type ProjectSize = { size: number; issue: string }
+  export function projectDialog(io: {
+    source: Source
+    origin: unknown
+    base: string
+    fs: number
+    n: number
+    dirty: number
+    captured: boolean
+    file?: File
+    manage: () => void
+    notify: (text: string) => void
+    restore: (s: ProjectFile) => void
+    prepare: (compact: boolean) => ProjectSize & {
+      save: (template: boolean, name: string) => ProjectSize
+      sources: number
+      raw: boolean
+      benchmark: boolean
+      batch: boolean
+      laboratory: boolean
+    }
+    open: (file: File, done: (v: ProjectPreview) => void, failed: (text: string) => void) => void
+    replace: (file: File, pending: ProjectPreview | undefined, failed: (text: string) => void) => () => void
+  }): Node
 }

@@ -716,6 +716,18 @@ async function exercise(url) {
     await button('完成').click()
     await p.locator('dialog[open]').waitFor({ state: 'hidden' })
     pages['session-export-name'] = await p.locator('.export-name').innerText()
+    await button('工程与模板').click()
+    const project = p.locator('dialog .project-files')
+    pages['project-full'] = await project.innerText()
+    await p.getByRole('switch', { name: '精简保存' }).click()
+    pages['project-compact'] = await project.innerText()
+    const [compactFile] = await Promise.all([p.waitForEvent('download'), button('保存精简工程').click()])
+    await field('选择工程文件').setInputFiles(await compactFile.path())
+    await button('恢复工程').waitFor()
+    pages['project-preview'] = await project.locator('.code-read').innerText()
+    await button('取消加载').click()
+    await compactFile.delete()
+    await p.keyboard.press('Escape')
     return pages
   } finally {
     await p.context().close()

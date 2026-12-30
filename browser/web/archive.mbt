@@ -25,3 +25,23 @@ pub fn project_reader(header : Bytes, size : Double) -> ProjectReader? {
     complete: fn() { m.complete() },
   })
 }
+
+///|
+pub(all) struct ProjectWriter {
+  demo : (Int32, Int32) -> Unit
+  reserve : (Int32, String, Double) -> @session.BlockPlan?
+  payload : () -> Double
+  header : (Int32) -> Bytes?
+}
+
+///|
+#export_name("projectWriter")
+pub fn project_writer() -> ProjectWriter {
+  let w = @session.Writer::new()
+  {
+    demo: fn(slot, id) { w.demo(slot, id) },
+    reserve: fn(id, kind, size) { w.reserve(id, kind, size) },
+    payload: fn() { w.payload_bytes() },
+    header: fn(n) { w.header(n) },
+  }
+}

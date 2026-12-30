@@ -1037,4 +1037,15 @@ declare module '*/adc-kernel.mjs' {
   export function capturedRate(times: Float64Array, fs: number): number
 
   export function sessionLimit(): number
+
+  export function projectWriter(): {
+    demo: (identity: number, example: number) => void
+    reserve: (
+      identity: number,
+      kind: 'file' | 'f64',
+      size: number,
+    ) => { kind: 'file' | 'f64' | 'ref' | 'demo1'; index: number; offset: number } | undefined
+    payload: () => number
+    header: (n: number) => Uint8Array<ArrayBuffer> | undefined
+  }
 }

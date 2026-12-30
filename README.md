@@ -1,8 +1,12 @@
-# ADC Studio · v0.14.0
+# ADC Studio · v0.14.1
 
-**[下载 v0.14.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.14.0/ADC-Studio-v0.14.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.14.0/ADC-Studio-v0.14.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.14.0/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.14.1 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.14.1/ADC-Studio-v0.14.1.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.14.1/ADC-Studio-v0.14.1.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.14.1/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 656 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 657 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.14.1 · 工程文件写入、模板预览与替换
+
+工程文件的头部、数据块编号、共享引用与字节偏移由 MoonBit 计算。保留 ADCP06 格式、早期工程读取、精简保存和模板替换。工程窗口会显示预计大小，打开和替换时丢弃过期请求。
 
 ## v0.14.0 · 会话数据管理与存储统计
 

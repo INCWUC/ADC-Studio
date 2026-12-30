@@ -2,6 +2,7 @@ import {
   sessionLimit,
   projectChecksum,
   projectReader,
+  projectWriter,
   sameSamples,
   validTrace,
 } from '../_build/adc-kernel.mjs'
@@ -28,8 +29,6 @@ export type Snapshot = {
   compact?: true
 }
 const checksum = (v: Float64Array) => projectChecksum(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))
-const signature = 'ADCP06\r\n'
-const limit = 8 * 1024 * 1024
 // These generators belong to the demo1 format. A new sequence needs a new ID.
 const demoV1 = [() => makeDemo(0), () => makeDemo(1), () => makeDemo(2), twoTone]
 function matchingDemo(s: Source) {
@@ -45,52 +44,52 @@ function matchingDemo(s: Source) {
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error('工程内容无效或版本不兼容，请使用 ADC Studio v0.4 至 v0.6 系列保存的文件。')
 }
-// A bounded manifest followed by the original files and lossless Float64 buffers.
+// Blob parts stay on the browser side. The native writer accounts for
+// shared references, payload order, byte offsets and the ADCP06 header.
 export function prepareProject(snapshot: Snapshot) {
-  // Keep references until the user chooses Save. Computing the exact file
-  // length should never allocate a copy of an imported sample buffer.
   const parts: BlobPart[] = []
-  const seen = new Map<File | Float64Array, number>()
-  const demos = new Map<Float64Array, number>()
-  for (const s of snapshot.sources) {
-    const id = matchingDemo(s)
-    if (id !== undefined) demos.set(s.samples, id)
+  const writer = projectWriter()
+  const ids = new WeakMap<File | Float64Array, number>()
+  let next = 0
+  function identity(value: File | Float64Array) {
+    let id = ids.get(value)
+    if (id === undefined) {
+      id = next++
+      ids.set(value, id)
+    }
+    return id
   }
-  let offset = 0
+  for (const s of snapshot.sources) {
+    const example = matchingDemo(s)
+    if (example !== undefined) writer.demo(identity(s.samples), example)
+  }
   const manifest = JSON.stringify(snapshot, (_, value) => {
     if (value instanceof File || value instanceof Float64Array) {
-      // Reference by identity only. Two user files can share a name and size.
-      const index = seen.get(value)
-      if (index !== undefined) return { adcBlock: 'ref', index }
-      if (value instanceof Float64Array) {
-        const id = demos.get(value)
-        if (id !== undefined) return { adcBlock: 'demo1', id }
-      }
-      seen.set(value, parts.length)
       const file = value instanceof File
-      const part = file ? value : (value as Float64Array<ArrayBuffer>)
       const size = file ? value.size : value.byteLength
-      const entry = {
-        adcBlock: file ? 'file' : 'f64',
+      const item = writer.reserve(identity(value), file ? 'file' : 'f64', size)
+      if (!item) throw Error('工程中的文件数量或采样数组长度超出支持范围。')
+      const { kind: adcBlock, index, offset } = item
+      if (adcBlock === 'ref') return { adcBlock, index }
+      if (adcBlock === 'demo1') return { adcBlock, id: index }
+      parts.push(file ? value : (value as Float64Array<ArrayBuffer>))
+      return {
+        adcBlock,
         name: file ? value.name : undefined,
         sum: file ? undefined : checksum(value),
         offset,
         size,
       }
-      offset += size
-      parts.push(part)
-      return entry
     }
     if (typeof value === 'number' && !Number.isFinite(value)) return { adcBlock: 'nan' }
     return value
   })
   const bytes = new TextEncoder().encode(manifest)
-  if (bytes.length > limit) throw Error('工程索引过大，请减少批量文件数量。')
-  const len = new Uint8Array(4)
-  new DataView(len.buffer).setUint32(0, bytes.length, true)
+  const header = writer.header(bytes.length)
+  if (!header) throw Error('工程索引过大，请减少批量文件数量。')
   return {
-    size: 12 + bytes.length + offset,
-    toBlob: () => new Blob([signature, len, bytes, ...parts], { type: 'application/octet-stream' }),
+    size: header.length + bytes.length + writer.payload(),
+    toBlob: () => new Blob([header, bytes, ...parts], { type: 'application/octet-stream' }),
   }
 }
 export function encodeProject(snapshot: Snapshot) {
