@@ -1048,4 +1048,7 @@ declare module '*/adc-kernel.mjs' {
     payload: () => number
     header: (n: number) => Uint8Array<ArrayBuffer> | undefined
   }
+
+  export function validMap(tools: Record<string, unknown>, families: string[], factors: number[]): boolean
+  export function validProject(state: unknown, blocks: boolean, limit: number): boolean
 }

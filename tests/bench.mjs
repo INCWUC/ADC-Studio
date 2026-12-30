@@ -133,6 +133,38 @@ assert.deepEqual(restored.range, [2, 50])
 await assert.rejects(decodeProject(project.slice(0, -1)))
 await assert.rejects(decodeProject(new Blob(['123456789012345'])))
 await assert.rejects(decodeProject(encodeProject({ ...snapshot, options: { ...o, bits: 60 } })))
+// Invalid metadata must be rejected before materializing payload contents.
+for (const change of [
+  { active: 1e10 },
+  { range: [2, 2] },
+  { range: [0.5, 24] },
+  { range: [0, src.samples.length + 1] },
+  { tools: { 'scope-base': '16' } },
+  { tools: { 'scope-marks': 0 } },
+  { tools: { 'scope-dark': 'false' } },
+  { tools: { 'paper-dpi': 96 } },
+  { tools: { 'paper-colors': ['#123456', 'not-a-color'] } },
+  { tools: { 'pvt-traces': [0] } },
+  { tools: { 'pvt-mode': 'unsupported' } },
+  {
+    tools: { 'sar-align-options': { clk: 0, vp: 1, vn: 2, bit: -1, skip: 0, level: 0.5, delay: 1, fall: 0 } },
+  },
+  { tools: { 'root-bits': 4.5 } },
+  { tools: { 'root-osr': 3 } },
+  { tools: { 'ntf-level': 0 } },
+  {
+    tools: {
+      'map-ranges': { fs: { unit: 2, min: '', max: '', custom: -1 }, bw: { unit: 2, min: '', max: '' } },
+    },
+  },
+  { sources: [{ ...src, capture: { ...src.capture, settings: { ...settings, stride: '1' } } }] },
+  { sources: [{ ...src, params: { ...src.params, fs: String(src.params.fs) } }] },
+  { sources: [{ ...src, params: { ...src.params, frames: '1' } }] },
+]) {
+  await assert.rejects(decodeProject(encodeProject({ ...snapshot, ...change })), /工程内容无效/)
+}
+const compatible = { ...snapshot, tools: { 'paper-colors': [null, '#803126'], 'paper-dpi': 300 } }
+assert.deepEqual((await decodeProject(encodeProject(compatible))).tools, compatible.tools)
 const plan = { params: src.params, capture: src.capture }
 const tpl = encodeProject({ sources: [], template: plan, options: o, page: 'wave', tools: {}, active: -1 })
 assert.ok(tpl.size < 5000)

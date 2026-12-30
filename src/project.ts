@@ -5,18 +5,17 @@ import {
   projectWriter,
   sameSamples,
   validTrace,
+  validProject,
 } from '../_build/adc-kernel.mjs'
-import { makeDemo, valid, winTypes, type Source, type Params } from './dsp'
+import { makeDemo, type Source, type Params } from './dsp'
 import { maxSamples } from './data'
-import { modeNames, samplingNames, type CaptureRecord } from './capture'
-import { type Plan, type BatchRow } from './measure'
-import { defaultDensity, type DensityOptions } from './density'
-import { type Style } from './figure'
+import { type Plan } from './measure'
+import { type DensityOptions } from './density'
 import { checkSar, type SarConfig } from './sarCore'
-import { checkDesign, checkLoop, oversampling, type Design, type LoopConfig } from './nsLoop'
+import { checkDesign, checkLoop, type Design, type LoopConfig } from './nsLoop'
 import { checkFir, type FirPlan } from './fir'
 import { checkTones, twoTone, type TonePlan } from './tones'
-import { validMapSettings, mapKeys } from './benchmark'
+import { validMapSettings } from './benchmark'
 export const recordLimit = sessionLimit()
 export type Snapshot = {
   sources: (Source & { initialParams?: Params })[]
@@ -42,7 +41,7 @@ function matchingDemo(s: Source) {
   }
 }
 function check(ok: unknown): asserts ok {
-  if (!ok) throw Error('工程内容无效或版本不兼容，请使用 ADC Studio v0.4 至 v0.6 系列保存的文件。')
+  if (!ok) throw Error('工程内容无效或版本不兼容。请使用 ADC Studio 保存的 .adcproj 工程或模板。')
 }
 // Blob parts stay on the browser side. The native writer accounts for
 // shared references, payload order, byte offsets and the ADCP06 header.
@@ -95,162 +94,13 @@ export function prepareProject(snapshot: Snapshot) {
 export function encodeProject(snapshot: Snapshot) {
   return prepareProject(snapshot).toBlob()
 }
-function validateParams(p: Params, length = maxSamples) {
-  check(
-    p &&
-      winTypes.includes(p.win) &&
-      Number.isFinite(p.fs) &&
-      Number.isFinite(p.osr) &&
-      (p.search === undefined || ['all', 'manual', 'band'].includes(p.search)) &&
-      (p.fin === undefined || Number.isFinite(p.fin)) &&
-      [p.frames, p.radius, p.dcBins].every((v) => v === undefined || Number.isInteger(v)),
-  )
-  check(!valid({ samples: { length } } as Source, p))
-}
-function validateCapture(c: CaptureRecord) {
-  check(
-    c &&
-      typeof c.signal === 'string' &&
-      Array.isArray(c.channels) &&
-      c.channels.every((x) => typeof x === 'string') &&
-      c.channels.length <= 64 &&
-      typeof c.method === 'string' &&
-      typeof c.axis === 'string',
-  )
-  check(Array.isArray(c.warnings) && c.warnings.every((x) => typeof x === 'string'))
-  const s = c.settings
-  check(
-    s &&
-      Object.hasOwn(modeNames, s.mode) &&
-      Object.hasOwn(samplingNames, s.sampling) &&
-      Array.isArray(s.mapping) &&
-      s.mapping.every(Number.isInteger),
-  )
-  check(
-    [
-      s.fs,
-      s.phaseSec,
-      s.offset,
-      s.normalizedBy,
-      s.scale,
-      s.osr,
-      s.logic,
-      s.threshold,
-      c.count,
-      c.start,
-      c.end,
-      c.deltaPct,
-      c.minPeriod,
-      c.maxPeriod,
-      c.maxGap,
-      c.near,
-    ].every(Number.isFinite),
-  )
-  check(
-    [s.bits, s.skip, s.stride, s.index, s.time, s.clock].every(Number.isInteger) &&
-      s.bits >= 1 &&
-      s.bits <= 32 &&
-      s.fs > 0 &&
-      s.stride >= 1,
-  )
-}
 function validateTools(tools: Record<string, unknown>) {
   check(validMapSettings(tools))
   if (Object.hasOwn(tools, 'tone-plan')) checkTones(tools['tone-plan'] as TonePlan)
   if (Object.hasOwn(tools, 'fir-plan')) checkFir(tools['fir-plan'] as FirPlan)
   if (Object.hasOwn(tools, 'ns-design')) checkLoop(tools['ns-design'] as LoopConfig)
   if (Object.hasOwn(tools, 'roots')) checkDesign(tools.roots as Design)
-  if (Object.hasOwn(tools, 'root-osr')) check(oversampling.includes(tools['root-osr'] as number))
-  for (const [key, min, max] of [
-    ['root-bits', 1, 16],
-    ['ntf-level', -40, -0.5],
-    ['search-max', 1.1, 6],
-  ] as const) {
-    if (!Object.hasOwn(tools, key)) continue
-    const value = tools[key] as number
-    check(
-      Number.isFinite(value) &&
-        value >= min &&
-        value <= max &&
-        (key !== 'root-bits' || Number.isInteger(value)),
-    )
-  }
   if (Object.hasOwn(tools, 'sar-lab')) checkSar(tools['sar-lab'] as SarConfig)
-  for (const k of ['sar-training', 'sar-validation', 'sar-alignment'])
-    if (tools[k] != null) check(tools[k] instanceof File)
-  if (Object.hasOwn(tools, 'sar-align-options')) {
-    const v = tools['sar-align-options'] as Record<string, number>
-    check(
-      v &&
-        ['clk', 'vp', 'vn', 'bit', 'skip'].every((k) => Number.isInteger(v[k])) &&
-        Number.isFinite(v.level) &&
-        Number.isFinite(v.delay) &&
-        typeof v.fall === 'boolean',
-    )
-  }
-  const batch = tools['pvt-data'] as { files: File[]; rows: BatchRow[]; plan?: Plan }
-  if (batch) {
-    check(Array.isArray(batch.files) && batch.files.every((x) => x instanceof File))
-    check(Array.isArray(batch.rows) && batch.rows.length <= batch.files.length)
-    if (batch.plan) {
-      validateParams(batch.plan.params)
-      validateCapture(batch.plan.capture)
-    }
-    batch.rows.forEach((r, i) => {
-      check(
-        r &&
-          r.index === i &&
-          typeof r.name === 'string' &&
-          typeof r.process === 'string' &&
-          (!r.error || typeof r.error === 'string'),
-      )
-      if (r.result)
-        check(
-          batch.plan &&
-            ['sndr', 'sfdr', 'enob', 'snr', 'thd', 'fin', 'level', 'fs'].every(
-              (k) => typeof r.result![k as keyof typeof r.result] === 'number',
-            ),
-        )
-    })
-  }
-  const selected = tools['pvt-traces']
-  if (selected)
-    check(
-      Array.isArray(selected) &&
-        selected.length <= 6 &&
-        selected.every((i) => Number.isInteger(i) && batch?.rows[i]?.result),
-    )
-  const l = tools['pvt-limits'] as Record<string, number>
-  if (l) check([l.sndr, l.sfdr, l.enob].every(Number.isFinite))
-  const p = tools['pvt-params'] as Params
-  if (p)
-    check(
-      winTypes.includes(p.win) && Number.isFinite(p.fs) && Number.isInteger(p.n) && Number.isFinite(p.osr),
-    )
-  const style = tools['paper-style'] as Style
-  if (style)
-    check(
-      [
-        style.width,
-        style.height,
-        style.line,
-        style.font,
-        style.left,
-        style.right,
-        style.low,
-        style.high,
-        style.zoomEnd,
-      ].every(Number.isFinite),
-    )
-  const colors = tools['paper-colors']
-  if (colors)
-    check(
-      Array.isArray(colors) &&
-        colors.length <= 6 &&
-        colors.every((v) => v === null || /^#[a-f0-9]{6}$/i.test(v)),
-    )
-  check([undefined, 300, 600].includes(tools['paper-dpi'] as number))
-  check([undefined, 2, 10, 16].includes(tools['scope-base'] as number))
 }
 export async function decodeProject(file: Blob): Promise<Snapshot> {
   const head = await file.slice(0, 12).arrayBuffer()
@@ -288,82 +138,8 @@ export async function decodeProject(file: Blob): Promise<Snapshot> {
     pending.push({ chunk, arr, sum: v.sum })
     return arr
   })
-  check(
-    reader.complete() &&
-      s &&
-      Array.isArray(s.sources) &&
-      s.sources.length <= 11 &&
-      typeof s.page === 'string' &&
-      s.tools &&
-      typeof s.tools === 'object' &&
-      !Array.isArray(s.tools) &&
-      s.options,
-  )
-  const o = s.options
-  check(
-    ['ramp', 'sine', 'dc'].includes(o.mode) &&
-      ['best', 'end'].includes(o.fit) &&
-      Number.isInteger(o.bits) &&
-      o.bits >= 2 &&
-      o.bits <= 16,
-  )
-  check(
-    Object.keys(defaultDensity).every(
-      (k) => typeof o[k as keyof DensityOptions] === typeof defaultDensity[k as keyof DensityOptions],
-    ),
-  )
-  check(
-    [o.span, o.peak, o.inlLimit, o.dnlLimit, o.offsetLimit, o.gainLimit].every(
-      (v) => Number.isFinite(v) && v > 0,
-    ) && Number.isFinite(o.center),
-  )
-  if (s.template) {
-    check(!s.sources.length && reader.empty() && !demos.size && !s.tools['pvt-data'])
-    validateParams(s.template.params)
-    validateCapture(s.template.capture)
-  } else check(Number.isInteger(s.active) && !!s.sources[s.active])
-  if (s.compact !== undefined)
-    check(
-      s.compact === true &&
-        !s.template &&
-        s.sources.length === 1 &&
-        !s.sources[0].localFile &&
-        !s.tools['pvt-data'] &&
-        !s.tools['sar-training'] &&
-        !s.tools['sar-validation'] &&
-        !s.tools['sar-alignment'],
-    )
-  if (s.template || s.compact || !s.sources.length) check(mapKeys.every((k) => !Object.hasOwn(s.tools, k)))
+  check(reader.complete() && validProject(s, !reader.empty() || demos.size > 0, maxSamples))
   validateTools(s.tools)
-  for (const src of s.sources) {
-    check(
-      src &&
-        typeof src.name === 'string' &&
-        src.name.length > 0 &&
-        src.samples instanceof Float64Array &&
-        (src.alias === undefined || (typeof src.alias === 'string' && src.alias.length <= 64)) &&
-        (src.note === undefined || typeof src.note === 'string') &&
-        [src.demo, src.example].every((v) => v === undefined || typeof v === 'boolean'),
-    )
-    check(src.bits === undefined || (Number.isInteger(src.bits) && src.bits >= 1 && src.bits <= 32))
-    check(src.localFile === undefined || src.localFile instanceof File)
-    const t = src.times
-    if (t !== undefined) check(t instanceof Float64Array && t.length === src.samples.length)
-    if (src.capture !== undefined) validateCapture(src.capture)
-    validateParams(src.params, src.samples.length)
-    if (src.initialParams !== undefined) validateParams(src.initialParams, src.samples.length)
-  }
-  check(s.sources.filter((src) => !src.demo).length <= recordLimit)
-  if (s.range !== undefined)
-    check(
-      !s.template &&
-        Array.isArray(s.range) &&
-        s.range.length === 2 &&
-        s.range.every(Number.isInteger) &&
-        s.range[0] >= 0 &&
-        s.range[1] > s.range[0] &&
-        s.range[1] <= s.sources[s.active].samples.length,
-    )
   // Only read sample data after the whole manifest has passed validation.
   // Keep one small transfer in flight even for eight full size acquisitions.
   const step = 1024 * 1024

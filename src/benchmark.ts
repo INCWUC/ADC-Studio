@@ -1,7 +1,7 @@
 import * as engine from '../_build/adc-kernel.mjs'
 import type { Analysis } from './dsp'
 import { adcFom } from './models'
-import { families, type Paper, type Bounds } from './survey'
+import { families, type Paper } from './survey'
 import type { BatchRow, Plan } from './measure'
 
 export const axisLabels = {
@@ -211,78 +211,5 @@ export function designTable(bench: Benchmark) {
 
 export const mapKeys = engine.mapKeys()
 export function validMapSettings(tools: Record<string, unknown>) {
-  const b = tools['map-benchmark'] as Benchmark | undefined
-  if (b !== undefined) {
-    if (
-      !b ||
-      !factors.includes(b.factor) ||
-      !['all', 'near', 'zoom'].includes(b.view) ||
-      (b.view !== 'all' && !b.design)
-    )
-      return false
-    if (b.group !== undefined) {
-      const g = b.group
-      if (
-        !b.design ||
-        !g ||
-        !Array.isArray(g.others) ||
-        g.others.length < 1 ||
-        g.others.length >= maxDesigns ||
-        !Number.isInteger(g.index) ||
-        g.index < 0 ||
-        g.index > g.others.length
-      )
-        return false
-    }
-    if (b.design !== null && !b.design) return false
-    if (
-      !designList(b).every(
-        (d) =>
-          d &&
-          !designError(d) &&
-          typeof d.source === 'string' &&
-          Object.hasOwn(sourceLabel, d.source) &&
-          (d.review === undefined || typeof d.review === 'boolean') &&
-          (d.fin === null || (Number.isFinite(d.fin) && d.fin >= 0 && d.fin <= (d.fs / 2) * (1 + 1e-12))),
-      )
-    )
-      return false
-  }
-  const types = tools['map-types']
-  if (
-    types !== undefined &&
-    (!Array.isArray(types) ||
-      types.length > families.length ||
-      !types.every((tag) => families.includes(tag)) ||
-      new Set(types).size !== types.length)
-  )
-    return false
-  const ranges = tools['map-ranges'] as Record<string, Bounds> | undefined
-  if (
-    ranges !== undefined &&
-    (!ranges ||
-      ![ranges.bw, ranges.fs].every(
-        (r) =>
-          r &&
-          typeof r.min === 'string' &&
-          typeof r.max === 'string' &&
-          [0, 1, 2, 3].includes(r.unit) &&
-          (r.custom === undefined || typeof r.custom === 'boolean'),
-      ))
-  )
-    return false
-  const options: Record<string, unknown[]> = {
-    'map-x': ['fs', 'bw'],
-    'map-y': axes,
-    'map-venue': ['all', 'ISSCC', 'VLSI'],
-    'map-all-types': [true, false],
-    'map-sort': ['year', 'sndr', 'power', 'bw', 'fs', 'schreier', ...(b?.design ? ['nearest'] : [])],
-  }
-  if (Object.keys(options).some((k) => Object.hasOwn(tools, k) && !options[k].includes(tools[k])))
-    return false
-  const year = tools['map-year'] as number | undefined
-  return (
-    (year === undefined || (Number.isInteger(year) && year >= 1997 && year <= 2026)) &&
-    (!Object.hasOwn(tools, 'map-query') || typeof tools['map-query'] === 'string')
-  )
+  return engine.validMap(tools, families, factors)
 }
