@@ -1,14 +1,7 @@
 import * as engine from '../_build/adc-kernel.mjs'
 import { scopeChannels, type Lane } from './scope'
 import { type Source, type Params, analyze, type Analysis, hz, valid } from './dsp'
-import {
-  describe,
-  extract,
-  transitionCounts,
-  type CaptureRecord,
-  type FileInfo,
-  type CaptureSettings,
-} from './capture'
+import { describe, extract, type CaptureRecord, type FileInfo, type CaptureSettings } from './capture'
 import { type Dataset, readWave } from './cadence'
 import { issues } from './diagnostics'
 import { type Trace, traceOf } from './figure'
@@ -84,69 +77,13 @@ export function sweepDelay(
   opts: DelayOptions,
   progress: (done: number) => void = () => {},
 ) {
-  const info = describe(data, plan.params),
-    s = plan.capture.settings
-  if (s.sampling === 'rows') throw Error('逐行数据没有可扫描的时间偏移，请选择固定采样率或时钟边沿。')
-  const n = delayCount(opts)
-  const period = plan.capture.minPeriod / (s.sampling === 'edge' ? s.stride : 1)
-  if (opts.start <= -period || (s.sampling === 'grid' && opts.start < 0) || opts.end >= period)
-    throw Error('扫描范围需在一个触发周期内，固定取样不允许负延时。')
-  const digital = !['volt', 'diff'].includes(s.mode)
-  let transitions: Uint32Array | undefined
-  const dataRows = engine.scanDelays(
+  const info = describe(data, plan.params)
+  const { rows: dataRows, window } = engine.sweepWave(
+    data,
+    info.channels,
+    plan.capture,
+    plan.params,
     opts,
-    digital,
-    (i, phase) => {
-      let near = -1,
-        hits = -1
-      try {
-        const src = delayed(data, info, plan, phase),
-          c = src.capture!
-        if (Math.abs(c.start - phase - (plan.capture.start - s.phaseSec)) > period * 1e-5)
-          throw Error('起始边沿变化，请调整时间范围。')
-        const a = analyze(src, src.params)
-        if (src.bits) {
-          transitions ??= transitionCounts(
-            data,
-            info,
-            c.settings,
-            src.times!.subarray(a.p.start, a.p.start + a.x.length),
-            opts.start,
-            opts.step,
-            n,
-          )
-          hits = transitions[i]
-        }
-        near = c.near
-        return {
-          samples: a.x,
-          sndr: a.sndr,
-          enob: a.enob,
-          sfdr: a.sfdr,
-          peak: a.peak,
-          clip: a.clip,
-          deltaPct: c.deltaPct,
-          warning: a.stability.warnings.join('，'),
-          near,
-          transitions: hits,
-          reason: a.reason,
-        }
-      } catch (e) {
-        return {
-          samples: new Float64Array(),
-          sndr: NaN,
-          sfdr: NaN,
-          enob: NaN,
-          peak: -1,
-          clip: 0,
-          deltaPct: 0,
-          warning: '',
-          near,
-          transitions: hits,
-          reason: (e as Error).message,
-        }
-      }
-    },
     progress,
   )
   const rows: DelayRow[] = dataRows.map((r) => ({
@@ -157,7 +94,7 @@ export function sweepDelay(
     ...(r.reason ? { reason: r.reason } : {}),
     ...(Number.isFinite(r.changed) ? { changed: r.changed } : {}),
   }))
-  return { rows, window: engine.choosePlateau(dataRows, opts.tolerance, digital) }
+  return { rows, window }
 }
 export type DelayResult = ReturnType<typeof sweepDelay>
 

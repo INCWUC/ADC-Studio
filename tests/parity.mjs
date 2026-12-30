@@ -247,6 +247,31 @@ function delayFixture(api) {
   )
 }
 same('delay sweep', delayFixture(old), delayFixture(now), 1e-9, 1e-12)
+function phaseInputs(api, source, grid, many) {
+  const raw = api.parseWaveText(readFileSync('examples/' + source, 'utf8'))
+  const info = api.describe(raw, api.defaults)
+  const initial = grid ? { ...info.initial, sampling: 'grid', fs: 1e7 } : info.initial
+  const record = api.extract(raw, info, initial, api.defaults).source
+  const params = many
+    ? { ...record.params, n: 199, start: 13, frames: 4, win: 'BH7', search: 'band' }
+    : record.params
+  const progress = []
+  const result = api.sweepDelay(
+    raw,
+    { capture: record.capture, params },
+    { start: 0, end: 40e-9, step: 5e-9, tolerance: 0.5 },
+    (n) => progress.push(n),
+  )
+  assert.deepEqual(progress, [1, 2, 3, 4, 5, 6, 7, 8, 9])
+  return result
+}
+for (const [file, grid] of [
+  ['ViVA_DOUT_EOC.vcsv', false],
+  ['ViVA_Differential.csv', true],
+]) {
+  for (const many of [false, true])
+    same('phase groups', phaseInputs(old, file, grid, many), phaseInputs(now, file, grid, many), 1e-9, 1e-12)
+}
 function corners(api) {
   const rows = readdirSync('examples/PVT').map((f, index) => {
     const data = api.parseWaveText(readFileSync('examples/PVT/' + f, 'utf8'))

@@ -202,15 +202,21 @@ extern "js" fn set_search(p : TraceParameters, search : String) -> Unit =
   #| (p,search)=>{p.search=search}
 
 ///|
-#export_name("extractWave")
-pub fn extract_wave(
+priv struct ResolvedInput {
+  traces : FixedArray[@wave.Trace]
+  ids : FixedArray[Int32]
+  clock : @wave.Trace?
+  plan : @wave.SamplePlan
+}
+
+///|
+/// Keep the resolved time axes and decoded word buffers across every
+/// phase. Only the trigger offset changes during a sweep.
+fn resolve_input(
   data : InputData,
   channels : FixedArray[ChannelMeta],
   s : ImportPlan,
-  orders : Int32,
-  requested : String,
-  format_label : String,
-) -> Extracted {
+) -> ResolvedInput {
   let raw = plan_fields(s)
   if !raw.get("bits").integer() {
     invalid_input("位宽需要在 1 到 24 bit 之间。")
@@ -229,7 +235,6 @@ pub fn extract_wave(
   let traces = FixedArray::makei(ids.length(), fn(i) {
     as_input_trace(signal_wave(data.cols, channels, s, ids[i], false), channels)
   })
-  let main = traces[0]
   let clock = if s.sampling == "edge" {
     Some(
       as_input_trace(
@@ -240,6 +245,21 @@ pub fn extract_wave(
   } else {
     None
   }
+  { traces, ids, clock, plan: p, }
+}
+
+///|
+#export_name("extractWave")
+pub fn extract_wave(
+  data : InputData,
+  channels : FixedArray[ChannelMeta],
+  s : ImportPlan,
+  orders : Int32,
+  requested : String,
+  format_label : String,
+) -> Extracted {
+  let { traces, ids, clock, plan: p, } = resolve_input(data, channels, s)
+  let main = traces[0]
   let options : CaptureOptions = {
     ids,
     channels,

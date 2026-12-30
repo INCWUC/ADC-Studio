@@ -20,15 +20,10 @@ fn Field::or_number(v : Field, default_value : Double) -> Double {
 }
 
 ///|
-fn valid_parameters(p : Field, available : Int32) -> Bool {
+fn parameter_draft(p : Field) -> @dsp.Draft {
   let win = p.get("win").string()
   let width = @dsp.window_coefficients(win).length()
-  if width == 0 ||
-    !p.choice("search", ["all", "manual", "band"]) ||
-    (!p.get("fin").missing() && !p.get("fin").number().is_finite()) {
-    return false
-  }
-  let draft : @dsp.Draft = {
+  {
     fs: p.get("fs").number(),
     n: p.get("n").number(),
     osr: p.get("osr").number(),
@@ -42,6 +37,18 @@ fn valid_parameters(p : Field, available : Int32) -> Bool {
     manual: p.get("search").string() == "manual",
     fin: p.get("fin").number(),
   }
+}
+
+///|
+fn valid_parameters(p : Field, available : Int32) -> Bool {
+  let win = p.get("win").string()
+  let width = @dsp.window_coefficients(win).length()
+  if width == 0 ||
+    !p.choice("search", ["all", "manual", "band"]) ||
+    (!p.get("fin").missing() && !p.get("fin").number().is_finite()) {
+    return false
+  }
+  let draft = parameter_draft(p)
   draft.issue(available) is None
 }
 
