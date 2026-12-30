@@ -17,6 +17,18 @@ pub fn window_coefficients(name : String) -> FixedArray[Double] {
 }
 
 ///|
+/// Default half-width in DFT bins. An exactly coherent rectangular
+/// window needs only the central bin. Callers validate the window name
+/// with window_coefficients first if it comes from an untrusted file.
+pub fn window_radius(name : String) -> Int32 {
+  if name == "Rectangular" {
+    0
+  } else {
+    window_coefficients(name).length()
+  }
+}
+
+///|
 pub(all) struct Taper {
   samples : FixedArray[Double]
   sum : Double

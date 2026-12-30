@@ -111,9 +111,9 @@ pub fn fir_response(p : @dsp.FirPlan) -> @dsp.FirResponse? {
 }
 
 ///|
-#export_name("twoToneSamples")
-pub fn two_tone_samples() -> FixedArray[Double] {
-  @dsp.two_tone()
+#export_name("windowRadius")
+pub fn window_radius(name : String) -> Int32 {
+  @dsp.window_radius(name)
 }
 
 ///|

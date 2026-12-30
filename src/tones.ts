@@ -1,5 +1,5 @@
 import * as kernel from '../_build/adc-kernel.mjs'
-import { defaults, type Analysis, type Source } from './dsp'
+import { generatedSource, type Analysis } from './dsp'
 export type TonePlan = {
   count: number
   auto: boolean
@@ -21,18 +21,7 @@ export const toneDefault: TonePlan = {
 export function checkTones(p: TonePlan) {
   if (!kernel.validTones(p)) throw Error('请检查载波、积分区间和谱线半宽。')
 }
-export function twoTone(): Source {
-  const n = 8192,
-    fs = 8192e3,
-    samples = kernel.twoToneSamples()
-  return {
-    name: 'TwoTone_IM3_-78dBc.csv',
-    samples,
-    params: { ...defaults, n, fs },
-    example: true,
-    note: '双音算法示例 · F1 / F2 各 −8 dBFS · 近端 IM3 各 −78 dBc · IM2 各 −87 dBc',
-  }
-}
+export const twoTone = () => generatedSource(kernel.twoTone())
 export function toneBounds(a: Analysis, p: TonePlan) {
   return kernel.toneBounds(a.df, a.dcBins, a.last, a.half, a.radius, p)
 }

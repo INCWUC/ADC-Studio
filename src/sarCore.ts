@@ -1,3 +1,4 @@
+import { generatedSource } from './dsp'
 import * as sar from '../_build/adc-kernel.mjs'
 
 // Weights and conversion thresholds are in target ADC LSB. Physical values are fF, V, ns.
@@ -85,7 +86,7 @@ export function transferSar(a: Network, coef: Coeff = { weights: a.c.weights, bi
 export function sarStream(a: Network, length = 8192) {
   const out = sar.sarStream(a, length)
   if (!out) throw Error('样本数量无效。')
-  return out
+  return { ...out, source: generatedSource(out.source) }
 }
 export function yieldRow(c: SarConfig, index: number) {
   const result = sar.yieldRow(c, index)

@@ -19,3 +19,27 @@ test "closed loop checks feedback bounds" {
   assert_eq(source.samples.length(), 8192)
   assert_true(@shaping.feedback([1.0], [1.0, 0.0], 8, 8.0, -3.0, 4096) is None)
 }
+
+///|
+test "invalid feedback coefficients and model parameters fail before simulation" {
+  let nan = 0.0 / 0.0
+  let p : @shaping.SimpleModel = {
+    architecture: "SAR",
+    bits: 8,
+    osr: 16,
+    level: -3,
+    gain: 1,
+    leak: 0,
+    noise: 0,
+    cap: 0,
+    alpha: 0.8,
+    seed: 1,
+  }
+  assert_true(@shaping.simulate(p, 256) is Some(_))
+  assert_true(@shaping.simulate({ ..p, architecture: "unknown", }, 256) is None)
+  assert_true(@shaping.simulate({ ..p, osr: nan, }, 256) is None)
+  assert_true(@shaping.simulate({ ..p, noise: nan, }, 256) is None)
+  assert_true(@shaping.feedback([1, 0], [1, nan], 8, 16, -3, 256) is None)
+  assert_true(@shaping.feedback([0, 0], [1, -1], 8, 16, -3, 256) is None)
+  assert_true(@shaping.feedback([1, 0], [1, -1], 8, nan, -3, 256) is None)
+}

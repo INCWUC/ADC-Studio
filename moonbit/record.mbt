@@ -84,13 +84,7 @@ pub fn Record::spectrum(
     Some(f) => Manual(f)
     None => if osr > 1.0 { InBand } else { Full }
   }
-  let width = radius.unwrap_or(
-    if window == "Rectangular" {
-      0
-    } else {
-      @dsp.window_coefficients(window).length()
-    },
-  )
+  let width = radius.unwrap_or(@dsp.window_radius(window))
   let p : @dsp.SpectrumConfig = {
     n,
     fs: self.rate_hz,

@@ -1,5 +1,5 @@
 import * as engine from '../_build/adc-kernel.mjs'
-import { type Analysis, type WindowName } from './dsp'
+import { generatedSource, type Analysis, type WindowName } from './dsp'
 import { type RootPoint } from './models'
 import { buildSar, checkSar, type Network, type SarConfig } from './sarCore'
 
@@ -114,7 +114,7 @@ export function simulateLoop(p: LoopConfig, shared: SarConfig) {
   const a = loopArray(p, shared)
   const plan = nativeLoop(p)
   const result = engine.simulateLoop(plan, a)
-  const source = engine.loopSource(plan, a, result)
+  const source = generatedSource(engine.loopSource(plan, a, result))
   const { samples, ...run } = result
   return { source, ...run }
 }

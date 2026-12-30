@@ -178,4 +178,18 @@ for (let i = 0; i < 4096; i++) {
 const ideal = ntfResponse([{ re: 1, im: 0 }], [{ re: 0, im: 0 }], 16, 8)
 const ratio = 2 / 16 - (2 / Math.PI) * Math.sin(Math.PI / 16)
 approx(ideal.noise, (Math.sqrt(ratio / 12) * 2) / 256, 1e-10)
+for (const change of [{ fs: NaN }, { osr: Infinity }, { bits: 8.5 }, { gain: NaN }, { loop: 'invalid' }]) {
+  assert.throws(() => simulate({ ...simDefault, ...change }, 1024), /仿真参数/)
+}
+assert.equal(closedLoopNTF([0, 0], [1, -1], 8, 16, -3, 256), null)
+for (const signal of [
+  current.twoTone(),
+  current.sarStream(current.buildSar(current.defaultSar())).source,
+  simulate(simDefault, 1024).source,
+  current.simulateLoop(current.defaultLoop(), current.defaultSar()).source,
+]) {
+  assert.equal(Object.getPrototypeOf(signal), Object.prototype)
+  assert.equal(Object.getPrototypeOf(signal.params), Object.prototype)
+  assert.equal(signal.params.n, signal.samples.length)
+}
 console.log('All numerical checks passed')

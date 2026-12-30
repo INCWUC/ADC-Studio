@@ -30,22 +30,3 @@ pub fn response(
 pub fn preset(order : Int32) -> @shaping.Design? {
   @shaping.preset(order)
 }
-
-///|
-#export_name("simulate")
-pub fn simulate(p : @shaping.SimpleModel, n : Int32) -> @shaping.SimpleRecord? {
-  @shaping.simulate(p, n)
-}
-
-///|
-#export_name("closedLoop")
-pub fn feedback(
-  a : FixedArray[Double],
-  b : FixedArray[Double],
-  bits : Int32,
-  osr : Double,
-  level : Double,
-  n : Int32,
-) -> @shaping.Feedback? {
-  @shaping.feedback(a, b, bits, osr, level, n)
-}

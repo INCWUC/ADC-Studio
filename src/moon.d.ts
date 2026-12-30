@@ -133,7 +133,14 @@ declare module '*/adc-kernel.mjs' {
     radius: number,
     p: TonePlan,
   ): Band
-  export function twoToneSamples(): Float64Array<ArrayBuffer>
+  export function windowRadius(win: string): number
+  export function twoTone(): import('./dsp').Source
+  export function calibrationFile(a: SarNetwork, input: unknown): Coeff | undefined
+  export function calibratedSource(
+    a: SarNetwork,
+    r: ReturnType<typeof evaluateCalibration>,
+    corrected: boolean,
+  ): import('./dsp').Source
   export function measureTones(
     power: Float64Array,
     fs: number,
@@ -461,7 +468,7 @@ declare module '*/adc-kernel.mjs' {
         bridge: number
       }
     | undefined
-  export function cdacStream(t: Float64Array, bits: number): Float64Array<ArrayBuffer> | undefined
+  export function cdacStream(t: Float64Array, bits: number): import('./dsp').Source | undefined
   export function centroid(bits: number):
     | {
         grid: string[]
@@ -498,9 +505,10 @@ declare module '*/adc-kernel.mjs' {
   export function simulate(
     p: import('./models').Sim & { architecture: string },
     n: number,
+    fs: number,
   ):
     | {
-        signal: Float64Array<ArrayBuffer>
+        source: import('./dsp').Source
         clips: number
         residual: Float64Array<ArrayBuffer>
         state: Float64Array<ArrayBuffer>
@@ -514,7 +522,13 @@ declare module '*/adc-kernel.mjs' {
     osr: number,
     level: number,
     n: number,
-  ): { samples: Float64Array<ArrayBuffer>; clipped: number; peak: number } | undefined
+  ): { source: import('./dsp').Source; clipped: number; peak: number } | undefined
+  export function ntfSource(
+    samples: Float64Array,
+    bits: number,
+    osr: number,
+    order: number,
+  ): import('./dsp').Source
 
   type Loop = Omit<import('./nsLoop').LoopConfig, 'loop'> & { architecture: string }
   type Transfer = {

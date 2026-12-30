@@ -25,7 +25,19 @@ pub(all) struct SimpleRecord {
 /// Fast exploratory AR/EF model with explicit DAC mismatch, ideal sample
 /// spacing and 256 warm-up conversions. Full timing models use run_loop.
 pub fn simulate(p : SimpleModel, n : Int32) -> SimpleRecord? {
-  if p.bits < 1 || p.bits > 30 || p.osr < 1.0 || n <= 0 || n > 2097152 {
+  if p.bits < 1 ||
+    p.bits > 30 ||
+    p.osr < 1.0 ||
+    n <= 0 ||
+    n > 2097152 ||
+    !(p.architecture is ("SAR" | "EF1" | "EF2" | "EF3" | "CIFF" | "Passive")) ||
+    !p.osr.is_finite() ||
+    !p.level.is_finite() ||
+    !p.gain.is_finite() ||
+    !p.leak.is_finite() ||
+    !p.noise.is_finite() ||
+    !p.cap.is_finite() ||
+    !p.alpha.is_finite() {
     return None
   }
   let signal = @dsp.zeroes(n)
@@ -46,6 +58,9 @@ pub fn simulate(p : SimpleModel, n : Int32) -> SimpleRecord? {
     v
   })
   ref_value = 1.0 + ref_value
+  if !level.is_finite() || !ref_value.is_finite() || ref_value == 0.0 {
+    return None
+  }
   let mut s = 0.0
   let mut r1 = 0.0
   let mut r2 = 0.0
@@ -68,6 +83,9 @@ pub fn simulate(p : SimpleModel, n : Int32) -> SimpleRecord? {
     }
     let fb = Double::max(-32.0, Double::min(32.0, raw))
     let v = x + fb + comparator
+    if !v.is_finite() {
+      return None
+    }
     let mut code = 0
     let mut dac = 0.0
     for b = p.bits - 1; b >= 0; b = b - 1 {
@@ -117,10 +135,16 @@ pub fn feedback(
   if n <= 0 ||
     n > 2097152 ||
     osr < 1.0 ||
+    !osr.is_finite() ||
+    !level.is_finite() ||
     bits < 1 ||
     bits > 32 ||
     a.length() == 0 ||
-    b.length() != a.length() {
+    b.length() != a.length() ||
+    a[0] != 1.0 ||
+    b[0] != 1.0 ||
+    !a.iter().all(fn(x) { x.is_finite() }) ||
+    !b.iter().all(fn(x) { x.is_finite() }) {
     return None
   }
   let levels = @math.pow(2.0, bits.to_double())

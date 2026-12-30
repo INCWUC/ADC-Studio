@@ -367,11 +367,7 @@ fn harmonics_setup(io : AnalyzerIO) -> @r.Node {
     step="1",
     unit="bins",
   )
-  let default_width = if p.win == "Rectangular" {
-    0
-  } else {
-    @dsp.window_coefficients(p.win).length()
-  }
+  let default_width = @dsp.window_radius(p.win)
   let radii : FixedArray[OptionItem] = FixedArray::makei(18, fn(i) {
     let value = (i - 1).to_string()
     {

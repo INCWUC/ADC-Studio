@@ -153,7 +153,7 @@ for (const cyclic of [true, false]) {
   }
 }
 const dual = old.twoTone()
-same('dual demo', dual.samples, now.twoTone().samples)
+same('dual demo', dual, now.twoTone())
 for (const win of old.winTypes)
   for (const auto of [true, false]) {
     const p = { ...dual.params, win }
@@ -372,11 +372,7 @@ for (const bits of [4, 8, 12])
     const a = old.capArray(...args),
       b = now.capArray(...args)
     same('CDAC structures', a, b, 1e-12, 1e-12)
-    same(
-      'CDAC reconstructed',
-      old.cdacStream(a.transfer, bits).samples,
-      now.cdacStream(b.transfer, bits).samples,
-    )
+    same('CDAC reconstructed', old.cdacStream(a.transfer, bits), now.cdacStream(b.transfer, bits))
     same('centroid', old.centroid(bits), now.centroid(bits))
     for (const mcs of [true, false])
       same(
@@ -387,6 +383,7 @@ for (const bits of [4, 8, 12])
     same('settling', old.settling(2e7, bits, 0.42), now.settling(2e7, bits, 0.42))
     same('noise budget', old.budget(bits, 1.2, 1e6, 8, 27, 9e5), now.budget(bits, 1.2, 1e6, 8, 27, 9e5))
   }
+for (const win of old.winTypes) same('window radii', old.widthFor(win), now.widthFor(win))
 for (const [loop] of old.loops) {
   const p = { ...old.simDefault, loop, cap: 1.4 }
   same('behavioral simulators', old.simulate(p), now.simulate(p), 1e-11, 1e-12)

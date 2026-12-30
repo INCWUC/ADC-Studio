@@ -8,6 +8,7 @@ import {
   offsetCode,
   planFft as transformFor,
   windowCoefficients,
+  windowRadius,
   peakOffset,
   noiseTrend as trend,
   analyzeRecord,
@@ -53,6 +54,11 @@ export type Source = {
   times?: Float64Array
   localFile?: File
 }
+// JSON.parse and structured cloning return plain objects. Normalize only the
+// metadata of newly generated signals and retain the original sample buffer.
+export function generatedSource(s: Source): Source {
+  return { ...s, params: { ...s.params } }
+}
 export const defaults: Params = { fs: 10e6, n: 65536, win: 'Hann', osr: 1, nh: 5, start: 0 }
 export const winTypes: WindowName[] = ['Hann', 'Blackman-Harris', 'BH7', 'Hamming', 'Rectangular']
 export const windowNames: Record<WindowName, string> = {
@@ -67,7 +73,7 @@ export const winCoeff = Object.fromEntries(winTypes.map((k) => [k, windowCoeffic
   number[]
 >
 export function widthFor(w: WindowName) {
-  return w === 'Rectangular' ? 0 : winCoeff[w].length
+  return windowRadius(w)
 }
 const uniform = new Float64Array()
 export function sampleTime(s: Source, i: number, fs: number) {

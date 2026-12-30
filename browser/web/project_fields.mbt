@@ -22,7 +22,6 @@ fn Field::or_number(v : Field, default_value : Double) -> Double {
 ///|
 fn parameter_draft(p : Field) -> @dsp.Draft {
   let win = p.get("win").string()
-  let width = @dsp.window_coefficients(win).length()
   {
     fs: p.get("fs").number(),
     n: p.get("n").number(),
@@ -30,9 +29,7 @@ fn parameter_draft(p : Field) -> @dsp.Draft {
     start: p.get("start").number(),
     frames: p.get("frames").or_number(1),
     dcBins: p.get("dcBins").or_number(0),
-    radius: p
-    .get("radius")
-    .or_number(if win == "Rectangular" { 0.0 } else { width.to_double() }),
+    radius: p.get("radius").or_number(@dsp.window_radius(win).to_double()),
     nh: p.get("nh").number(),
     manual: p.get("search").string() == "manual",
     fin: p.get("fin").number(),

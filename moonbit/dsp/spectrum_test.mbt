@@ -57,3 +57,12 @@ test "unresolved and invalid measurements are distinct" {
   assert_true(@dsp.analyze(x, { ..p, search: Manual(0.0), }) is None)
   assert_true(@dsp.analyze(x, { ..p, n: 3, }) is None)
 }
+
+///|
+test "default integration radii for all periodic windows" {
+  assert_eq(@dsp.window_radius("Hann"), 2)
+  assert_eq(@dsp.window_radius("Hamming"), 2)
+  assert_eq(@dsp.window_radius("Blackman-Harris"), 4)
+  assert_eq(@dsp.window_radius("BH7"), 7)
+  assert_eq(@dsp.window_radius("Rectangular"), 0)
+}

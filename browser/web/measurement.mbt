@@ -187,11 +187,7 @@ pub fn diagnostic_report(a : Review, search_name : String) -> Diagnostics {
   let changed = s.times is Some(_) &&
     (a.p.get("fs").number() / rate - 1.0).abs() > 1.0e-6
   let win = a.p.get("win").string()
-  let width = if win == "Rectangular" {
-    0
-  } else {
-    @dsp.window_coefficients(win).length()
-  }
+  let width = @dsp.window_radius(win)
   let basic = spectrum_warnings(a, changed, search_name, width)
   let findings : Array[Finding] = []
   if s.capture is Some(c) {

@@ -1,10 +1,14 @@
-# ADC Studio · v0.17.9
+# ADC Studio · v0.17.10
 
-**[下载 v0.17.9 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.9/ADC-Studio-v0.17.9.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.9/ADC-Studio-v0.17.9.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.9/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.17.10 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.10/ADC-Studio-v0.17.10.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.10/ADC-Studio-v0.17.10.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.10/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 665 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 667 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
 
 [六个可复现实验](docs/scenarios.md) · [迁移与数值核验](docs/verification.md) · [MoonBit 库示例](moonbit/README.mbt.md) · [英文说明](README.en.md)
+
+## v0.17.10 · 统一频谱窗与仿真记录
+
+统一 FFT、工程恢复、SAR 校准与 NS-SAR 扫描的默认谱线积分半宽。CDAC、双音、NTF 与模型输出共用 MoonBit 记录参数，拒绝非有限模型输入与不符合首项归一约定的反馈系数。
 
 ## v0.17.9 · 可复算的源码统计与回归报告
 

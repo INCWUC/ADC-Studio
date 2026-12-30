@@ -76,12 +76,3 @@ pub fn capacitor_array(
     bits, cu, sigma, parasitic, topology, seed, label, percent,
   )
 }
-
-///|
-#export_name("cdacStream")
-pub fn cdac_stream(
-  values : FixedArray[Double],
-  bits : Int32,
-) -> FixedArray[Double]? {
-  @design.cdac_stream(values, bits)
-}

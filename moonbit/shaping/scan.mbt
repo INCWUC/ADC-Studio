@@ -262,11 +262,7 @@ pub fn measure_point(
     raise Limit("SAR 参数超出范围。")
   }
   let run = run_loop(p, a)
-  let radius = if p.win == "Rectangular" {
-    0
-  } else {
-    @dsp.window_coefficients(p.win).length()
-  }
+  let radius = @dsp.window_radius(p.win)
   let config : @dsp.SpectrumConfig = {
     fs: c.fs * 1.0e6,
     n: p.n,

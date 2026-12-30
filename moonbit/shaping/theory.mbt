@@ -121,11 +121,7 @@ pub fn loop_bin(p : LoopConfig) -> Int32 {
     return 0
   }
   let last = p.n / (2 * p.osr)
-  let w = if p.win == "Rectangular" {
-    0
-  } else {
-    @dsp.window_coefficients(p.win).length()
-  }
+  let w = @dsp.window_radius(p.win)
   let goal = 2 * (0.36 * last.to_double() / 2.0).floor().to_int() + 1
   for k = Int32::max(2 * w + 1, goal); k + w <= last; k = k + 2 {
     if 2 * k - w > last {

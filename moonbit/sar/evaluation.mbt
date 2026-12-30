@@ -57,11 +57,7 @@ pub fn evaluate(
     orders: 5,
     search: Full,
     guard_bins: 0,
-    radius: if external {
-      2
-    } else {
-      0
-    },
+    radius: @dsp.window_radius(window),
     frames: 1,
   }
   guard @dsp.analyze(raw, p) is Some(before) &&

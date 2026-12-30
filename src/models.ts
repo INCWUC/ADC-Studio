@@ -1,5 +1,5 @@
 import * as kernel from '../_build/adc-kernel.mjs'
-import { defaults, type Source } from './dsp'
+import { generatedSource, type Source } from './dsp'
 
 export const { adcFom, settling, budget, switchTrace, basicSar: sar } = kernel
 export function coherent(fs: number, n: number, target: number) {
@@ -46,16 +46,9 @@ export function capArray(
 
 // A static CDAC-transfer stress test. No comparator noise or timing errors.
 export function cdacStream(t: Float64Array, bits: number): Source {
-  const n = 8192
-  const samples = kernel.cdacStream(t, bits)
-  if (!samples) throw Error('CDAC 转移特性长度不符')
-  return {
-    samples,
-    bits,
-    name: 'CDAC_' + bits + 'bit.csv',
-    params: { ...defaults, n, win: 'Rectangular' },
-    note: 'CDAC 静态传输模拟，10 MS/s 相干单音',
-  }
+  const source = kernel.cdacStream(t, bits)
+  if (!source) throw Error('CDAC 转移特性长度不符')
+  return generatedSource(source)
 }
 
 export function centroid(bits: number) {
@@ -102,37 +95,20 @@ export function simulate(
   p: Sim,
   N = 16384,
 ): { source: Source; residual: Float64Array; state: Float64Array; clips: number; bin: number } {
-  const result = kernel.simulate({ ...p, architecture: p.loop }, N)
+  const result = kernel.simulate({ ...p, architecture: p.loop }, N, p.fs)
   if (!result) throw Error('仿真参数超出范围。')
-  const { signal, residual, state, clips, bin } = result
-  const source: Source = {
-    samples: signal,
-    bits: p.bits,
-    name: p.loop + '_' + p.bits + 'bit_OSR' + p.osr + '.csv',
-    params: { ...defaults, n: N, fs: p.fs, osr: p.osr, win: 'Rectangular' },
-    note: '离散时间逐位量化模型，非实测数据',
-  }
-  return { source, residual, state, clips, bin }
+  return { ...result, source: generatedSource(result.source) }
 }
 
 // Error feedback from a user-designed monic NTF B(z)/A(z).
 // r = x + feedback - y, feedback = ((A - B) / A) r.
 export function closedLoopNTF(A: number[], B: number[], bits: number, osr: number, level: number, N = 16384) {
-  const result = kernel.closedLoop(A, B, bits, osr, level, N)
-  if (!result) return null
-  const { samples, clipped, peak } = result
-  return { source: ntfSource(samples, bits, osr, A.length - 1), clipped, peak }
+  const r = kernel.closedLoop(A, B, bits, osr, level, N)
+  return r ? { ...r, source: generatedSource(r.source) } : null
 }
 
-export function ntfSource(samples: Float64Array, bits: number, osr: number, order: number): Source {
-  return {
-    name: 'NTF_EF_' + order + 'ord_' + bits + 'bit.csv',
-    params: { ...defaults, n: samples.length, win: 'Rectangular', osr, fs: 16e6 },
-    samples,
-    bits,
-    note: '自定义 NTF 的误差反馈量化器 · 理想模型',
-  }
-}
+export const ntfSource = (...args: Parameters<typeof kernel.ntfSource>) =>
+  generatedSource(kernel.ntfSource(...args))
 
 export type RootPoint = { re: number; im: number }
 export const { poly, ntfPower, ntfResponse } = kernel
