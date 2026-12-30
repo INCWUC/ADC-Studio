@@ -329,23 +329,12 @@ declare module '*/adc-kernel.mjs' {
   export function errorRms(r: Records, c: Coeff): number
 
   type Lane = Required<import('./scope').Lane>
-  export function outputValues(x: Float64Array, bits: number): Float64Array
-  export function lanePlan(
+  export function outputLane(source: import('./dsp').Source, fs: number): import('./scope').Lane
+  export function scopeChannels(
+    data: import('./cadence').Dataset,
     channels: import('./capture').Channel[],
-    used: number[],
-    mode: string,
-    time: number,
-    clock: number,
-    edge: boolean,
-  ): {
-    id: number
-    name: string
-    unit: string
-    bus: boolean
-    digital: boolean
-    main: boolean
-    required: boolean
-  }[]
+    settings: import('./capture').CaptureSettings,
+  ): (import('./scope').Lane & { threshold: number })[]
   export function scopeWindow(
     l: Lane,
     start: number,
@@ -357,16 +346,9 @@ declare module '*/adc-kernel.mjs' {
   export function observedMargins(lanes: Lane[], t: number): number[]
   export function displayIndices(l: Lane, t0: number, t1: number, w: number): number[]
   export function alignTrace(
-    clock: Lane,
-    vp: Lane,
-    vn: Lane,
-    bit: Lane,
-    present: boolean,
+    data: import('./cadence').Dataset,
+    settings: import('./sarSwitch').AlignOptions,
     n: number,
-    skip: number,
-    fall: boolean,
-    threshold: number,
-    ns: number,
   ): { time: number; vp: number; vn: number; decision: number }[]
   export function switching(
     a: SarNetwork,

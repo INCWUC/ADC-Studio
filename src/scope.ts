@@ -1,5 +1,5 @@
 import * as engine from '../_build/adc-kernel.mjs'
-import { wave, useIds, type CaptureSettings, type FileInfo } from './capture'
+import type { CaptureSettings, FileInfo } from './capture'
 import type { Dataset } from './cadence'
 import type { Source } from './dsp'
 
@@ -16,49 +16,12 @@ export type Lane = {
   threshold?: number
 }
 export function scopeChannels(data: Dataset, info: FileInfo, s: CaptureSettings) {
-  const channels = engine.lanePlan(
-    info.channels,
-    useIds(info, s),
-    s.mode,
-    s.time,
-    s.clock,
-    s.sampling === 'edge',
-  )
-  const lanes: Lane[] = []
-  for (const { id, name, unit, bus, digital, main, required } of channels) {
-    try {
-      const w = wave(data, info, s, id, !main)
-      if (!w.t && s.sampling !== 'rows') continue
-      lanes.push({
-        name,
-        id,
-        t: w.t,
-        v: w.v,
-        scale: w.t ? w.scale : 1 / s.fs,
-        unit,
-        hold: w.hold || bus,
-        bus,
-        digital,
-        threshold: main && s.mode === 'bits' ? s.logic : undefined,
-      })
-    } catch {
-      if (required) throw Error('无法对齐通道 ' + name + '，请检查时间轴。')
-    }
-  }
-  return lanes
+  return engine.scopeChannels(data, info.channels, s).map((lane) => ({
+    ...lane,
+    threshold: Number.isFinite(lane.threshold) ? lane.threshold : undefined,
+  }))
 }
-export function outputLane(s: Source, fs: number): Lane {
-  return {
-    name: s.bits ? 'DOUT · 取样' : 'ADC · 取样',
-    id: -1,
-    scale: s.times ? 1 : 1 / fs,
-    t: s.times,
-    v: engine.outputValues(s.samples, s.bits ?? 0),
-    bus: !!s.bits,
-    hold: !!s.bits,
-    unit: s.bits ? 'code' : 'FS',
-  }
-}
+export const outputLane = engine.outputLane
 export const timeAt = (l: Lane, i: number) => (l.t ? l.t[i] : i) * l.scale
 const uniform = new Float64Array()
 export const scopeLane = (l: Lane): Required<Lane> => ({

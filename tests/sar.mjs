@@ -85,6 +85,9 @@ const a = buildSar(config),
 const read = (name) => parseWaveText(fs.readFileSync('examples/SAR/SAR_' + name + '.csv', 'utf8'))
 const settings = { clk: 1, vp: 2, vn: 3, bit: 4, fall: false, level: 0.5, delay: 0, skip: 0 }
 const aligned = alignTrace(read('scope'), settings, a.n)
+for (const invalid of [{ vn: settings.vp }, { bit: settings.clk }, { clk: 0.5 }, { skip: -1 }]) {
+  assert.throws(() => alignTrace(read('scope'), { ...settings, ...invalid }, a.n), /独立|单调时间轴|判决次数/)
+}
 aligned.forEach((r, i) => {
   near(r.vp, rows[i].vp)
   near(r.vn, rows[i].vn)

@@ -237,3 +237,78 @@ pub fn align(
   }
   Ok(FixedArray::from_array(rows[:]))
 }
+
+///|
+/// Select a simulator trace with its own time column. Duplicate timestamps
+/// are legal at a logic transition, but a reversed time axis is not.
+fn alignment_lane(columns : FixedArray[Column], id : Int32) -> Lane? {
+  if id < 0 || id >= columns.length() {
+    return None
+  }
+  let signal = columns[id]
+  if signal.clock < 0 || signal.clock >= columns.length() || signal.clock == id {
+    return None
+  }
+  let axis = columns[signal.clock]
+  if axis.v.length() != signal.v.length() ||
+    check_times(axis.v, signal.name) != "" {
+    return None
+  }
+  Some({
+    t: axis.v,
+    v: signal.v,
+    scale: if axis.scale == 0.0 {
+      1.0
+    } else {
+      axis.scale
+    },
+    hold: signal.kind is ("logic" | "bus"),
+    digital: false,
+    threshold: @double.not_a_number,
+  })
+}
+
+///|
+pub(all) struct Plates {
+  clk : Int32
+  vp : Int32
+  vn : Int32
+  bit : Int32
+}
+
+///|
+/// Align a conversion's differential top plates and optional comparator
+/// decisions. Column numbers are zero-based. A negative bit index omits
+/// the comparator signal. The delay is in seconds.
+pub fn align_columns(
+  columns : FixedArray[Column],
+  ids : Plates,
+  n : Int32,
+  skip : Int32,
+  fall : Bool,
+  level : Double,
+  delay : Double,
+) -> Result[FixedArray[Aligned], String] {
+  let issue = "请检查信号列及对应的单调时间轴。"
+  guard alignment_lane(columns, ids.clk) is Some(clock) else {
+    return Err(issue)
+  }
+  guard alignment_lane(columns, ids.vp) is Some(vp) else { return Err(issue) }
+  guard alignment_lane(columns, ids.vn) is Some(vn) else { return Err(issue) }
+  let bit = alignment_lane(columns, ids.bit)
+  if ids.bit >= 0 && bit is None {
+    return Err(issue)
+  }
+  if ids.clk == ids.vp ||
+    ids.clk == ids.vn ||
+    ids.clk == ids.bit ||
+    ids.vp == ids.vn ||
+    ids.vp == ids.bit ||
+    ids.vn == ids.bit {
+    return Err("时钟、两路顶板与判决信号必须独立。")
+  }
+  if n < 1 || skip < 0 || !level.is_finite() || !delay.is_finite() {
+    return Err("请检查判决次数、起点、阈值与延时。")
+  }
+  align(clock, vp, vn, bit, n, skip, fall, level, delay)
+}

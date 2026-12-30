@@ -1,10 +1,14 @@
-# ADC Studio · v0.17.4
+# ADC Studio · v0.17.5
 
-**[下载 v0.17.4 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.4/ADC-Studio-v0.17.4.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.4/ADC-Studio-v0.17.4.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.4/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.17.5 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.5/ADC-Studio-v0.17.5.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.5/ADC-Studio-v0.17.5.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.5/SHA256SUMS.txt) · [English](README.en.md)
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 665 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
 
 [六个可复现实验](docs/scenarios.md) · [MoonBit 库示例](moonbit/README.mbt.md) · [英文说明](README.en.md)
+
+## v0.17.5 · 示波通道与多时间轴对齐
+
+时域页面与采样流程共用 MoonBit 波形选择逻辑，保留模拟插值和数字保持行为。算法库可接收带独立时间轴的顶板、电平、比较器和时钟列，支持跳过启动边沿、延时取样和缺省判决线。
 
 ## v0.17.4 · SAR 回放与实测记录对比
 

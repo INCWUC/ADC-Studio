@@ -271,6 +271,32 @@ same(
   old.alignTrace(old.parseWaveText(scopeText), setting, 12),
   now.alignTrace(now.parseWaveText(scopeText), setting, 12),
 )
+for (const mask of [-1, 4]) {
+  const config = { ...setting, bit: mask, skip: 1 }
+  same(
+    'plate decisions',
+    old.alignTrace(old.parseWaveText(scopeText), config, 10),
+    now.alignTrace(now.parseWaveText(scopeText), config, 10),
+  )
+}
+for (const name of [
+  'ViVA_DOUT_EOC.vcsv',
+  'ViVA_Differential.csv',
+  'Spectre_12bit.csv',
+  'SAR_EOC_settling.csv',
+]) {
+  function scopeSnapshot(api) {
+    const d = api.parseWaveText(readFileSync('examples/' + name, 'utf8'))
+    const info = api.describe(d, api.defaults)
+    const raw = api.scopeChannels(d, info, info.initial)
+    const rows = api.scopeChannels(d, info, { ...info.initial, time: -1, sampling: 'rows' })
+    const { source } = api.extract(d, info, info.initial, api.defaults)
+    const output = api.outputLane(source, source.params.fs)
+    const uniform = api.outputLane({ ...source, times: undefined }, source.params.fs)
+    return { raw, rows, output, uniform }
+  }
+  same('scope channel grids', scopeSnapshot(old), scopeSnapshot(now))
+}
 function delayFixture(api) {
   const data = api.parseWaveText(readFileSync('examples/SAR_EOC_settling.csv', 'utf8'))
   const info = api.describe(data, api.defaults)

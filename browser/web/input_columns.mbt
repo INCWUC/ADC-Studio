@@ -230,14 +230,28 @@ pub fn signal_wave(
   id : Int32,
   clock : Bool,
 ) -> SelectedWave {
+  match select_wave(cols, channels, s, id, clock) {
+    Ok(w) => w
+    Err(msg) => signal_issue(msg)
+  }
+}
+
+///|
+fn select_wave(
+  cols : FixedArray[InputColumn],
+  channels : FixedArray[ChannelMeta],
+  s : ImportPlan,
+  id : Int32,
+  clock : Bool,
+) -> Result[SelectedWave, String] {
   let axis = time_axis(channels, s.time, id)
   if id < 0 || id >= cols.length() || id >= channels.length() || id == axis {
     if clock && (id < 0 || id >= cols.length()) {
-      return signal_issue(
+      return Err(
         "请选择 CLK 或 EOC 作为取样时钟。若文件没有时钟列，请使用固定采样率。",
       )
     }
-    return signal_issue(
+    return Err(
       "请选择有效的信号列，信号与时间列不能相同。",
     )
   }
@@ -251,11 +265,11 @@ pub fn signal_wave(
     cols[id]
     .column()
     .trace(time, s.mode, s.scale, s.linear, clock, c.min, c.max) {
-    Err(msg) => signal_issue(msg)
+    Err(msg) => Err(msg)
     Ok(t) => {
       let timed = t.t.length() > 0
       let last = t.v.length() - 1
-      {
+      Ok({
         id,
         axisId: axis,
         name: t.name,
@@ -277,7 +291,7 @@ pub fn signal_wave(
         } else {
           last.to_double() / s.fs
         },
-      }
+      })
     }
   }
 }

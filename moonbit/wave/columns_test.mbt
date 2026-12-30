@@ -59,3 +59,59 @@ test "independent axes validate every segment, including tied time stamps" {
   assert_true(at_rows.hold)
   assert_eq(at_rows.t.length(), 0)
 }
+
+///|
+test "clocked top plates use independent axes, held edges and optional decisions" {
+  let zero = level_column()
+  let axis = {
+    ..zero,
+    kind: "time",
+    v: [0.0, 1.0, 2.0, 3.0],
+    clock: -1,
+    scale: 0.5,
+  }
+  let clk = { ..zero, kind: "logic", v: [0.0, 1.0, 0.0, 1.0], }
+  let other = { ..axis, v: [0.0, 1.0, 1.0, 2.0], scale: 1.0, }
+  let vp = { ..zero, v: [0.0, 2.0, 4.0, 6.0], }
+  let vn = { ..zero, v: [0.0, 1.0, 3.0, 5.0], clock: 2, }
+  let decision = { ..clk, v: [0, 0, 1, 1], }
+  let cols : FixedArray[@wave.Column] = [axis, clk, other, vp, vn, decision]
+  let ids : @wave.Plates = { clk: 1, vp: 3, vn: 4, bit: 5, }
+  let rows = @wave.align_columns(cols, ids, 2, 0, false, 0.5, 0.0).unwrap()
+  assert_eq(rows[0].time, 0.5)
+  assert_eq(rows[0].vp, 2.0)
+  assert_eq(rows[0].vn, 0.5)
+  assert_eq(rows[0].decision, 0)
+  assert_eq(rows[1].time, 1.5)
+  assert_eq(rows[1].vn, 4.0)
+  assert_eq(rows[1].decision, 1)
+  let optional = @wave.align_columns(
+    cols,
+    { ..ids, bit: -1, },
+    1,
+    0,
+    true,
+    0.5,
+    0.0,
+  ).unwrap()
+  assert_eq(optional[0].time, 1.0)
+  assert_eq(optional[0].vn, 3.0)
+  assert_eq(optional[0].decision, -1)
+  assert_true(
+    @wave.align_columns(cols, { ..ids, bit: 1, }, 2, 0, false, 0.5, 0.0)
+    is Err(_),
+  )
+  assert_true(@wave.align_columns(cols, ids, 2, -1, false, 0.5, 0.0) is Err(_))
+  let malformed : Array[FixedArray[Double]] = [
+    [0.0, 1.0, 0.0, 2.0],
+    [0.0, 1.0],
+    [0.0, 1.0, 0.0 / 0.0, 2.0],
+  ]
+  for bad in malformed {
+    let invalid = cols.copy()
+    invalid[2] = { ..other, v: bad, }
+    assert_true(
+      @wave.align_columns(invalid, ids, 2, 0, false, 0.5, 0.0) is Err(_),
+    )
+  }
+}
