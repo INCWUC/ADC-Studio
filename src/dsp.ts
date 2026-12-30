@@ -10,13 +10,13 @@ import {
   windowCoefficients,
   peakOffset,
   noiseTrend as trend,
-  analyzeSpectrum,
+  analyzeRecord,
   formatNumber,
   shortDecimal,
   formatCount,
   formatHz,
   frameStats as segmentStats,
-  fftIssue,
+  analysisIssue,
 } from '../_build/adc-kernel.mjs'
 export { dbp, amp, offsetCode, peakOffset }
 // Full scale is the peak value of a full-scale sine, normalized to 1.
@@ -102,23 +102,7 @@ export function fft(re: Float64Array, im: Float64Array) {
   if (!transformFor(re.length)(re, im)) throw Error('FFT 数组长度不符')
 }
 export function valid(s: Source, p: Params) {
-  const { frames = 1, dcBins = 0, radius = widthFor(p.win) } = p
-  const input = (v: unknown) => (typeof v === 'number' ? v : NaN)
-  return fftIssue(
-    {
-      fs: input(p.fs),
-      n: input(p.n),
-      osr: input(p.osr),
-      start: input(p.start),
-      nh: input(p.nh),
-      frames: input(frames),
-      dcBins: input(dcBins),
-      radius: input(radius),
-      manual: p.search === 'manual',
-      fin: input(p.fin),
-    },
-    s.samples.length,
-  )
+  return analysisIssue(p, s.samples.length)
 }
 export type Tone = {
   order: number
@@ -149,52 +133,7 @@ export function frameStats(rows: FrameResult[], df: number) {
   const result = segmentStats(rows, df)
   return { ...result, worst: result.worst ?? undefined }
 }
-export function analyze(s: Source, p: Params) {
-  const msg = valid(s, p)
-  if (msg) throw Error(msg)
-  const { fs, n, win, nh, osr, start, frames = 1, search = 'all', dcBins = 0, radius = widthFor(win) } = p
-  const x = s.samples.subarray(start, start + n * frames)
-  const r = analyzeSpectrum(x, n, fs, win, osr, nh, frames, dcBins, radius, search, p.fin ?? 0)
-  if (!r) throw Error('采样段存在空值或非数值。')
-  const {
-    segments: raw,
-    trend,
-    noise_db: noiseDb,
-    integrated_rms: integratedRms,
-    global_peak: globalPeak,
-    slope_lo: slopeLo,
-    slope_hi: slopeHi,
-    offset_bins: offsetBins,
-    ...metrics
-  } = r
-  const segments: FrameResult[] = raw.map((row) => {
-    const first = start + row.start
-    return { ...row, start: first, time: sampleTime(s, first, fs), endTime: sampleTime(s, first + n - 1, fs) }
-  })
-  return {
-    ...metrics,
-    segments,
-    stability: frameStats(segments, r.df),
-    signalHz: r.tones[0].empty ? NaN : r.tones[0].freq,
-    noiseDb,
-    integratedRms,
-    frames,
-    search,
-    radius,
-    dcBins,
-    globalPeak,
-    x,
-    spurBin: r.spurs[0]?.bin ?? 0,
-    slope: trend.slope,
-    slopeFit: trend.fit,
-    slopeGroups: trend.groups,
-    slopeLo,
-    slopeHi,
-    offsetBins,
-    p,
-    source: s,
-  }
-}
+export const analyze = analyzeRecord
 export function noiseTrend(
   spectrum: Float64Array,
   mask: Int16Array,

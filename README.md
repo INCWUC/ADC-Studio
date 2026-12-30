@@ -1,8 +1,12 @@
-# ADC Studio · v0.16.2
+# ADC Studio · v0.16.3
 
-**[下载 v0.16.2 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.2/ADC-Studio-v0.16.2.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.2/ADC-Studio-v0.16.2.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.2/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.16.3 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.3/ADC-Studio-v0.16.3.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.3/ADC-Studio-v0.16.3.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.3/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 662 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 663 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.16.3 · 统一 FFT 测量与诊断模型
+
+应用的 FFT 参数、频谱、绝对分段时间、稳定性、谐波和诊断信息在 MoonBit 中形成统一测量记录。主界面、分段检查、报告与批量分析继续使用原始采样缓冲区的选定区间。
 
 ## v0.16.2 · 延时扫描与稳定区间复核
 

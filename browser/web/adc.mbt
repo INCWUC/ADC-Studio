@@ -56,39 +56,6 @@ pub fn trend(
 }
 
 ///|
-#export_name("analyzeSpectrum")
-pub fn analyze_spectrum(
-  x : FixedArray[Double],
-  n : Int32,
-  fs : Double,
-  window : String,
-  osr : Double,
-  orders : Int32,
-  frames : Int32,
-  dc_bins : Int32,
-  radius : Int32,
-  search : String,
-  fin : Double,
-) -> @dsp.Spectrum? {
-  let config : @dsp.SpectrumConfig = {
-    n,
-    fs,
-    window,
-    osr,
-    orders,
-    frames,
-    guard_bins: dc_bins,
-    radius,
-    search: match search {
-      "manual" => Manual(fin)
-      "band" => InBand
-      _ => Full
-    },
-  }
-  @dsp.analyze(x, config)
-}
-
-///|
 #export_name("normal")
 pub fn normal(seed : Int32) -> () -> Double {
   @dsp.normal(seed)

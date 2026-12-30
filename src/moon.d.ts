@@ -16,53 +16,39 @@ declare module '*/adc-kernel.mjs' {
     stop: number,
     max: number,
   ): Trend
-  export function analyzeSpectrum(
-    x: Float64Array,
-    n: number,
-    fs: number,
-    window: string,
-    osr: number,
-    orders: number,
-    frames: number,
-    dc: number,
-    radius: number,
-    search: string,
-    fin: number,
-  ):
-    | undefined
-    | {
-        spectrum: Float64Array<ArrayBuffer>
-        power: Float64Array<ArrayBuffer>
-        segments: Omit<import('./dsp').FrameResult, 'time' | 'endTime'>[]
-        tones: import('./dsp').Tone[]
-        spurs: { bin: number; freq: number; db: number; dbc: number; order: number }[]
-        density: number
-        noise_db: number
-        integrated_rms: number
-        global_peak: number
-        enob: number
-        sndr: number
-        snr: number
-        sfdr: number
-        thd: number
-        floor: number
-        enbw: number
-        df: number
-        last: number
-        half: number
-        peak: number
-        dc: number
-        min: number
-        max: number
-        clip: number
-        leakage: boolean
-        drift: number
-        trend: Trend
-        slope_lo: number
-        slope_hi: number
-        offset_bins: number
-        reason: string
-      }
+  type FitSpectrum = {
+    spectrum: Float64Array<ArrayBuffer>
+    power: Float64Array<ArrayBuffer>
+    segments: Omit<import('./dsp').FrameResult, 'time' | 'endTime'>[]
+    tones: import('./dsp').Tone[]
+    spurs: { bin: number; freq: number; db: number; dbc: number; order: number }[]
+    density: number
+    noise_db: number
+    integrated_rms: number
+    global_peak: number
+    enob: number
+    sndr: number
+    snr: number
+    sfdr: number
+    thd: number
+    floor: number
+    enbw: number
+    df: number
+    last: number
+    half: number
+    peak: number
+    dc: number
+    min: number
+    max: number
+    clip: number
+    leakage: boolean
+    drift: number
+    trend: Trend
+    slope_lo: number
+    slope_hi: number
+    offset_bins: number
+    reason: string
+  }
 
   export function demoValues(mode: number): Float64Array<ArrayBuffer>
   export function normal(seed: number): () => number
@@ -701,27 +687,47 @@ declare module '*/adc-kernel.mjs' {
     worst: number | undefined
     warnings: string[]
   }
-  export function fftIssue(
-    d: {
-      fs: number
-      n: number
-      osr: number
-      nh: number
-      frames: number
-      radius: number
-      start: number
-      dcBins: number
-      manual: boolean
-      fin: number
-    },
-    length: number,
-  ): string
-
-  type Review = import('./dsp').Analysis
+  export function analysisIssue(p: import('./dsp').Params, length: number): string
+  export function analyzeRecord(
+    source: import('./dsp').Source,
+    params: import('./dsp').Params,
+  ): Omit<
+    FitSpectrum,
+    | 'trend'
+    | 'segments'
+    | 'global_peak'
+    | 'noise_db'
+    | 'integrated_rms'
+    | 'slope_lo'
+    | 'slope_hi'
+    | 'offset_bins'
+  > & {
+    source: import('./dsp').Source
+    p: import('./dsp').Params
+    segments: import('./dsp').FrameResult[]
+    stability: ReturnType<typeof frameStats>
+    signalHz: number
+    noiseDb: number
+    integratedRms: number
+    frames: number
+    search: import('./dsp').SearchMode
+    radius: number
+    dcBins: number
+    globalPeak: number
+    x: Float64Array
+    spurBin: number
+    slope: number
+    slopeFit: number
+    slopeGroups: number
+    slopeLo: number
+    slopeHi: number
+    offsetBins: number
+  }
   type Finding = import('./diagnostics').Finding
-  export function spectrumWarnings(a: Review, rateChanged: boolean, search: string, width: number): string[]
-  export function reviewTiming(c: import('./capture').CaptureRecord, clock: string, rate: number): Finding[]
-  export function reviewSpectrum(a: Review, n: number, window: string, bits: number): Finding[]
+  export function diagnosticReport(
+    a: ReturnType<typeof analyzeRecord>,
+    search: string,
+  ): { basic: string[]; issues: string[]; findings: Finding[] }
 
   export function indexedBits(time: boolean[], index: number, bits: number): number[]
   export function readMatrix(
@@ -890,7 +896,6 @@ declare module '*/adc-kernel.mjs' {
   export function compareSar(a: SarNetwork): number[]
   export function alignmentExample(rows: import('./sarSwitch').SwitchStep[]): string
 
-  type FitSpectrum = NonNullable<ReturnType<typeof analyzeSpectrum>>
   export function evaluateCalibration(
     a: SarNetwork,
     training: Records,

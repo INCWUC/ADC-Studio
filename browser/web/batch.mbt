@@ -39,26 +39,11 @@ pub fn sweep_wave(
 ) -> @bench.DelayResult {
   let s = c.settings
   let d = parameter_draft(parameters)
-  let window = parameters.get("win").string()
   let issue = fft_issue(d, 2097152)
   if issue != "" {
     return delay_error(issue)
   }
-  let spectrum : @dsp.SpectrumConfig = {
-    n: d.n.to_int(),
-    fs: d.fs,
-    osr: d.osr,
-    window,
-    orders: d.nh.to_int(),
-    frames: d.frames.to_int(),
-    guard_bins: d.dcBins.to_int(),
-    radius: d.radius.to_int(),
-    search: match parameters.get("search").string() {
-      "manual" => Manual(d.fin)
-      "band" => InBand
-      _ => Full
-    },
-  }
+  let spectrum = spectrum_config(d, parameters)
   let prepared = resolve_input(data, channels, s)
   let input : @bench.DelayInput = {
     signals: prepared.traces,

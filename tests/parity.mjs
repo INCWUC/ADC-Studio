@@ -75,6 +75,12 @@ for (const win of old.winTypes)
       }
       const prev = old.analyze(s, p),
         cur = now.analyze(s, p)
+      assert.deepEqual(Object.keys(cur).sort(), Object.keys(prev).sort(), 'all applied FFT fields')
+      assert.equal(cur.source, s, 'source identity')
+      assert.equal(cur.p, p, 'active parameter identity')
+      assert.equal(cur.x.buffer, s.samples.buffer, 'shared waveform backing memory')
+      assert.equal(cur.x.byteOffset, s.samples.byteOffset + p.start * Float64Array.BYTES_PER_ELEMENT)
+      assert.equal(cur.x.length, n * frames)
       same('Diagnostic evidence', old.diagnose(prev), now.diagnose(cur))
       same('Analysis warnings', old.issues(prev), now.issues(cur))
       for (const [k, expected] of Object.entries(prev)) {

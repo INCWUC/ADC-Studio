@@ -29,6 +29,22 @@ pub(all) struct Review {
   slopeHi : Double
   spectrum : FixedArray[Double]
   x : FixedArray[Double]
+  p : Field
+  source : SourceData
+  frames : Int32
+  segments : FixedArray[FrameResult]
+  power : FixedArray[Double]
+  min : Double
+  max : Double
+  half : Int32
+  enob : Double
+  thd : Double
+  sfdr : Double
+  density : Double
+  noiseDb : Double
+  integratedRms : Double
+  signalHz : Double
+  spurBin : Int32
 }
 
 ///|
@@ -41,18 +57,7 @@ pub(all) struct Finding {
 }
 
 ///|
-pub(all) struct Timing {
-  minPeriod : Double
-  maxPeriod : Double
-  deltaPct : Double
-  near : Int32
-  maxGap : Double
-  warnings : FixedArray[String]
-}
-
-///|
-#export_name("spectrumWarnings")
-pub fn spectrum_warnings(
+fn spectrum_warnings(
   a : Review,
   rate_changed : Bool,
   search_name : String,
@@ -144,9 +149,8 @@ pub fn spectrum_warnings(
 }
 
 ///|
-#export_name("reviewTiming")
-pub fn review_timing(
-  c : Timing,
+fn review_timing(
+  c : CaptureRecord,
   clock : String,
   rate : Double,
 ) -> FixedArray[Finding] {
@@ -219,8 +223,7 @@ pub fn review_timing(
 }
 
 ///|
-#export_name("reviewSpectrum")
-pub fn review_spectrum(
+fn review_spectrum(
   a : Review,
   n : Int32,
   window : String,

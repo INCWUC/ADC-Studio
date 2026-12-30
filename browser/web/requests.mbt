@@ -1,6 +1,5 @@
 ///|
-#export_name("fftIssue")
-pub fn fft_issue(draft : @dsp.Draft, length : Int32) -> String {
+fn fft_issue(draft : @dsp.Draft, length : Int32) -> String {
   match draft.issue(length) {
     None => ""
     Some(Frames) => "平均段数需在 1 到 128 之间"
