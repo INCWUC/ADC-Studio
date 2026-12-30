@@ -110,12 +110,7 @@ fn survey_dots(
     palette[family.name] = family.ink
   }
   fn ink(p : Paper) -> String {
-    for tag in p.tags {
-      if io.active.iter().any(fn(k) { k == tag }) {
-        return palette.get_or_default(tag, "var(--quiet)")
-      }
-    }
-    palette.get_or_default(p.tags[0], "var(--quiet)")
+    palette.get_or_default(p.pick_tag(io.active), "var(--quiet)")
   }
   let highlighted = if filtered && lit.length() <= 50 {
     let style = attrs()
@@ -186,17 +181,6 @@ fn survey_dots(
 }
 
 ///|
-fn scale_label(v : Double) -> String {
-  if v < 1.0 || v >= 1.0e15 {
-    return @format.scientific(v, 2).replace(old="e+", new="e")
-  }
-  let k = Int32::min(4, (@math.log10(v) / 3.0 + 1.0e-12).floor().to_int())
-  let suffix = ["", " k", " M", " G", " T"]
-  decimal(@format.significant(v / @math.pow(1000.0, k.to_double()), 4)) +
-  suffix[k]
-}
-
-///|
 fn survey_axes(
   g : Axes,
   dimension : String,
@@ -220,7 +204,7 @@ fn survey_axes(
       .set("strokeDasharray", "4 4"),
     )
     let mark = if i % g.xStep == 0 {
-      axis_text(scale_label(t), x, g.bottom + 19.0, "middle")
+      axis_text(@format.scale_label(t), x, g.bottom + 19.0, "middle")
     } else {
       @r.empty()
     }
@@ -291,7 +275,7 @@ fn survey_axes(
 
 ///|
 fn design_markers(io : SeriesMap, g : Axes) -> @r.Node {
-  let diamond = "M0 -10L10 0L0 10L-10 0Z"
+  let diamond = diamond_shape
   let guides = if g.labels.length() > 0 {
     h(
       "g",
@@ -369,7 +353,7 @@ fn design_markers(io : SeriesMap, g : Axes) -> @r.Node {
     let m = g.labels[i]
     let k = m.index
     let chosen = k == io.reference
-    let mark = design_letter(k)
+    let mark = @bench.design_letter(k)
     let p = cls("point-badge")
       .set("key", k)
       .set("data-design", mark)
@@ -604,7 +588,7 @@ fn survey_note(
     ""
   }
   let base = if io.points.length() > 1 {
-    "基准 " + design_letter(io.reference) + " · "
+    "基准 " + @bench.design_letter(io.reference) + " · "
   } else {
     ""
   }

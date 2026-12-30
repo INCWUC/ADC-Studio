@@ -15,13 +15,7 @@ priv struct SurveyTable {
 
 ///|
 fn survey_tag(t : SurveyTable, p : Paper) -> @r.Node {
-  let mut family = p.tags[0]
-  for v in p.tags {
-    if t.active.iter().any(fn(k) { k == v }) {
-      family = v
-      break
-    }
-  }
+  let family = p.pick_tag(t.active)
   let mut ink = "var(--quiet)"
   for item in t.families {
     if item.name == family {

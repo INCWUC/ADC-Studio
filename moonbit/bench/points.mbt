@@ -144,3 +144,23 @@ pub fn DesignPoint::apply_milliwatts(
   let text = raw.trim().to_owned()
   { ..self, power: numeric(text, false) / 1000.0, known: text != "", }
 }
+
+///|
+pub fn design_name(source : String) -> String {
+  match source {
+    "demo" => "示例 FFT"
+    "fft" => "FFT 快照"
+    "pvt" => "PVT 快照"
+    "pvtDemo" => "PVT 示例"
+    _ => "手动输入"
+  }
+}
+
+///|
+pub fn design_letter(i : Int32) -> String {
+  if i >= 0 && i < 6 {
+    "ABCDEF"[i:i + 1].to_owned()
+  } else {
+    ""
+  }
+}

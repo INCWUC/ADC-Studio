@@ -20,7 +20,7 @@ pub fn point_strip(
 ) -> @r.Node {
   let buttons = FixedArray::makei(c.points.length(), fn(i) {
     let d = c.points[i]
-    let mark = design_letter(i)
+    let mark = @bench.design_letter(i)
     let value = @format.reading(d.reading(axis), axis)
     let title = mark +
       " · " +
@@ -78,7 +78,7 @@ pub fn design_compare(
   let title = h("div", cls("point-head").set("role", "row"), labels)
   let entries = FixedArray::makei(points.length(), fn(i) {
     let d = points[i]
-    let mark = design_letter(i)
+    let mark = @bench.design_letter(i)
     let base = i == c.reference
     let select = attrs()
       .set("aria-label", "设为基准 " + mark)
@@ -89,7 +89,7 @@ pub fn design_compare(
       .set("role", "row")
       .set("style", comparison_style(c, i))
     let name = (if base { "基准 · " } else { "" }) +
-      design_name(d.source) +
+      @bench.design_name(d.source) +
       review_suffix(d)
     let rowhead = h("button", select, [
       plain("i", mark),
@@ -137,7 +137,7 @@ pub fn design_compare(
     [title, @r.fragment(entries)],
   )
   let help = "点名称切换基准。下排读数相对 " +
-    design_letter(c.reference) +
+    @bench.design_letter(c.reference) +
     "，SNDR 与 Schreier 为差值，功耗与 Walden 为倍率。横线表示缺少数据。"
   h("section", cls("card design-compare"), [head, table, plain("p", help)])
 }

@@ -1,6 +1,7 @@
 ///|
 fn flatten_cells(
   table : FixedArray[FixedArray[@report.Cell]],
+  blank~ : TableValue = table_blank(),
 ) -> FixedArray[FixedArray[TableValue]] {
   FixedArray::makei(table.length(), fn(i) {
     let row = table[i]
@@ -8,7 +9,7 @@ fn flatten_cells(
       match row[k] {
         Text(s) => table_label(s)
         Numeric(v) => table_reading(v)
-        Empty => table_blank()
+        Empty => blank
       }
     })
   })

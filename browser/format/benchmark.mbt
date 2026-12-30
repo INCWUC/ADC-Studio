@@ -51,3 +51,13 @@ pub fn difference(n : Double, base : Double, axis : String) -> String {
 pub fn rate(fs : Double) -> String {
   hz(fs, 3).replace_all(old="Hz", new="S/s")
 }
+
+///|
+pub fn scale_label(v : Double) -> String {
+  if v < 1.0 || v >= 1.0e15 {
+    return scientific(v, 2).replace(old="e+", new="e")
+  }
+  let k = Int32::min(4, (@math.log10(v) / 3.0 + 1.0e-12).floor().to_int())
+  let suffix = ["", " k", " M", " G", " T"]
+  decimal(significant(v / @math.pow(1000.0, k.to_double()), 4)) + suffix[k]
+}

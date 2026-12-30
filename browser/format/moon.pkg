@@ -1,3 +1,7 @@
+import {
+  "moonbitlang/core/math",
+}
+
 options(
   supported_targets: "+js",
 )

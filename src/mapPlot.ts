@@ -3,11 +3,7 @@ import { papers, type Dimension, type Paper } from './survey'
 import { designIndex, designList, performanceOf, scaleValue, type Axis, type Benchmark } from './benchmark'
 
 export const xTitle = (key: Dimension) => (key === 'bw' ? '信号带宽 (Hz · 对数)' : '采样速度 (S/s · 对数)')
-export function tick(v: number) {
-  if (v < 1 || v >= 1e15) return v.toExponential(2).replace('e+', 'e')
-  const k = Math.min(4, Math.floor(Math.log10(v) / 3 + 1e-12))
-  return String(+(v / 1000 ** k).toPrecision(4)) + ['', ' k', ' M', ' G', ' T'][k]
-}
+export const tick = engine.surveyTick
 
 // The filters change only the front layer. A design outside the Survey
 // envelope expands the scale instead of being clamped to a misleading edge.
@@ -48,5 +44,8 @@ export function scales(axis: Axis, xAxis: Dimension, W: number, H: number, bench
   return { dots, value, log, L, R, T, B, x, y, xTicks, yTicks, xStep, marker, markers, labels, status }
 }
 export type Dot = ReturnType<typeof scales>['dots'][number]
-export const diamond = 'M0 -10L10 0L0 10L-10 0Z'
+export function viewAxes(axis: Axis, xAxis: Dimension, w: number, h: number, bench: Benchmark) {
+  const { L: left, R: right, T: top, B: bottom, ...rest } = scales(axis, xAxis, w, h, bench)
+  return { ...rest, left, right, top, bottom }
+}
 export const pointInk = ['#c55b08', '#007798', '#7142be', '#b53969', '#167952', '#335fcc']

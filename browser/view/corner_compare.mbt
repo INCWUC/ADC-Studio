@@ -1,24 +1,4 @@
 ///|
-fn design_name(source : String) -> String {
-  match source {
-    "demo" => "示例 FFT"
-    "fft" => "FFT 快照"
-    "pvt" => "PVT 快照"
-    "pvtDemo" => "PVT 示例"
-    _ => "手动输入"
-  }
-}
-
-///|
-fn design_letter(i : Int32) -> String {
-  if i >= 0 && i < 6 {
-    "ABCDEF"[i:i + 1].to_owned()
-  } else {
-    ""
-  }
-}
-
-///|
 fn review_suffix(d : @bench.DesignPoint) -> String {
   if d.review == 1 {
     " · 需复核"

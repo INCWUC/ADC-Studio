@@ -13,7 +13,7 @@ import {
   selectDesign,
   pointInfo,
 } from './benchmark'
-import { pointInk, scales } from './mapPlot'
+import { pointInk, viewAxes } from './mapPlot'
 import { exportMap } from './mapExport'
 import {
   color,
@@ -77,10 +77,7 @@ export function Scatter({
     colors: pointInk,
     families: familyOptions,
     token: bench,
-    style(axis, xAxis, w, h) {
-      const { L: left, R: right, T: top, B: bottom, ...rest } = scales(axis, xAxis, w, h, bench)
-      return { ...rest, left, right, top, bottom }
-    },
+    style: (axis, xAxis, w, h) => viewAxes(axis, xAxis, w, h, bench),
     export_file(kind, axis, xAxis, filtered) {
       if (kind === 'design') saveCSV('ADC_designs.csv', designTable(bench))
       else if (kind === 'peers') {

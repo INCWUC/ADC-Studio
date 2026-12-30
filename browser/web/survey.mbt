@@ -89,3 +89,35 @@ pub fn design_issue(
     },
   )
 }
+
+///|
+extern "js" fn missing_metric() -> TableValue =
+  #| ()=>null
+
+///|
+#export_name("designTable")
+pub fn design_table(
+  points : FixedArray[@bench.DesignPoint],
+  reference : Int32,
+) -> FixedArray[FixedArray[TableValue]] {
+  flatten_cells(@report.design_rows(points, reference), blank=missing_metric())
+}
+
+///|
+#export_name("benchmarkRows")
+pub fn benchmark_rows(
+  point : @bench.DesignPoint,
+  rows : FixedArray[@report.SurveyPeer],
+  factor : Double,
+) -> FixedArray[FixedArray[TableValue]] {
+  flatten_cells(
+    @report.benchmark_rows(point, rows, factor),
+    blank=missing_metric(),
+  )
+}
+
+///|
+#export_name("surveyTick")
+pub fn survey_tick(v : Double) -> String {
+  @format.scale_label(v)
+}

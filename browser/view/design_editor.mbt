@@ -141,7 +141,7 @@ fn design_source(
     })
   let source = div("design-source", [
     wrap("div", [
-      plain("strong", design_name(point.source) + review_suffix(point)),
+      plain("strong", @bench.design_name(point.source) + review_suffix(point)),
       plain("span", hint),
     ]),
     h("button", props, [glyph("RefreshCw"), txt("读取当前 FFT")]),
@@ -332,11 +332,11 @@ pub fn design_summary(v : SummaryCard) -> @r.Node {
   let d = v.point
   let mine = d.reading(v.axis)
   let prefix = if v.reference >= 0 {
-    "基准 " + design_letter(v.reference) + " · "
+    "基准 " + @bench.design_letter(v.reference) + " · "
   } else {
     ""
   }
-  let source = design_name(d.source) +
+  let source = @bench.design_name(d.source) +
     review_suffix(d) +
     " · " +
     @format.rate(d.fs) +

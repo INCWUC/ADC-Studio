@@ -186,121 +186,27 @@ export function restorePoint({ known, review, power, fin, ...point }: PointInfo)
 }
 
 export function benchmarkRows(d: DesignPoint, rows: Paper[], factor: number) {
-  const mine = performanceOf(d)
-  const values = (m: Performance) => [m.sndr, m.power, m.walden, m.schreier]
-  const delta = (a: number | null, b: number | null, ratio = false) =>
-    a === null || b === null || (ratio && b <= 0) ? null : ratio ? a / b : a - b
-  return [
-    [
-      'Source',
-      'Name',
-      'Venue',
-      'Year',
-      'ID',
-      'Architecture',
-      'DOI',
-      'fs_Sps',
-      'BW_Hz',
-      'fin_Hz',
-      'SNDR_dB',
-      'Power_W',
-      'Walden_fJ_per_step',
-      'Schreier_dB',
-      'Max_factor',
-      'Distance_factor',
-      'Design_minus_survey_SNDR_dB',
-      'Design_over_survey_power',
-      'Design_over_survey_Walden',
-      'Design_minus_survey_Schreier_dB',
-    ],
-    [
-      sourceLabel[d.source],
-      d.name,
-      null,
-      null,
-      null,
-      null,
-      null,
-      d.fs,
-      d.bw,
-      d.fin,
-      ...values(mine),
-      factor,
-      1,
-      null,
-      null,
-      null,
-      null,
-    ],
-    ...rows.map((p) => [
-      'B. Murmann ADC Performance Survey 1997-2026 (2026-08-01), HF',
-      p.title,
-      p.venue,
-      p.year,
-      p.id,
-      p.arch,
-      p.doi,
-      p.fs,
-      p.bw,
-      null,
-      ...values(p),
-      factor,
-      proximity(p, d).worst,
-      delta(d.sndr, p.sndr),
-      delta(d.power, p.power, true),
-      delta(mine.walden, p.walden, true),
-      delta(mine.schreier, p.schreier),
-    ]),
-  ]
+  return engine.benchmarkRows(
+    pointInfo(d),
+    rows.map((p) => ({
+      title: p.title,
+      venue: p.venue,
+      year: p.year,
+      id: p.id,
+      arch: p.arch,
+      doi: p.doi,
+      fs: p.fs,
+      bw: p.bw,
+      sndr: p.sndr ?? NaN,
+      power: p.power ?? NaN,
+      walden: p.walden ?? NaN,
+      schreier: p.schreier ?? NaN,
+    })),
+    factor,
+  )
 }
-
 export function designTable(bench: Benchmark) {
-  const baseline = bench.design
-  if (!baseline) return []
-  const base = performanceOf(baseline)
-  return [
-    [
-      'Slot',
-      'Name',
-      'Reference',
-      'Source',
-      'Review',
-      'fs_Sps',
-      'BW_Hz',
-      'OSR',
-      'fin_Hz',
-      'SNDR_dB',
-      'Power_W',
-      'Walden_fJ_per_step',
-      'Schreier_dB',
-      'SNDR_minus_reference_dB',
-      'Power_over_reference',
-      'Walden_over_reference',
-      'Schreier_minus_reference_dB',
-    ],
-    ...designList(bench).map((point, index) => {
-      const m = performanceOf(point)
-      return [
-        designLetter(index),
-        point.name,
-        index === designIndex(bench) ? 1 : 0,
-        sourceLabel[point.source],
-        point.review ? 1 : 0,
-        point.fs,
-        point.bw,
-        point.fs / (2 * point.bw),
-        point.fin,
-        point.sndr,
-        point.power,
-        m.walden,
-        m.schreier,
-        point.sndr - baseline.sndr,
-        point.power !== null && baseline.power !== null ? point.power / baseline.power : null,
-        m.walden !== null && base.walden !== null ? m.walden / base.walden : null,
-        m.schreier !== null && base.schreier !== null ? m.schreier - base.schreier : null,
-      ]
-    }),
-  ]
+  return engine.designTable(designList(bench).map(pointInfo), designIndex(bench))
 }
 
 export const mapKeys = engine.mapKeys()

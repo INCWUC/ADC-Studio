@@ -495,8 +495,23 @@ declare module '*/adc-view.mjs' {
   type Paper = import('./survey').Paper
   type Axis = import('./benchmark').Axis
   type Dimension = import('./survey').Dimension
-  type Scale = ReturnType<typeof import('./mapPlot').scales>
+  type Scale = ReturnType<typeof import('./mapPlot').viewAxes>
   type Scope = ReturnType<typeof import('./survey').interval>
+  export function mapPicture(io: {
+    axis: Axis
+    caption: string
+    xAxis: Dimension
+    list: Paper[]
+    active: Family[]
+    points: Point[]
+    reference: number
+    colors: string[]
+    factor: number
+    nearby: boolean
+    band: { low: number; high: number; active: boolean }
+    filtered: boolean
+    plot: (w: number, h: number) => Scale
+  }): { code: string; width: number; height: number }
   export function surveyMap(io: {
     list: Paper[]
     active: Family[]
@@ -513,12 +528,7 @@ declare module '*/adc-view.mjs' {
     colors: string[]
     families: { name: string; description: string; ink: string }[]
     token: unknown
-    style: (
-      axis: Axis,
-      x: Dimension,
-      width: number,
-      height: number,
-    ) => Omit<Scale, 'L' | 'R' | 'T' | 'B'> & { left: number; right: number; top: number; bottom: number }
+    style: (axis: Axis, x: Dimension, width: number, height: number) => Scale
     export_file: (
       kind: 'design' | 'peers' | 'png' | 'svg',
       axis: Axis,

@@ -721,6 +721,24 @@ declare module '*/adc-kernel.mjs' {
     known: boolean,
   ): string
 
+  type DesignInfo = import('./benchmark').PointInfo
+  type PeerRow = {
+    title: string
+    venue: string
+    year: number
+    id: string
+    arch: string
+    doi: string
+    fs: number
+    bw: number
+    sndr: number
+    power: number
+    walden: number
+    schreier: number
+  }
+  export function benchmarkRows(d: DesignInfo, rows: PeerRow[], factor: number): (string | number | null)[][]
+  export function designTable(points: DesignInfo[], index: number): (string | number | null)[][]
+  export function surveyTick(v: number): string
   type Observation = { x: number; y: number }
   type MapMark = { index: number; cx: number; cy: number }
   export function surveyPlot(
