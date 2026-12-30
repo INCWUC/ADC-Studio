@@ -102,8 +102,7 @@ declare module '*/adc-kernel.mjs' {
   type Plan = import('./fir').FirPlan
   type Decimation = { samples: Float64Array<ArrayBuffer>; counts: number[]; delay: number; first: number }
   export function halfband(n: number): Float64Array<ArrayBuffer> | undefined
-  export function autoFactor(osr: number): number
-  export function minimumInput(p: Plan): number
+  export function actualPlan(p: Plan, osr: number): Plan
   export function firResponse(p: Plan):
     | {
         b: Float64Array<ArrayBuffer>
@@ -115,13 +114,14 @@ declare module '*/adc-kernel.mjs' {
         delay: number
       }
     | undefined
-  export function decimate(x: Float64Array, p: Plan): Decimation | undefined
-  export function outputTimes(
-    y: Decimation,
-    fs: number,
-    start: number,
-    factor: number,
-  ): Float64Array<ArrayBuffer> | undefined
+  export function decimate(x: Float64Array, p: Plan): Decimation
+  export function filterRecord(input: import('./fir').FirInput): {
+    a: import('./dsp').Analysis
+    counts: number[]
+    first: number
+    inBand: boolean
+    response: NonNullable<ReturnType<typeof firResponse>>
+  }
 
   type TonePlan = import('./tones').TonePlan
   type Band = { lo: number; hi: number; w: number }

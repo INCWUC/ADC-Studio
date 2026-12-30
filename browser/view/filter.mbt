@@ -407,11 +407,7 @@ pub fn filter_page(io : FilterIO) -> @r.Node {
     }
   })
   let p = @r.memo_all([@r.dep(config), @r.dep(a.p.osr)], fn() {
-    if config.factor == 0 {
-      { ..config, factor: @dsp.factor_for(a.p.osr), }
-    } else {
-      config
-    }
+    config.resolve(a.p.osr)
   })
   let spacing = @r.memo(a, fn() {
     @dsp.spacing_error(io.times, a.p.start, a.p.n, a.p.fs)

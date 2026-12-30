@@ -105,41 +105,9 @@ pub fn halfband(n : Int32) -> FixedArray[Double]? {
 }
 
 ///|
-#export_name("autoFactor")
-pub fn auto_factor(osr : Double) -> Int32 {
-  @dsp.factor_for(osr)
-}
-
-///|
 #export_name("firResponse")
 pub fn fir_response(p : @dsp.FirPlan) -> @dsp.FirResponse? {
   @dsp.fir_response(p)
-}
-
-///|
-#export_name("minimumInput")
-pub fn minimum_input(p : @dsp.FirPlan) -> Int32 {
-  @dsp.minimum_input(p)
-}
-
-///|
-#export_name("decimate")
-pub fn decimate(
-  input : FixedArray[Double],
-  p : @dsp.FirPlan,
-) -> @dsp.Decimation? {
-  @dsp.decimate(input, p)
-}
-
-///|
-#export_name("outputTimes")
-pub fn output_times(
-  out : @dsp.Decimation,
-  fs : Double,
-  start : Double,
-  factor : Int32,
-) -> FixedArray[Double]? {
-  out.times(fs, start, factor)
 }
 
 ///|

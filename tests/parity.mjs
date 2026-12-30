@@ -119,6 +119,35 @@ for (const factor of [2, 4, 8, 16, 32, 64, 128])
       same('FIR outputs', old.decimate(input, p), now.decimate(input, p), 1e-13, 1e-12)
       if (!cyclic) same('FIR response', old.firResponse(p), now.firResponse(p), 1e-9, 1e-12)
     }
+// Include the time base, spectral search policy, exported filename and
+// shared source/parameter objects, not only the numerical filter taps.
+for (const cyclic of [true, false]) {
+  const p = { factor: 4, taps: 31, cyclic, pass: 0.5 }
+  const x = old.makeDemo().samples.subarray(0, 4096)
+  const fs = 4096
+  for (const [fin, name] of [
+    [1, 'DAC.v2.csv'],
+    [256, '子目录.v1/波形'],
+    [NaN, 'noextension.'],
+    [17, '样本.vcsv'],
+  ]) {
+    const input = { x, p, fs, fin, name, start: -1, win: 'Hann', nh: 5 }
+    const expected = old.filterRecord(input)
+    const actual = now.filterRecord(input)
+    assert.equal(actual.a.p, actual.a.source.params)
+    assert.equal(actual.a.x.buffer, actual.a.source.samples.buffer)
+    same('filtered records', expected, actual, 1e-9, 1e-12)
+  }
+  for (const options of [{ fs: 0.001 }, { start: 1e20 }, { p: { ...p, factor: 0 } }, { x: x.slice(0, 17) }]) {
+    const input = { x, p, fs, fin: 17, name: 'file.csv', start: 0, win: 'Hann', nh: 5, ...options }
+    let message
+    assert.throws(
+      () => old.filterRecord(input),
+      (e) => Boolean((message = e.message)),
+    )
+    assert.throws(() => now.filterRecord(input), { message })
+  }
+}
 const dual = old.twoTone()
 same('dual demo', dual.samples, now.twoTone().samples)
 for (const win of old.winTypes)

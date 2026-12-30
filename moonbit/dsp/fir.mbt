@@ -216,3 +216,96 @@ pub fn Decimation::times(
   }
   Some(ts)
 }
+
+///|
+/// Resolve an automatic ratio once, using the input analysis bandwidth.
+/// An explicit ratio is preserved and still needs to pass valid().
+pub fn FirPlan::resolve(self : FirPlan, osr : Double) -> FirPlan {
+  if self.factor == 0 {
+    { ..self, factor: factor_for(osr), }
+  } else {
+    self
+  }
+}
+
+///|
+#derive(Debug, Eq)
+pub(all) enum FirError {
+  InvalidFilter
+  UnsetFactor
+  IncompletePeriod
+  ShortRecord(Int32)
+  LowRate
+  InvalidTimes
+}
+
+///|
+/// Keep the reason for rejection so the UI and batch users can separate
+/// period alignment from insufficient data for a 64-point output FFT.
+pub fn FirPlan::run(
+  self : FirPlan,
+  x : FixedArray[Double],
+) -> Result[Decimation, FirError] {
+  if self.factor == 0 {
+    return Err(UnsetFactor)
+  }
+  if !self.valid() {
+    return Err(InvalidFilter)
+  }
+  if self.cyclic && x.length() % self.factor != 0 {
+    return Err(IncompletePeriod)
+  }
+  match decimate(x, self) {
+    Some(record) => Ok(record)
+    None => Err(ShortRecord(minimum_input(self)))
+  }
+}
+
+///|
+pub(all) struct FilteredRecord {
+  data : Decimation
+  times : FixedArray[Double]
+  rate_hz : Double
+  window : String
+  osr : Double
+  in_band : Bool
+}
+
+///|
+/// Calculate the compensated output grid and choose the comparison band.
+/// The carrier must be at least one output bin above DC and strictly below
+/// the passband edge. A cropped period no longer warrants a coherent window.
+pub fn FirPlan::filter(
+  self : FirPlan,
+  x : FixedArray[Double],
+  fs : Double,
+  start : Double,
+  window : String,
+  carrier_hz : Double,
+) -> Result[FilteredRecord, FirError] {
+  let data = match self.run(x) {
+    Ok(d) => d
+    Err(e) => return Err(e)
+  }
+  let rate_hz = fs / self.factor.to_double()
+  if rate_hz < 0.001 {
+    return Err(LowRate)
+  }
+  guard data.times(fs, start, self.factor) is Some(times) else {
+    return Err(InvalidTimes)
+  }
+  let df = rate_hz / data.samples.length().to_double()
+  let in_band = carrier_hz >= df && carrier_hz < rate_hz * self.pass / 2.0
+  Ok({
+    data,
+    times,
+    rate_hz,
+    window: if self.cyclic {
+      window
+    } else {
+      "BH7"
+    },
+    osr: 1.0 / self.pass,
+    in_band,
+  })
+}
