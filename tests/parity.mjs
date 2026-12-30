@@ -442,6 +442,29 @@ for (const [loop] of old.architectures)
       )
     }
   }
+for (const example of [true, false]) {
+  for (const [process, vdd, temp, run] of [
+    ['FF', 1.98, -40, '004'],
+    ['TYP', 0.7, 27, '33'],
+    ['private', undefined, undefined, 'invalid'],
+    ['SLOW', 1e-7, 85, '1'.repeat(50)],
+  ]) {
+    const row = {
+      process,
+      vdd,
+      temp,
+      run,
+      index: 0,
+      name: 'private/source.csv',
+      result: { fs: 15999998, sndr: 70, sfdr: 74, enob: 11.3, fin: 100000, clip: 0, unstable: false },
+    }
+    const plan = { params: { fs: 16e6, osr: 8 } }
+    same('PVT design points', old.pvtPoint(row, plan, example), now.pvtPoint(row, plan, example))
+  }
+  const source = { ...old.makeDemo(), demo: example }
+  const a = old.analyze(source, source.params)
+  same('spectrum design points', old.spectrumPoint(a), now.spectrumPoint(a))
+}
 for (const [arch, title] of [
   ['S-i-n-g-le Slope', ''],
   ['SS', 'SAR NS'],

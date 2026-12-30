@@ -614,14 +614,19 @@ declare module '*/adc-kernel.mjs' {
     index: number,
     items: Point[],
   ): { points: Point[]; reference: number } | undefined
-  export function designIssue(
-    name: string,
+  export function designIssue(d: Point): string
+  export function designOrder(design: Point, index: number, others: Point[]): Point[] | undefined
+  export function designSelection(
+    points: Point[],
+    index: number,
+  ): { design: Point; index: number; others: Point[] } | undefined
+  export function pvtPoint(
+    row: ReturnType<typeof import('./measure').conditionRows>[number],
     fs: number,
-    bw: number,
-    sndr: number,
-    power: number,
-    known: boolean,
-  ): string
+    osr: number,
+    example: boolean,
+  ): DesignInfo | undefined
+  export function spectrumPoint(a: import('./dsp').Analysis, example: boolean): DesignInfo
 
   type DesignInfo = import('./benchmark').PointInfo
   type PeerRow = {

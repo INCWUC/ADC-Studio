@@ -2,7 +2,7 @@ import * as engine from '../_build/adc-kernel.mjs'
 import type { Analysis } from './dsp'
 import { adcFom } from './models'
 import { families, type Paper } from './survey'
-import type { BatchRow, Plan } from './measure'
+import { conditionRows, type BatchRow, type Plan } from './measure'
 
 export const axisLabels = {
   sndr: 'SNDR HF (dB)',
@@ -44,16 +44,16 @@ export const designLetter = (slot: number) => 'ABCDEF'[slot]
 export const designIndex = (bench: Benchmark) => bench.group?.index ?? 0
 export function designList(bench: Benchmark): DesignPoint[] {
   if (!bench.design) return []
-  const points = bench.group?.others.slice() ?? []
-  points.splice(designIndex(bench), 0, bench.design)
+  const points = engine.designOrder(bench.design, designIndex(bench), bench.group?.others ?? [])
+  if (!points) throw Error('设计点数量或基准位置无效')
   return points
 }
 export function designGroup(bench: Benchmark, points: DesignPoint[], index: number): Benchmark {
-  if (points.length > maxDesigns || index < 0 || !Number.isInteger(index) || index >= points.length)
-    throw Error('设计点数量或基准位置无效')
-  const others = points.filter((_, i) => i !== index)
+  const selected = Number.isInteger(index) && engine.designSelection(points, index)
+  if (!selected) throw Error('设计点数量或基准位置无效')
+  const { design, others } = selected
   return {
-    design: points[index],
+    design,
     factor: bench.factor,
     view: bench.view,
     ...(others.length ? { group: { index, others } } : {}),
@@ -85,53 +85,18 @@ export function appendDesigns(bench: Benchmark, added: DesignPoint[], focus: num
 // PVT reuses the executed FFT plan for every valid row. The observed input
 // clock (row.result.fs) and the settings currently in the form may differ.
 export function pvtPoint(row: BatchRow, plan: Plan, example: boolean): DesignPoint {
-  const r = row.result
-  if (!r || row.error || !Number.isFinite(r.sndr)) throw Error('此工况缺少有效的 SNDR')
-  const { fs, osr } = plan.params
-  const process = /^(?:TT|FF|SS|FS|SF|TYP|SLOW|FAST)$/.test(row.process) ? row.process : ''
-  const vdd = Number.isFinite(row.vdd) ? row.vdd + 'V' : ''
-  const temp = Number.isFinite(row.temp) ? row.temp + '°C' : ''
-  const run = row.run && /^\d+$/.test(row.run) ? 'MC' + row.run : ''
-  const name = [process, vdd, temp, run].filter(Boolean).join(' ')
-  const point: DesignPoint = {
-    name: (name || '工况 ' + (row.index + 1)).slice(0, 32),
-    source: example ? 'pvtDemo' : 'pvt',
-    fs,
-    bw: fs / (2 * osr),
-    sndr: r.sndr,
-    power: null,
-    fin: Number.isFinite(r.fin) ? r.fin : null,
-    review: !!(r.clip || r.unstable || r.sndr > 200 || !Number.isFinite(r.sfdr) || !Number.isFinite(r.enob)),
-  }
-  return point
+  const p = engine.pvtPoint(conditionRows([row])[0], plan.params.fs, plan.params.osr, example)
+  if (!p) throw Error('此工况缺少有效的 SNDR')
+  return restorePoint(p)
 }
 export type OperatingPoint = { fs: number; bw: number }
 export type Performance = Pick<Paper, Axis>
 
 // Only copy the applied measurement. No source file, path, array or inferred power.
 export function spectrumPoint(a: Analysis): DesignPoint {
-  return {
-    name: '我的 ADC',
-    source: a.source.demo || a.source.example ? 'demo' : 'fft',
-    fs: a.p.fs,
-    bw: a.p.fs / (2 * a.p.osr),
-    sndr: a.sndr,
-    power: null,
-    fin: Number.isFinite(a.signalHz) ? a.signalHz : null,
-  }
+  return restorePoint(engine.spectrumPoint(a, !!(a.source.demo || a.source.example)))
 }
-export function designError(d: DesignPoint) {
-  // Project files are untyped. Reject numeric strings before entering the typed kernel.
-  const scalar = (n: unknown) => (typeof n === 'number' ? n : NaN)
-  return engine.designIssue(
-    typeof d.name === 'string' ? d.name : '',
-    scalar(d.fs),
-    scalar(d.bw),
-    scalar(d.sndr),
-    d.power === null ? 0 : scalar(d.power),
-    d.power !== null,
-  )
-}
+export const designError = engine.designIssue
 export function performanceOf(d: DesignPoint): Performance {
   const { power, sndr, bw } = d
   if (power === null) return { sndr, power: null, walden: null, schreier: null }

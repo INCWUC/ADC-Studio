@@ -47,6 +47,16 @@ assert.ok(pvtPoint({ ...row, result: { ...row.result, clip: 1 } }, plan, true).r
 assert.ok(pvtPoint({ ...row, result: { ...row.result, unstable: true } }, plan, true).review)
 assert.throws(() => pvtPoint({ ...row, error: 'bad input' }, plan, false))
 assert.throws(() => pvtPoint({ ...row, result: undefined }, plan, false))
+assert.throws(() => pvtPoint({ ...row, result: { ...row.result, sndr: NaN } }, plan, false))
+const redacted = pvtPoint(
+  { ...row, process: row.name, run: 'seed-4', temp: -40, vdd: undefined },
+  plan,
+  false,
+)
+assert.equal(redacted.name, '-40°C')
+assert.equal(pvtPoint({ ...row, run: '0'.repeat(50) }, plan, false).name.length, 32)
+assert.ok(!JSON.stringify(redacted).includes('private-directory'))
+assert.equal(pvtPoint({ ...row, result: { ...row.result, fin: Infinity } }, plan, false).fin, null)
 const set = Array.from({ length: 6 }, (_, i) => ({
   ...a,
   name: 'Point ' + i,

@@ -68,24 +68,65 @@ pub fn change_design(
 }
 
 ///|
-#export_name("designIssue")
-pub fn design_issue(
-  name : String,
+#export_name("designSelection")
+pub fn design_selection(
+  points : FixedArray[Snapshot],
+  index : Int32,
+) -> @bench.Selection[Snapshot]? {
+  guard @bench.Comparison::new(points, index) is Some(group) else {
+    return None
+  }
+  group.selection()
+}
+
+///|
+#export_name("designOrder")
+pub fn design_order(
+  design : Snapshot,
+  index : Int32,
+  others : FixedArray[Snapshot],
+) -> FixedArray[Snapshot]? {
+  let selection : @bench.Selection[Snapshot] = { design, index, others, }
+  guard selection.comparison() is Some(group) else { return None }
+  Some(group.points)
+}
+
+///|
+#export_name("spectrumPoint")
+pub fn spectrum_point(a : Review, example : Bool) -> @bench.DesignPoint {
+  @bench.spectrum_point(
+    a.p.get("fs").number(),
+    a.p.get("osr").number(),
+    a.sndr,
+    a.signalHz,
+    example,
+  )
+}
+
+///|
+#export_name("pvtPoint")
+pub fn pvt_point(
+  row : @bench.Condition,
   fs : Double,
-  bw : Double,
-  sndr : Double,
-  power : Double,
-  known : Bool,
-) -> String {
+  osr : Double,
+  example : Bool,
+) -> @bench.DesignPoint? {
+  row.design_point(fs, osr, example, @format.decimal)
+}
+
+///|
+#export_name("designIssue")
+pub fn point_issue(d : Field) -> String {
+  let power = d.get("power")
   @bench.design_issue(
-    name,
-    fs,
-    bw,
-    sndr,
-    if known {
-      Some(power)
-    } else {
+    d.get("name").string(),
+    d.get("fs").number(),
+    d.get("bw").number(),
+    d.get("sndr").number(),
+    if power.kind() == "null" {
       None
+    } else {
+      Some(power.number())
     },
   )
 }

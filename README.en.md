@@ -1,6 +1,6 @@
-# ADC Studio v0.17.5
+# ADC Studio v0.17.6
 
-[Download the standalone HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.5/ADC-Studio-v0.17.5.html) and open it in Chrome or Edge. The 27 tools run locally, including the embedded examples and bibliography. [中文说明](README.md)
+[Download the standalone HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.6/ADC-Studio-v0.17.6.html) and open it in Chrome or Edge. The 27 tools run locally, including the embedded examples and bibliography. [中文说明](README.md)
 
 This release builds on the first MoonBit milestone on the original MIT-licensed ADC Studio repository. The [library](moonbit) covers FFT and spectral metrics, linearity, transient waveform parsing, SAR calibration, noise shaping, digital filtering and benchmarking. The [browser workspace](browser) compiles to JavaScript. React, file and worker adapters, some experiment pages and export code still use TypeScript.
 

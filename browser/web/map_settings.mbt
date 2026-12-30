@@ -12,16 +12,7 @@ fn valid_design_record(d : Field) -> Bool {
     fin.number() <= fs / 2.0 * (1.0 + 1.0e-12)) {
     return false
   }
-  let power = d.get("power")
-  let amount = if power.kind() == "null" { None } else { Some(power.number()) }
-  @bench.design_issue(
-    d.get("name").string(),
-    fs,
-    d.get("bw").number(),
-    d.get("sndr").number(),
-    amount,
-  ) ==
-  ""
+  point_issue(d) == ""
 }
 
 ///|
