@@ -213,7 +213,6 @@ declare module '*/adc-view.mjs' {
     pass: (f?: File) => void
     notify: (s: string) => void
   }
-  export function useNavigation(routes: Routes, version: string, leave: (id: string) => void): Navigation
   export function workspacePage(o: {
     nav: Navigation
     data: Source[]
@@ -234,26 +233,55 @@ declare module '*/adc-view.mjs' {
 
   type Source = import('./dsp').Source
   type Params = import('./dsp').Params
-  type Selection = { sources: Source[]; active: number }
-  export function useRecords(demos: Source[]): {
+  type ActiveRecord = {
     data: Source[]
     records: Source[]
     src: Source
     config: Params
-    draft: Params | undefined
+    draft?: Params
     dirty: number
-    pick: (s: Source) => void
     edit: (p?: Params) => void
     apply: (p: Params) => void
-    rename: (s: Source, next: Source) => void
-    add: (s: Source, replace?: Source) => Source | undefined
-    remove: (s?: Source) => Selection
-    snapshot: (
-      template: boolean,
-      compact: boolean,
-      save: (s: Source, p: Params, changed: boolean) => Source,
-    ) => Selection
-    restore: (s: Source[], configs: Params[], active: number) => Source
+  }
+  export function useStudio(host: {
+    demos: Source[]
+    routes: Routes
+    defaults: DensityOptions
+    version: string
+    analyze: (s: Source, p: Params) => Analysis
+    renamed: (s: Source, alias: string) => Source
+  }): {
+    nav: Navigation
+    book: ActiveRecord
+    a: Analysis
+    options: DensityOptions
+    setOptions: (o: DensityOptions) => void
+    revision: number
+    session: number
+    region?: [number, number]
+    clear: () => void
+    compare?: Source
+    setCompare: (s?: Source) => void
+    incoming?: Source
+    selected: number[]
+    selectPapers: (indices: number[]) => void
+    traces: Trace[]
+    batch: boolean
+    pendingFiles?: File[]
+    stage: (files: File[]) => void
+    consumed: () => void
+    publish: (traces: Trace[]) => void
+    pick: (s: Source) => void
+    switch_record: (s: Source) => void
+    add: (s: Source, destination?: string) => void
+    rename: (s: Source, alias: string) => void
+    remove: (s?: Source) => void
+    snapshot: (template: boolean, compact: boolean) => ProjectFile
+    restore: (s: ProjectFile) => void
+    open_data: (again: boolean) => void
+    imported: (s: Source) => void
+    apply_range: (start: number, end: number, page: string) => void
+    close: () => void
   }
   type Capture = import('./capture').CaptureRecord
   export function metricCards(

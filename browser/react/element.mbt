@@ -181,3 +181,13 @@ pub extern "js" fn effect_on(
 ///|
 pub extern "js" fn Props::unset(self : Props, key : String) -> Props =
   #| (props,key)=>{props[key]=undefined;return props}
+
+///|
+extern "js" fn copy_object(value : Opaque) -> Props =
+  #| value=>({...value})
+
+///|
+/// Shallow record copies preserve File and typed-array identity.
+pub fn[T] copy_fields(value : T) -> Props {
+  copy_object(pack(value))
+}

@@ -30,8 +30,7 @@ fn find_page(routes : FixedArray[Route], id : String) -> Route {
 }
 
 ///|
-#export_name("useNavigation")
-pub fn use_navigation(
+fn use_navigation(
   routes : FixedArray[Route],
   version : String,
   leave : (String) -> Unit,

@@ -53,8 +53,12 @@ extern "js" fn record_alias(s : Recording) -> String =
   #| s=>s.alias??""
 
 ///|
-extern "js" fn record_signal(s : Recording) -> String =
-  #| s=>s.capture?.signal??""
+fn record_signal(s : Recording) -> String {
+  match s.capture {
+    Some(c) => c.signal
+    None => ""
+  }
+}
 
 ///|
 fn record_info(s : Recording, active : Bool) -> @r.Node {

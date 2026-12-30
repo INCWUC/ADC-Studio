@@ -2,6 +2,9 @@
 /// The kernel stores typed parameters separately from the original File,
 /// samples and optional import metadata. Preserve browser object identity.
 pub(all) struct Recording {
+  bits : Int32?
+  capture : Take?
+  initialParams : Applied?
   samples : FixedArray[Double]
   times : FixedArray[Double]?
   localFile : @r.File?
@@ -94,8 +97,7 @@ pub(all) struct RecordSession {
 }
 
 ///|
-#export_name("useRecords")
-pub fn use_records(demos : FixedArray[Recording]) -> RecordSession {
+fn use_records(demos : FixedArray[Recording]) -> RecordSession {
   let (book, set) = @r.use_initial(fn() { records_from([], [], 0, demos) })
   let current = book.records[book.selected]
   let data = @r.memo(book, fn() {

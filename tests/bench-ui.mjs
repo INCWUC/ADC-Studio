@@ -80,6 +80,28 @@ try {
   await click('工程与模板')
   const full = await download('保存工程', 'full.adcproj')
   const template = await download('保存模板', 'template.adcproj')
+  const manifest = (file) => JSON.parse(file.subarray(12, 12 + file.readUInt32LE(8)))
+  const templateData = manifest(template)
+  const original = manifest(full).sources[0]
+  assert.equal(templateData.sources.length, 0)
+  assert.equal(templateData.active, -1)
+  assert.equal(templateData.template.capture.signal, original.capture.signal)
+  assert.deepEqual(templateData.template.capture.settings, original.capture.settings)
+  assert.deepEqual(templateData.template.params, original.params)
+  assert.deepEqual(templateData.template.capture.warnings, [])
+  for (const k of [
+    'count',
+    'start',
+    'end',
+    'rawCount',
+    'minPeriod',
+    'maxPeriod',
+    'deltaPct',
+    'maxGap',
+    'near',
+  ]) {
+    assert.equal(templateData.template.capture[k], 0, k)
+  }
   const size = () =>
     p
       .locator('dialog .project-size b')

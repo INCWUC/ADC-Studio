@@ -1,8 +1,12 @@
-# ADC Studio · v0.15.0
+# ADC Studio · v0.15.1
 
-**[下载 v0.15.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.0/ADC-Studio-v0.15.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.0/ADC-Studio-v0.15.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.0/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.15.1 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.1/ADC-Studio-v0.15.1.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.1/ADC-Studio-v0.15.1.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.1/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 659 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 660 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.15.1 · 主工作台状态与跨页传参
+
+当前码流、每组 FFT 参数与草稿、对照组、选区、PVT 曲线、待替换波形和工程快照由 MoonBit 管理。主入口保留 React 挂载、各工具适配器及文件接口。
 
 ## v0.15.0 · MoonBit 主工作台与导航交互
 
