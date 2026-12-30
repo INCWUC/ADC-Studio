@@ -35,8 +35,7 @@ extern "js" fn remap_error(message : String) -> @bench.Remap =
   #| message => { throw Error(message) }
 
 ///|
-#export_name("remap")
-pub fn remap(
+fn remap(
   channels : FixedArray[@bench.ChannelRef],
   signals : FixedArray[String],
   edge : Bool,

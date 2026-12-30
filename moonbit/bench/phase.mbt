@@ -117,7 +117,7 @@ pub fn DelayInput::run(
         "起始点之后的数据不足，请减少 FFT 点数或调整起始点",
       )
     }
-    if (timing.fs / config.fs - 1.0).abs() > 1.0e-6 {
+    if !compatible_rate(timing.fs, config.fs) {
       return failed_delay(
         "取样率与 FFT 标尺不符，请先恢复实际采样率。",
       )
@@ -175,4 +175,15 @@ pub fn DelayInput::run(
   }
   let rows = sweep(scan, digital, trial, progress)
   Ok({ rows, window: plateau(rows, scan.tolerance, digital), })
+}
+
+///|
+/// The raw file and a stored FFT plan must agree within one part per
+/// million before sharing bin positions, bandwidth or a delay comparison.
+pub fn compatible_rate(observed : Double, reference : Double) -> Bool {
+  observed.is_finite() &&
+  reference.is_finite() &&
+  observed > 0.0 &&
+  reference > 0.0 &&
+  (observed / reference - 1.0).abs() <= 1.0e-6
 }

@@ -1,8 +1,12 @@
-# ADC Studio · v0.16.3
+# ADC Studio · v0.16.4
 
-**[下载 v0.16.3 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.3/ADC-Studio-v0.16.3.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.3/ADC-Studio-v0.16.3.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.3/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.16.4 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.4/ADC-Studio-v0.16.4.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.4/ADC-Studio-v0.16.4.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.4/SHA256SUMS.txt) · [English](README.en.md)
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 663 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.16.4 · PVT 批量测量与采样率一致性
+
+批量测量、模板替换和延时取样已复用 MoonBit 的输入重映射与采样率核对。列顺序变化时按原始信号名匹配，频率轴沿用参考设置，测量表保留实际取样率。
 
 ## v0.16.3 · 统一 FFT 测量与诊断模型
 

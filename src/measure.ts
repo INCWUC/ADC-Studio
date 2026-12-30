@@ -1,8 +1,8 @@
 import * as engine from '../_build/adc-kernel.mjs'
 import { scopeChannels, type Lane } from './scope'
-import { type Source, type Params, analyze, type Analysis, hz, valid } from './dsp'
-import { describe, extract, type CaptureRecord, type FileInfo, type CaptureSettings } from './capture'
-import { type Dataset, readWave } from './cadence'
+import type { Source, Params, Analysis } from './dsp'
+import { describe, type CaptureRecord, type FileInfo, type CaptureSettings } from './capture'
+import { type Dataset, readWave, formatTitle } from './cadence'
 import { issues } from './diagnostics'
 import { type Trace, traceOf } from './figure'
 import {
@@ -56,20 +56,15 @@ export function delayCount(o: DelayOptions) {
   return n
 }
 export function delayed(data: Dataset, info: FileInfo, plan: Plan, phase: number) {
-  const s = {
-    ...plan.capture.settings,
-    n: plan.params.n,
-    phaseSec: phase,
-    win: plan.params.win,
-    osr: plan.params.osr,
-  }
-  const { source } = extract(data, info, s, plan.params, plan.capture.requested)
-  if (Math.abs(source.params.fs / plan.params.fs - 1) > 1e-6)
-    throw Error('取样率与 FFT 标尺不符，请先恢复实际采样率。')
-  source.params = { ...plan.params }
-  const msg = valid(source, source.params)
-  if (msg) throw Error(msg)
-  return source
+  return engine.samplePlan(
+    data,
+    info.channels,
+    plan.capture,
+    plan.params,
+    formatTitle(data.format),
+    false,
+    phase,
+  )
 }
 export function sweepDelay(
   data: Dataset,
@@ -113,64 +108,23 @@ export function pvtExamples() {
   return engine.pvtExamples().map(({ name, text }) => new File([text], name, { type: 'text/csv' }))
 }
 export function remap(info: FileInfo, c: CaptureRecord): CaptureSettings {
-  const s = { ...c.settings }
-  const { ids, time, clock } = engine.remap(
-    info.channels,
-    c.channels,
-    s.sampling === 'edge',
-    c.clock ?? 'undefined',
-    s.time,
-    c.timeColumn ?? 'undefined',
-  )
-  s.index = ids[0]
-  s.time = time
-  if (s.mode === 'bits') {
-    s.mapping = ids
-    s.msb = true
-  }
-  if (s.mode === 'diff') s.minus = ids[1]
-  if (s.sampling === 'edge') s.clock = clock
-  return s
+  return engine.remapPlan(info.channels, c)
 }
 export type BatchOptions = { params: Params; template?: Plan; automatic: boolean }
 export function measure(data: Dataset, options: BatchOptions) {
-  const { template } = options,
-    base = template?.params ?? options.params
-  const info = describe(data, base)
-  const s = template ? remap(info, template.capture) : info.initial
-  s.n = template || !options.automatic ? base.n : 0
-  s.osr = base.osr
-  s.win = base.win
-  const { source } = extract(data, info, s, base, template?.capture.requested ?? 'auto')
-  const p = { ...base, n: source.params.n, fs: source.params.fs }
-  if (template && Math.abs(p.fs / base.fs - 1) > 1e-6)
-    throw Error('采样率 ' + hz(p.fs, 7) + ' 与基准 ' + hz(base.fs, 7) + ' 不同，无法统一比较。')
-  if (template) p.fs = base.fs
-  source.params = p
-  const a = analyze(source, p)
-  if (a.reason || !Number.isFinite(a.sndr)) throw Error(a.reason || 'SNDR 不可用，请检查输入信号。')
-  return a
+  const { template } = options
+  return engine.measureCorner(
+    data,
+    template?.params ?? options.params,
+    template?.capture,
+    options.automatic,
+    formatTitle(data.format),
+  )
 }
 export type Result = ReturnType<typeof summarize>
 export function summarize(a: Analysis) {
-  return {
-    sndr: a.sndr,
-    sfdr: a.sfdr,
-    snr: a.snr,
-    enob: a.enob,
-    thd: a.thd,
-    fin: a.tones[0].freq,
-    peak: a.peak,
-    level: a.tones[0].db,
-    notes: issues(a).join(' / '),
-    clip: a.clip,
-    unstable: !!a.stability.warnings.length,
-    fs: a.source.capture
-      ? (a.source.capture.count - 1) / (a.source.capture.end - a.source.capture.start)
-      : a.p.fs,
-    signal: a.source.capture?.signal || '',
-    method: a.source.capture?.method || '',
-  }
+  const { acquisition: method, ...row } = engine.cornerMetrics(a, issues(a))
+  return { ...row, method }
 }
 export type BatchRow = ReturnType<typeof corner> & {
   index: number
@@ -242,19 +196,15 @@ export async function runJob(job: Job, send: (m: EventData) => void) {
     const info = describe(data, plan.params)
     if (job.type === 'scope') send({ type: 'lanes', lanes: scopeChannels(data, info, plan.capture.settings) })
     else {
-      const settings = remap(info, plan.capture)
-      const { source } = extract(
+      const source = engine.samplePlan(
         data,
-        info,
-        { ...settings, n: plan.params.n, win: plan.params.win, osr: plan.params.osr },
+        info.channels,
+        plan.capture,
         plan.params,
-        plan.capture.requested,
+        formatTitle(data.format),
+        true,
+        0,
       )
-      if (Math.abs(source.params.fs / plan.params.fs - 1) > 1e-6)
-        throw Error('新文件采样率变化，请重新导入并检查时标。')
-      source.params = { ...plan.params }
-      const problem = valid(source, source.params)
-      if (problem) throw Error(problem)
       send({ type: 'loaded', source })
     }
   } else if (job.type === 'batch') {

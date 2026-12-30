@@ -86,3 +86,12 @@ test "invalid trigger period, row sampling and out-of-range FFT offsets cannot y
   assert_true(short.window is None)
   assert_true(short.rows.iter().all(fn(r) { r.reason != "" }))
 }
+
+///|
+test "matching the FFT grid tolerates small timestamp rounding only" {
+  assert_true(@bench.compatible_rate(10000009.99, 1.0e7))
+  assert_false(@bench.compatible_rate(10000010.01, 1.0e7))
+  assert_false(@bench.compatible_rate(-1, -1))
+  assert_false(@bench.compatible_rate(1.0e7, 0))
+  assert_false(@bench.compatible_rate(0.0 / 0.0, 1.0e7))
+}

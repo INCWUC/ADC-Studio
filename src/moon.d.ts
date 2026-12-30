@@ -781,14 +781,45 @@ declare module '*/adc-kernel.mjs' {
   export function corner(s: string): { process: string; vdd: number; temp: number; run: string }
   export function delayExample(): string
   export function pvtExamples(): { name: string; text: string }[]
-  export function remap(
-    channels: import('./capture').Channel[],
-    names: string[],
-    edge: boolean,
-    clock: string,
-    time: number,
-    axis: string,
-  ): { ids: number[]; time: number; clock: number }
+  type CaptureRecord = import('./capture').CaptureRecord
+  type AppliedParams = import('./dsp').Params
+  type RecordAnalysis = import('./dsp').Analysis
+  export function remapPlan(channels: ChannelInfo[], capture: CaptureRecord): SamplePlan
+  export function samplePlan(
+    data: import('./cadence').Dataset,
+    channels: ChannelInfo[],
+    capture: CaptureRecord,
+    p: AppliedParams,
+    label: string,
+    replace: boolean,
+    phase: number,
+  ): import('./dsp').Source
+  export function measureCorner(
+    data: import('./cadence').Dataset,
+    p: AppliedParams,
+    template: CaptureRecord | undefined,
+    automatic: boolean,
+    label: string,
+  ): RecordAnalysis
+  export function cornerMetrics(
+    a: RecordAnalysis,
+    notes: string[],
+  ): {
+    sndr: number
+    sfdr: number
+    snr: number
+    enob: number
+    thd: number
+    fin: number
+    peak: number
+    level: number
+    notes: string
+    clip: number
+    unstable: boolean
+    fs: number
+    signal: string
+    acquisition: string
+  }
 
   export function projectReader(
     header: Uint8Array,
