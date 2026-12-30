@@ -202,12 +202,8 @@ extern "js" fn set_search(p : TraceParameters, search : String) -> Unit =
   #| (p,search)=>{p.search=search}
 
 ///|
-priv struct ResolvedInput {
-  traces : FixedArray[@wave.Trace]
-  ids : FixedArray[Int32]
-  clock : @wave.Trace?
-  plan : @wave.SamplePlan
-}
+extern "js" fn invalid_columns(message : String) -> @wave.Prepared =
+  #| message=>{throw Error(message)}
 
 ///|
 /// Keep the resolved time axes and decoded word buffers across every
@@ -216,7 +212,7 @@ fn resolve_input(
   data : InputData,
   channels : FixedArray[ChannelMeta],
   s : ImportPlan,
-) -> ResolvedInput {
+) -> @wave.Prepared {
   let raw = plan_fields(s)
   if !raw.get("bits").integer() {
     invalid_input("位宽需要在 1 到 24 bit 之间。")
@@ -226,26 +222,25 @@ fn resolve_input(
       "跳过点数需为非负整数，边沿间隔需为正整数。",
     )
   }
-  let p = s.sampling_plan()
-  let ids = signal_ids(channels, s)
-  let issue = @wave.check_selection(p, ids, s.clock)
-  if issue != "" {
-    invalid_input(issue)
-  }
-  let traces = FixedArray::makei(ids.length(), fn(i) {
-    as_input_trace(signal_wave(data.cols, channels, s, ids[i], false), channels)
-  })
-  let clock = if s.sampling == "edge" {
-    Some(
-      as_input_trace(
-        signal_wave(data.cols, channels, s, s.clock, true),
-        channels,
-      ),
+  if data.cols.length() != channels.length() {
+    return invalid_columns(
+      "通道与当前数据不匹配，请重新读取文件。",
     )
-  } else {
-    None
   }
-  { traces, ids, clock, plan: p, }
+  let selection : @wave.Selection = {
+    plan: s.sampling_plan(),
+    ids: signal_ids(channels, s),
+    clock: s.clock,
+    time: s.time,
+    scale: s.scale,
+    linear: s.linear,
+  }
+  let cols = FixedArray::makei(data.cols.length(), fn(i) {
+    data.cols[i].column()
+  })
+  selection.prepare(cols, extrema=fn(i) { (channels[i].min, channels[i].max) }) catch {
+    e => invalid_columns(capture_message(e))
+  }
 }
 
 ///|

@@ -1,8 +1,12 @@
-# ADC Studio · v0.16.4
+# ADC Studio · v0.17.0
 
-**[下载 v0.16.4 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.4/ADC-Studio-v0.16.4.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.4/ADC-Studio-v0.16.4.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.4/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.17.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.0/ADC-Studio-v0.17.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.0/ADC-Studio-v0.17.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.0/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 663 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 664 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.17.0 · 独立 MoonBit 波形测量接口
+
+算法库支持从文本解析、通道推荐、信号选择到实际取样和频谱分析的完整流程。浏览器导入与独立库复用同一个通道解析器。[可执行 MoonBit 示例](https://github.com/INCWUC/ADC-Studio/blob/v0.17.0/moonbit/README.mbt.md) 可用于集成验证。
 
 ## v0.16.4 · PVT 批量测量与采样率一致性
 

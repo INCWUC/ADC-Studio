@@ -128,3 +128,10 @@ pub fn Record::spectrum(
   }
   result
 }
+
+///|
+/// Reuse the normalized waveform, leaving its time axis and diagnostics on
+/// the original capture. Callers can inspect timing before selecting an FFT.
+pub fn Record::from_capture(value : @wave.Capture) -> Record {
+  { samples: value.values.samples, rate_hz: value.timing.fs, }
+}

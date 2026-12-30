@@ -127,23 +127,16 @@ pub fn describe_channels(
     i,
   ) {
     let c = channels[i]
-    let raw = cols[i]
-    {
-      name: c.name,
-      kind: c.kind.unwrap_or("real"),
-      n: c.n,
-      axis: c.axis,
+    let rate = if c.fs.kind() == "number" { c.fs.number() } else { 0.0 }
+    cols[i]
+    .column()
+    .hint({
       min: c.min,
       max: c.max,
-      fs: if c.fs.kind() == "number" {
-        c.fs.number()
-      } else {
-        0.0
-      },
-      binary: raw.binary is Some(_),
-      binary_width: raw.binaryWidth.unwrap_or(0),
-      packed: raw.packedWidth.unwrap_or(0),
-    }
+      fs: rate,
+      bad: c.bad,
+      duplicates: c.duplicates,
+    })
   })
   guard @wave.recommend(hints) is Some(r) else { return None }
   let initial : ImportPlan = {
