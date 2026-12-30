@@ -41,3 +41,16 @@ pub fn link_points(
 ) -> FixedArray[FixedArray[Int32]] {
   @literature.link_points(points, docs)
 }
+
+///|
+extern "js" fn compare_venues(a : String, b : String) -> Int32 =
+  #| (a,b)=>a.localeCompare(b,"en")
+
+///|
+#export_name("publicationCatalog")
+pub fn publication_catalog(
+  points : FixedArray[@literature.PointReference],
+  docs : FixedArray[@literature.Citation],
+) -> @literature.Catalog {
+  @literature.catalog(points, docs, normalized_unicode, compare_venues)
+}

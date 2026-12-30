@@ -6,7 +6,7 @@ import { GitCompareArrows, Search, X } from 'lucide-react'
 import type { Analysis } from './dsp'
 import { useToolState, IconBtn, Modal, Seg, Select, type Notify } from './ui'
 import { ArticleDialog, Bibliography } from './bibliography'
-import { matcher, publications, type Publication } from './literature'
+import { matcher, catalog, type Article } from './literature'
 import { papers, families, emptyRanges, interval, type Family, type Paper } from './survey'
 import { FamilyFilters, RangeFilters, Scatter, familyOptions } from './surveyMap'
 import { DesignCompare } from './designCompare'
@@ -63,7 +63,7 @@ function Collection({ id, selected, choose, notify, a }: Props) {
   }
   const [source, setSource] = useToolState('library-source', 'topic')
   const topic = library && source === 'topic'
-  const [article, openArticle] = useState<Publication | null>(null)
+  const [article, openArticle] = useState<Article | null>(null)
   const [articlePage, turn] = useToolState('library-topic-page', 1)
   const openPoint = (index: number) => {
     openArticle(null)
@@ -78,7 +78,7 @@ function Collection({ id, selected, choose, notify, a }: Props) {
     const match = matcher(q)
     return {
       records: papers.filter((p) => match(p.text)),
-      entries: library ? publications.filter((d) => match(d.text)) : [],
+      entries: library ? catalog.articles.filter((d) => match(d.text)) : [],
     }
   }, [q, library])
   const matching = useMemo(() => {
@@ -288,7 +288,7 @@ function Collection({ id, selected, choose, notify, a }: Props) {
           {surveyDetail(
             choice,
             focus,
-            () => openArticle(focus.article ?? null),
+            () => openArticle(catalog.articles.find((v) => v.doc.id === focus.article?.id) ?? null),
             () => detail(null),
           )}
         </Modal>

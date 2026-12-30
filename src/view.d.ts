@@ -724,4 +724,18 @@ declare module '*/adc-view.mjs' {
     order: (mode: string) => void
     reset: () => void
   }): Node
+
+  type Article = import('./literature').Article
+  type PointRef = { venue: string; title: string; authors: string; id: string; doi: string; year: number }
+  export function citationDetail(row: Article, points: PointRef[], open: (index: number) => void): Node
+  export function articleList(io: {
+    catalog: typeof import('./literature').catalog
+    points: PointRef[]
+    results: Article[]
+    show: (v: Article) => void
+    openPoint: (index: number) => void
+    page: number
+    flip: (n: number) => void
+    clear: () => void
+  }): Node
 }

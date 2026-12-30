@@ -963,6 +963,15 @@ declare module '*/adc-kernel.mjs' {
     authors: string,
     title: string,
   ): string
+  export function publicationCatalog(
+    source: { id: string; venue: string; year: number; doi: string; authors: string; title: string }[],
+    docs: import('./literature').Citation[],
+  ): {
+    articles: { position: number; doc: import('./literature').Citation; points: number[]; text: string }[]
+    linked: number
+    years: number[]
+    venues: string[]
+  }
   export function linkPoints(survey: string[], papers: string[]): number[][]
   export function normalizedText(text: string): string
   export function searchIndex(text: string): string

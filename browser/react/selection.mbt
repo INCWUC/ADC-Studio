@@ -63,3 +63,7 @@ pub extern "js" fn Element::ensure_visible(self : Element) -> () -> Unit =
   #|   })
   #|   return ()=>cancelAnimationFrame(id)
   #| }
+
+///|
+pub extern "js" fn Element::reveal_top(self : Element) -> Unit =
+  #| el=>{if(el && el.getBoundingClientRect().top<0) el.scrollIntoView({block:'start'})}

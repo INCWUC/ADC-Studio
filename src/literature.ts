@@ -1,7 +1,6 @@
 import {
   publicationDoi,
-  linkPoints,
-  normalizedText as normalize,
+  publicationCatalog,
   searchIndex as indexText,
   matcher,
 } from '../_build/adc-kernel.mjs'
@@ -17,38 +16,27 @@ type Doc = (typeof docs)[number]
 export function publicationDOI(p: SurveyPoint) {
   return publicationDoi(p.venue, p.year, p.id, p.doi, p.authors, p.title)
 }
-const linked = linkPoints(
-  survey.map(publicationDOI),
-  docs.map((d) => d.doi ?? ''),
-)
-function enrich(d: Doc, i: number) {
-  const points = linked[i]
-  const text =
-    indexText([d.title, d.architecture, d.tags.join(' '), d.contribution].join(' ')) +
-    ' ' +
-    normalize(
-      [
-        d.id,
-        d.authors,
-        d.year,
-        d.doi,
-        d.venue,
-        d.short,
-        d.kind,
-        d.scope,
-        d.reading,
-        ...points.map((n) => survey[n].id),
-      ].join(' '),
-    )
-  return { ...d, points, text }
-}
-export const publications = docs
-  .map(enrich)
-  .sort(
-    (a, b) =>
-      b.year - a.year || Number(!!b.contribution) - Number(!!a.contribution) || a.id.localeCompare(b.id),
-  )
+// JSON stores absent fields as null. The native catalog uses empty
+// strings and returns positions so the original public objects stay intact.
+export type Citation = { [K in keyof Doc]: NonNullable<Doc[K]> }
+const citation = (d: Doc): Citation => ({
+  ...d,
+  volume: d.volume ?? '',
+  issue: d.issue ?? '',
+  pages: d.pages ?? '',
+  doi: d.doi ?? '',
+  copy: d.copy ?? '',
+  architecture: d.architecture ?? '',
+  contribution: d.contribution ?? '',
+})
+export const catalog = publicationCatalog(survey, docs.map(citation))
+export type Article = (typeof catalog.articles)[number]
+export const publications = catalog.articles.map(({ position, points, text }) => ({
+  ...docs[position],
+  points,
+  text,
+}))
 export type Publication = (typeof publications)[number]
 export const linkedArticles = new Map<number, Publication>()
 for (const d of publications) for (const pos of d.points) linkedArticles.set(pos, d)
-export const linkedCount = publications.filter((p) => p.points.length).length
+export const linkedCount = catalog.linked
