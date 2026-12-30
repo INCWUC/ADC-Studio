@@ -1,10 +1,12 @@
-# ADC Studio v0.17.0
+# ADC Studio v0.17.1
 
-[Download the standalone HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.0/ADC-Studio-v0.17.0.html) and open it in Chrome or Edge. The 27 tools run locally, including the embedded examples and bibliography. [中文说明](README.md)
+[Download the standalone HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.1/ADC-Studio-v0.17.1.html) and open it in Chrome or Edge. The 27 tools run locally, including the embedded examples and bibliography. [中文说明](README.md)
 
 This release builds on the first MoonBit milestone on the original MIT-licensed ADC Studio repository. The [library](moonbit) covers FFT and spectral metrics, linearity, transient waveform parsing, SAR calibration, noise shaping, digital filtering and benchmarking. The [browser workspace](browser) compiles to JavaScript. React, file and worker adapters, some experiment pages and export code still use TypeScript.
 
 ## Try it
+
+Follow [six reproducible workflows](docs/scenarios.en.md) or run `npm run scenarios` after installing the build dependencies. The checks cover three Cadence exports, EOC timing, PVT, calibration, noise shaping, decimation and the survey.
 
 1. Import `examples/ViVA_DOUT_EOC.vcsv` with automatic mapping. The 12 lanes yield 1,024 samples at 10 MS/s. A Hann FFT gives approximately 73.83 dB SNDR.
 2. Open the delay scan and run the built-in EOC example. Select a stable point and inspect the resampled spectrum.

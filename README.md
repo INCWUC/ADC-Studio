@@ -1,8 +1,14 @@
-# ADC Studio · v0.17.0
+# ADC Studio · v0.17.1
 
-**[下载 v0.17.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.0/ADC-Studio-v0.17.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.0/ADC-Studio-v0.17.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.0/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.17.1 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.1/ADC-Studio-v0.17.1.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.1/ADC-Studio-v0.17.1.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.1/SHA256SUMS.txt) · [English](README.en.md)
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 664 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+[六个可复现实验](docs/scenarios.md) · [MoonBit 库示例](moonbit/README.mbt.md) · [英文说明](README.en.md)
+
+## v0.17.1 · 六组可复现实验与双语操作说明
+
+增加 [六组实验](https://github.com/INCWUC/ADC-Studio/blob/v0.17.1/docs/scenarios.md)及[英文操作说明](https://github.com/INCWUC/ADC-Studio/blob/v0.17.1/docs/scenarios.en.md)。安装开发依赖后运行 `npm run scenarios`，核对 Cadence 导入、EOC 扫描、PVT、SAR 校准、NS-SAR 抽取和文献筛选，输出结构化结果。
 
 ## v0.17.0 · 独立 MoonBit 波形测量接口
 
@@ -74,7 +80,7 @@ MoonBit 负责检查工程布局、采样记录、FFT 配置、PVT 结果引用�
 
 ## v0.12.2 · NS-SAR 专题文献库与引文导出
 
-专题文献库的目录构建、技术检索、来源与阅读范围筛选、详情和引文导出已迁至 MoonBit。305 篇文献中有 47 篇通过 DOI 对应 48 个性能工作点，保留同篇论文的多个工况及未关联的题录。
+专题文献库的目录构建、技术检索、来源与阅读范围筛选、详情和引文导出已迁至 MoonBit。305 篇文献中，47 篇的 DOI 与原表直接匹配。校正 ISSCC 2023 第 10.7 篇的 DOI 后，共有 48 篇关联到 48 个性能工作点。
 
 ## v0.12.1 · Murmann 性能表、架构对比与 FoM
 

@@ -29,7 +29,7 @@ const files = new Set(
     'v5-design.json v5-energy.csv v5-error.png v5-fit.json v5-full.adcproj v5-loaded.json v5-metrics.csv ' +
     'v5-mobile-array.png v5-mobile.png v5-net.scs v5-redundancy.png v5-sar.png v5-scope.csv v5-state.csv ' +
     'v5-switching.png v5-test.csv v5-train.csv v5-weights.csv v5-yield.csv v5-yield.png v5-yield.xlsx ' +
-    'math.mjs sample0.mat sample1.mat million.csv ' +
+    'math.mjs scenarios.json sample0.mat sample1.mat million.csv ' +
     'ADC_TEST_FFT.png ADC_TEST_FFT_light.svg ADC_TEST_report.html ADC_TEST_samples.csv ADC_TEST_settings.json ' +
     'ADC_Survey_selection.csv adc_cdac.scs adc_stimulus.va cdac_layout.csv coherent.csv color.svg custom_report.html ' +
     'loop_state.csv noise_budget.csv ntf.json plot_adc.m plot_adc.py power.csv settling.csv report.png ' +

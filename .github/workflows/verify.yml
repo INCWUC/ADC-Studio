@@ -46,6 +46,7 @@ jobs:
         run: |
           npm test
           node tests/parity.mjs
+          npm run scenarios
       - name: Offline Chromium interaction checks
         run: |
           if [[ -z "$(fc-list :lang=zh)" ]]; then
