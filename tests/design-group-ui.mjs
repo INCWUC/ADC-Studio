@@ -177,6 +177,9 @@ try {
   assert.ok(text.includes('"F","\'=手填 <F> & ""x""","1"'))
   await click('工程与模板')
   const full = await take('保存工程')
+  for (const range of Object.values(readState(full)['map-ranges'])) {
+    assert.equal(Object.hasOwn(range, 'custom'), false, 'default bounds omit the custom flag')
+  }
   const group = readState(full)['map-benchmark']
   assert.equal(group.group.others.length, 5)
   assert.equal(group.group.index, 5)
@@ -209,6 +212,16 @@ try {
   }
   console.log('Six designs, zoom clipping, annotated figures, full and compact projects, 25 widths OK')
 
+  await field('采样速度下限').fill('1.5')
+  await click('工程与模板')
+  const custom = await take('保存工程')
+  assert.deepEqual(readState(custom)['map-ranges'].fs, { min: '1.5', max: '', unit: 2, custom: true })
+  await p.keyboard.press('Escape')
+  await click('重置')
+  await restore(custom)
+  assert.equal(await field('采样速度下限').inputValue(), '1.5')
+  assert.equal(await field('采样速度范围').inputValue(), '-1')
+  await click('重置')
   await go('pvt')
   await p.locator('.pvt-figure svg').waitFor()
   await click('送入性能地图')

@@ -4,8 +4,7 @@ fn round_unit(n : Double) -> Double {
 }
 
 ///|
-#export_name("rangeFilter")
-pub fn range_filter(
+fn range_filter(
   d : String,
   value : @bench.Bounds,
   custom : Bool,
@@ -117,8 +116,7 @@ pub(all) struct Family {
 }
 
 ///|
-#export_name("familyFilters")
-pub fn family_filters(
+fn family_filters(
   families : FixedArray[Family],
   active : FixedArray[String],
   select : (FixedArray[String]) -> Unit,

@@ -1,23 +1,19 @@
 ///|
-extern "js" fn normalized_unicode(text : String) -> String =
-  #| text=>text.normalize("NFKC").toLowerCase()
-
-///|
 #export_name("searchIndex")
 pub fn index_text(text : String) -> String {
-  @literature.index_text(normalized_unicode(text))
+  @literature.index_text(@format.normalized_unicode(text))
 }
 
 ///|
 #export_name("normalizedText")
 pub fn normalize_text(text : String) -> String {
-  @literature.normalize(normalized_unicode(text))
+  @literature.normalize(@format.normalized_unicode(text))
 }
 
 ///|
 #export_name("matcher")
 pub fn matcher(query : String) -> (String) -> Bool {
-  @literature.matcher(normalized_unicode(query))
+  @literature.matcher(@format.normalized_unicode(query))
 }
 
 ///|
@@ -52,5 +48,5 @@ pub fn publication_catalog(
   points : FixedArray[@literature.PointReference],
   docs : FixedArray[@literature.Citation],
 ) -> @literature.Catalog {
-  @literature.catalog(points, docs, normalized_unicode, compare_venues)
+  @literature.catalog(points, docs, @format.normalized_unicode, compare_venues)
 }

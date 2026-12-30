@@ -1,11 +1,6 @@
 ///|
-pub(all) struct OriginalRecord {
-  doi : String
-}
-
-///|
-pub(all) struct SurveySelection {
-  originals : FixedArray[OriginalRecord]
+priv struct SurveySelection {
+  originals : FixedArray[@literature.PointReference]
   papers : FixedArray[Paper]
   selected : FixedArray[Int32]
   choose : (FixedArray[Int32]) -> Unit
@@ -140,8 +135,7 @@ fn comparison_matrix(
 }
 
 ///|
-#export_name("surveyCompare")
-pub fn survey_compare(s : SurveySelection) -> @r.Node {
+fn survey_compare(s : SurveySelection) -> @r.Node {
   let n = s.selected.length()
   let records = FixedArray::makei(n, fn(i) { s.papers[s.selected[i]] })
   let reset = cls("plain")
@@ -163,8 +157,7 @@ pub fn survey_compare(s : SurveySelection) -> @r.Node {
 }
 
 ///|
-#export_name("surveyDetail")
-pub fn survey_detail(
+fn survey_detail(
   s : SurveySelection,
   p : Paper,
   article : () -> Unit,

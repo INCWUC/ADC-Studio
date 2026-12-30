@@ -89,3 +89,8 @@ pub extern "js" fn scientific(value : Double, digits : Int32) -> String =
 ///|
 pub extern "js" fn precision(value : Double, digits : Int32) -> String =
   #| (x,n) => x.toPrecision(n)
+
+///|
+/// Use the same Unicode compatibility fold for catalog indexing and queries.
+pub extern "js" fn normalized_unicode(text : String) -> String =
+  #| text=>text.normalize("NFKC").toLowerCase()

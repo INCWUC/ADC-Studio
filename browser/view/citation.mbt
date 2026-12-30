@@ -97,8 +97,7 @@ fn survey_links(
 }
 
 ///|
-#export_name("citationDetail")
-pub fn citation_detail(
+fn citation_detail(
   entry : @literature.Article,
   points : FixedArray[@literature.PointReference],
   open : (Int32) -> Unit,

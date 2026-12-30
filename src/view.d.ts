@@ -492,20 +492,6 @@ declare module '*/adc-view.mjs' {
 
   type Bounds = import('./survey').Bounds
   type Family = import('./survey').Family
-  export function rangeFilter(
-    dimension: string,
-    b: Bounds,
-    custom: boolean,
-    change: (b: Bounds, custom: boolean) => void,
-  ): Node
-  export function familyFilters(
-    families: { name: Family; ink: string; description: string }[],
-    active: Family[],
-    select: (v: Family[]) => void,
-    all: boolean,
-    set: (v: boolean) => void,
-  ): Node
-
   type Paper = import('./survey').Paper
   type Axis = import('./benchmark').Axis
   type Dimension = import('./survey').Dimension
@@ -701,41 +687,41 @@ declare module '*/adc-view.mjs' {
   }): Node
 
   export function fomPage(a: Analysis): Node
-  type SurveySelection = {
-    originals: { doi: string }[]
-    papers: Paper[]
-    selected: number[]
-    choose: (x: number[]) => void
-    notify: (s: string) => void
-    detail: (p: Paper) => void
-  }
-  export function surveyCompare(s: SurveySelection): Node
-  export function surveyDetail(s: SurveySelection, p: Paper, article: () => void, close: () => void): Node
-  export function surveyTable(t: {
-    list: Paper[]
-    choice: SurveySelection
-    active: Family[]
-    families: { name: Family; ink: string; description: string }[]
-    design?: Point
-    nearby: boolean
-    page: number
-    flip: (k: number) => void
-    sort: string
-    order: (mode: string) => void
-    reset: () => void
-  }): Node
 
-  type Article = import('./literature').Article
-  type PointRef = { venue: string; title: string; authors: string; id: string; doi: string; year: number }
-  export function citationDetail(row: Article, points: PointRef[], open: (index: number) => void): Node
-  export function articleList(io: {
+  type Benchmark = import('./benchmark').Benchmark
+  type UpdateBench = (bench: Benchmark) => void
+  export function researchPage(io: {
+    id: string
+    points: { venue: string; title: string; authors: string; id: string; doi: string; year: number }[]
     catalog: typeof import('./literature').catalog
-    points: PointRef[]
-    results: Article[]
-    show: (v: Article) => void
-    openPoint: (index: number) => void
-    page: number
-    flip: (n: number) => void
-    clear: () => void
+    papers: Paper[]
+    families: { name: Family; description: string; ink: string }[]
+    selected: number[]
+    choose: (ids: number[]) => void
+    notify: (s: string) => void
+    empty: Benchmark
+    describe: (b: Benchmark) => {
+      design?: Point
+      factor: number
+      nearby: boolean
+      group: boolean
+      index: number
+      count: number
+    }
+    reset: (b: Benchmark) => Benchmark
+    map_view: (props: {
+      bench: Benchmark
+      list: Paper[]
+      peers: Paper[]
+      active: Family[]
+      ranges: Record<Dimension, Bounds>
+      show: (p: Paper) => void
+      update: UpdateBench
+      edit: () => void
+      add: () => void
+    }) => Child
+    compare: (b: Benchmark, update: UpdateBench, edit: (i: number) => void) => Child
+    editor: (b: Benchmark, i: number, update: UpdateBench, close: () => void) => Child
+    modal: (title: string, usage: 'measurement' | 'citation', close: () => void, children: Child) => Child
   }): Node
 }

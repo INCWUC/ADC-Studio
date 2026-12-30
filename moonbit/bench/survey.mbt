@@ -242,3 +242,84 @@ pub fn distribution(
     },
   }
 }
+
+///|
+pub(all) struct SearchOrder {
+  positions : FixedArray[Int32]
+  peers : FixedArray[Int32]
+}
+
+///|
+/// Maintain independent orders for the bibliography and its benchmark
+/// neighbors. Both return positions in the input slice. Missing values
+/// retain the survey's historical ranking conventions.
+pub fn research_order(
+  rows : FixedArray[Row],
+  filter : Filter,
+  axis : String,
+  metric : (Int32, String) -> Double,
+  design : DesignPoint?,
+  factor : Double,
+  near : Bool,
+) -> SearchOrder {
+  let subset : Array[Row] = []
+  let source : Array[Int32] = []
+  for i in 0..<rows.length() {
+    if matches(rows[i], filter) {
+      subset.push(rows[i])
+      source.push(i)
+    }
+  }
+  let data = FixedArray::from_array(subset[:])
+  fn nearby(d : DesignPoint, limit : Double) -> FixedArray[Int32] {
+    let ids = neighbors(data, d.fs, d.bw, limit)
+    FixedArray::makei(ids.length(), fn(i) { source[ids[i]] })
+  }
+  let peers : FixedArray[Int32] = match design {
+    Some(d) => nearby(d, factor)
+    None => []
+  }
+  if axis == "nearest" && design is Some(d) {
+    let positions = if near { peers } else { nearby(d, @double.infinity) }
+    return { positions, peers, }
+  }
+  let selected = FixedArray::make(rows.length(), !near)
+  if near {
+    for k in peers {
+      selected[k] = true
+    }
+  }
+  let order = source.iter().filter(fn(i) { selected[i] }).to_array()
+  if axis is ("sndr" | "power" | "fs" | "bw" | "schreier") {
+    let keys = FixedArray::make(rows.length(), 0.0)
+    for i in order {
+      let v = match axis {
+        "fs" => rows[i].fs
+        "bw" => rows[i].bw
+        _ => metric(i, axis)
+      }
+      keys[i] = if v.is_finite() {
+        v
+      } else if axis == "power" {
+        @double.infinity
+      } else if axis == "sndr" {
+        -1.0
+      } else {
+        0.0
+      }
+    }
+    order.sort_by(fn(i, j) {
+      let k = if axis == "power" {
+        keys[i].compare(keys[j])
+      } else {
+        keys[j].compare(keys[i])
+      }
+      if k == 0 {
+        i.compare(j)
+      } else {
+        k
+      }
+    })
+  }
+  { positions: FixedArray::from_array(order[:]), peers, }
+}

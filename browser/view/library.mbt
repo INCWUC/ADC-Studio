@@ -1,5 +1,5 @@
 ///|
-pub(all) struct LibraryInput {
+priv struct LibraryInput {
   catalog : @literature.Catalog
   points : FixedArray[@literature.PointReference]
   results : FixedArray[@literature.Article]
@@ -178,8 +178,7 @@ fn article_tools(
 }
 
 ///|
-#export_name("articleList")
-pub fn article_list(io : LibraryInput) -> @r.Node {
+fn article_list(io : LibraryInput) -> @r.Node {
   let initial : @literature.LibraryFilter = {
     scope: "",
     year: 0,
@@ -198,7 +197,7 @@ pub fn article_list(io : LibraryInput) -> @r.Node {
     (io.clear)()
   }
   let rows = @r.memo_all([@r.dep(io.results), @r.dep(filters)], fn() {
-    let matches = @literature.matcher(filters.topic.to_lower())
+    let matches = @literature.matcher(@format.normalized_unicode(filters.topic))
     let list = io.results
       .iter()
       .filter(fn(entry) { filters.matches(entry, matches) })

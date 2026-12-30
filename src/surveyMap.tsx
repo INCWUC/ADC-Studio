@@ -1,4 +1,4 @@
-import { rangeFilter, familyFilters, surveyMap } from '../_build/adc-view.mjs'
+import { surveyMap } from '../_build/adc-view.mjs'
 import { saveCSV, type Notify } from './ui'
 import { PointStrip } from './designCompare'
 import { DesignSummary } from './benchmarkView'
@@ -20,7 +20,6 @@ import {
   description,
   families,
   papers,
-  dimensions,
   interval,
   type Bounds,
   type Dimension,
@@ -30,52 +29,11 @@ import {
 
 type Ranges = Record<Dimension, Bounds>
 
-function RangeFilter({
-  dimension,
-  value,
-  change,
-}: {
-  dimension: Dimension
-  value: Bounds
-  change: (r: Bounds) => void
-}) {
-  return rangeFilter(dimension, value, !!value.custom, (range, custom) =>
-    change(custom ? { ...range, custom: true } : range),
-  )
-}
-export function RangeFilters({ ranges, update }: { ranges: Ranges; update: (v: Ranges) => void }) {
-  return (
-    <div className="survey-ranges">
-      {dimensions.map((d) => (
-        <RangeFilter
-          key={d}
-          dimension={d}
-          value={ranges[d]}
-          change={(value) => update({ ...ranges, [d]: value })}
-        />
-      ))}
-    </div>
-  )
-}
 export const familyOptions = families.map((name) => ({
   name,
   description: description(name),
   ink: color(name),
 }))
-export function FamilyFilters({
-  active,
-  select,
-  all,
-  match,
-}: {
-  active: Family[]
-  select: (v: Family[]) => void
-  all: boolean
-  match: (v: boolean) => void
-}) {
-  return familyFilters(familyOptions, active, select, all, match)
-}
-
 const axisOptions = axes.map((value) => ({ value, label: axisLabels[value] }))
 export function Scatter({
   list,

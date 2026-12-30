@@ -73,3 +73,86 @@ test "bounded comparisons retain the selected record during deletion" {
   assert_true(@bench.design_issue("D", 2, 1, 0, Some(0)) != "")
   assert_eq(@bench.design_issue("D", 2, 1, 0, None), "")
 }
+
+///|
+test "filters, stable metric ordering and reference neighbors have separate positions" {
+  let a : @bench.Row = {
+    index: 200,
+    fs: 10,
+    bw: 4,
+    venue: "ISSCC",
+    tags: ["SAR", "TI"],
+    year: 2024,
+  }
+  let rows : FixedArray[@bench.Row] = [
+    a,
+    { ..a, index: 77, fs: 20, },
+    { ..a, index: 99, fs: 110, },
+    { ..a, index: 10, year: 2012, },
+    { ..a, index: 43, fs: 12, },
+  ]
+  let filter : @bench.Filter = {
+    types: ["TI", "SAR"],
+    all: true,
+    venue: "ISSCC",
+    since: 2022,
+    fsLow: 10,
+    fsHigh: 110,
+    bwLow: 4,
+    bwHigh: 4,
+  }
+  let d : @bench.DesignPoint = {
+    name: "A",
+    source: "manual",
+    review: 0,
+    fs: 10,
+    bw: 4,
+    sndr: 80,
+    fin: 0,
+    power: 0,
+    known: false,
+  }
+  let values = [0.1, 0.1, 0.01, 0.01, @double.not_a_number]
+  let metric = fn(i : Int32, _ : String) { values[i] }
+  let b = @bench.research_order(
+    rows,
+    filter,
+    "power",
+    metric,
+    Some(d),
+    2,
+    false,
+  )
+  debug_inspect(b.positions, content="<FixedArray: [2, 0, 1, 4]>")
+  debug_inspect(b.peers, content="<FixedArray: [0, 4, 1]>")
+  let subset = @bench.research_order(
+    rows,
+    filter,
+    "fs",
+    metric,
+    Some(d),
+    2,
+    true,
+  )
+  debug_inspect(subset.positions, content="<FixedArray: [1, 4, 0]>")
+  let all = @bench.research_order(
+    rows,
+    filter,
+    "nearest",
+    metric,
+    Some(d),
+    2,
+    false,
+  )
+  debug_inspect(all.positions, content="<FixedArray: [0, 4, 1, 2]>")
+  let empty = @bench.research_order(
+    rows,
+    { ..filter, venue: "VLSI", },
+    "year",
+    metric,
+    None,
+    2,
+    false,
+  )
+  assert_eq(empty.positions.length(), 0)
+}

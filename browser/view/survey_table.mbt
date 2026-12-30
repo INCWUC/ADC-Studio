@@ -1,5 +1,5 @@
 ///|
-pub(all) struct SurveyTable {
+priv struct SurveyTable {
   list : FixedArray[Paper]
   choice : SurveySelection
   active : FixedArray[String]
@@ -132,8 +132,7 @@ fn survey_pager(
 }
 
 ///|
-#export_name("surveyTable")
-pub fn survey_table(t : SurveyTable) -> @r.Node {
+fn survey_table(t : SurveyTable) -> @r.Node {
   let rows = 10
   let n = t.list.length()
   let page = Int32::max(1, Int32::min((n + rows - 1) / rows, t.page))
