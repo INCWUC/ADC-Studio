@@ -774,12 +774,17 @@ declare module '*/adc-view.mjs' {
     python: string
     matlab: string
     verilog: string
-    report: () => string
+    css: string
+    synthetic: boolean
+    source_format: string
+    search_name: string
+    window_name: string
+    fields: () => [string, string][]
   }
+  export function analysisReport(io: ExportData): string
   export function exportResult(io: ExportData, kind: import('./exports').Kind): void
   export function exportPage(
     io: ExportData,
-    window: string,
     plot: (kind: 'paper' | 'svg' | 'png') => void,
     notify: (text: string) => void,
   ): Node

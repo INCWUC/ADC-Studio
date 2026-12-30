@@ -17,7 +17,12 @@ pub(all) struct ExportData {
   python : String
   matlab : String
   verilog : String
-  report : () -> String
+  css : String
+  synthetic : Bool
+  source_format : String
+  search_name : String
+  window_name : String
+  fields : () -> FixedArray[FixedArray[String]]
 }
 
 ///|
@@ -185,7 +190,7 @@ pub fn export_result(io : ExportData, kind : String) -> Unit {
     "report" =>
       @r.save_text(
         io.base + "_report.html",
-        (io.report)(),
+        analysis_report(io),
         "text/html;charset=utf-8",
       )
     "python" | "matlab" | "verilog" => export_script(io, kind)

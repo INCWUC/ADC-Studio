@@ -60,7 +60,6 @@ let formats : FixedArray[(String, String, String, String)] = [
 #export_name("exportPage")
 pub fn export_page(
   io : ExportData,
-  window : String,
   plot : (String) -> Unit,
   notify : (String) -> Unit,
 ) -> @r.Node {
@@ -73,7 +72,7 @@ pub fn export_page(
     " 点 × " +
     a.frames.to_string() +
     " 段　·　" +
-    window
+    io.window_name
   let segments = if a.frames > 1 {
     let button = cls("button sm export-item")
       .set("title", "CSV · 各段时间与动态表现")

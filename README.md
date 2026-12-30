@@ -1,8 +1,12 @@
-# ADC Studio · v0.13.1
+# ADC Studio · v0.13.2
 
-**[下载 v0.13.1 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.1/ADC-Studio-v0.13.1.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.1/ADC-Studio-v0.13.1.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.1/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.13.2 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.2/ADC-Studio-v0.13.2.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.2/ADC-Studio-v0.13.2.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.2/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 654 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 655 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.13.2 · 可打印分析报告与频谱峰值保留
+
+可打印报告的动态指标、分段状态、谐波、杂散、诊断和取样来源现由 MoonBit 生成。报告中的频谱按图形列保留峰值，原始频点仍完整保存在频谱 CSV 中。
 
 ## v0.13.1 · 导出中心与码流还原
 

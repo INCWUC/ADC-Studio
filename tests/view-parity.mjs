@@ -667,6 +667,7 @@ async function exercise(url) {
     await snapshot('export-page')
     const nameOfVersion = url === index ? JSON.parse(readFileSync('package.json', 'utf8')).version : '0.8.0'
     for (const title of [
+      '分析报告',
       '当前采样段',
       '动态指标',
       '谐波详情',
@@ -679,6 +680,14 @@ async function exercise(url) {
       const control = p.locator('.export-item').filter({ hasText: title })
       const [file] = await Promise.all([p.waitForEvent('download'), control.click()])
       let content = readFileSync(await file.path(), 'utf8')
+      if (title === '分析报告') {
+        const header = '<header>ADC Studio v' + nameOfVersion
+        assert(content.includes(header))
+        assert.match(content, /<h1>ADC 单音动态性能报告<\/h1><p>[^<]*　 [^<]+<\/p>/)
+        content = content
+          .replace(header, '<header>ADC Studio v<version>')
+          .replace(/(<h1>ADC 单音动态性能报告<\/h1><p>[^<]*　 )[^<]+(<\/p>)/, '$1<timestamp>$2')
+      }
       if (title === '动态指标') {
         const version = '"Version","' + nameOfVersion + '",""'
         assert(content.includes(version))

@@ -14,6 +14,7 @@ pub(all) struct Frame {
 
 ///|
 pub(all) struct Spread {
+  incomplete : Int32
   worst : Int32?
   sndr : Double
   level : Double

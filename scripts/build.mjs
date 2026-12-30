@@ -38,9 +38,9 @@ const result = await build({
     {
       name: 'offline-data',
       setup(build) {
-        // Numeric slots are filled locally from the applied FFT. Normalize
+        // Embed the report stylesheet and plotting templates. Normalize
         // checkouts so the exported scripts have the same LF line endings.
-        build.onLoad({ filter: /[\\/]templates[\\/].*\.(?:py|m|va)$/ }, ({ path }) => ({
+        build.onLoad({ filter: /[\\/]templates[\\/].*\.(?:py|m|va|css)$/ }, ({ path }) => ({
           loader: 'text',
           contents: read(path).replaceAll('\r\n', '\n').trimEnd() + '\n',
         }))
