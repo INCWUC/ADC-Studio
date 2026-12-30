@@ -1,18 +1,14 @@
 import type { Column } from './data'
 import {
-  captureData,
-  checkSelection,
-  previewRange,
-  previewWave,
+  extractWave,
+  transitionCounts as countSelected,
   timeLabel as showTime,
-  previewEnvelope,
   channelInfo,
   describeChannels,
   indexedBits as signalBits,
   signalIds,
   timeAxis,
   signalWave,
-  countTransitions,
 } from '../_build/adc-kernel.mjs'
 import { type Dataset, type Format, formatTitle } from './cadence'
 import { type Source, type Params, valid } from './dsp'
@@ -199,17 +195,8 @@ export function transitionCounts(
   n: number,
 ) {
   const hits = new Uint32Array(n)
-  for (const id of useIds(info, s)) {
-    const w = wave(data, info, s, id)
-    if (!w.t) throw Error('重采样需要每条波形的时间轴，请选择时间列。')
-    countTransitions(asTrace(w, info), s, times, start, step, hits)
-  }
+  countSelected(data, info.channels, s, times, start, step, hits)
   return hits
-}
-const noTime = new Float64Array()
-function asTrace(w: SelectedSignal, info: FileInfo) {
-  const c = info.channels[w.id]
-  return { ...w, t: w.t ?? noTime, low: c.min, high: c.max }
 }
 
 export function extract(
@@ -219,114 +206,16 @@ export function extract(
   current: Params,
   requested: Format = 'auto',
 ): Extraction {
-  const digital = s.mode !== 'volt' && s.mode !== 'diff'
-  if (!Number.isInteger(s.bits)) throw Error('位宽需要在 1 到 24 bit 之间。')
-  if (!Number.isInteger(s.skip) || !Number.isInteger(s.stride))
-    throw Error('跳过点数需为非负整数，边沿间隔需为正整数。')
-  const ids = useIds(info, s)
-  const issue = checkSelection(s, ids, s.clock)
-  if (issue) throw Error(issue)
-  const traces = ids.map((id) => asTrace(wave(data, info, s, id), info))
-  const main = traces[0]
-  const clock = s.sampling === 'edge' ? asTrace(wave(data, info, s, s.clock, true), info) : undefined
-  const {
-    data: result,
-    axis,
-    signal,
-    channels: names,
-    description: method,
-    warnings,
-    n,
-  } = captureData(traces, clock ?? main, s, {
-    ids,
-    channels: info.channels,
-    notices: data.notices,
-    time: s.time,
-    n: s.n,
-    first: s.startSec ?? 0,
-    last: s.endSec ?? 0,
-    has_first: s.startSec != null,
-    has_last: s.endSec != null,
-  })
-  const {
-    timing,
-    values,
-    flags,
-    coverage: { tolerance: tol },
-  } = result
-  const { times, fs, minPeriod, maxPeriod, deltaPct } = timing
-  const { samples, minimum, maximum, dc, clip, maxGap, near } = values
-  const count = times.length
-  const meta: CaptureRecord = {
-    format: data.format,
+  const { source, previewAt } = extractWave(
+    data,
+    info.channels,
+    s,
+    current.nh,
     requested,
-    settings: s,
-    signal,
-    channels: names,
-    clock: clock?.name,
-    axis,
-    method,
-    start: times[0],
-    end: times[count - 1],
-    deltaPct,
-    minPeriod,
-    maxPeriod,
-    rawCount: main.v.length,
-    count,
-    warnings,
-    maxGap,
-    near,
-    timeColumn: s.time >= 0 ? data.cols[s.time].name : undefined,
-  }
-  const source: Source = {
-    name: data.name,
-    samples,
-    times,
-    bits: digital ? s.bits : undefined,
-    capture: meta,
-    note: formatTitle(data.format) + ' · ' + signal + ' · ' + method,
-    params: {
-      n,
-      fs,
-      osr: s.osr,
-      start: 0,
-      win: s.win,
-      nh: current.nh,
-    },
-  }
-  if (s.osr > 1) source.params.search = 'band'
+    formatTitle(data.format),
+  )
   const error = valid(source, source.params)
   if (error) throw Error(error)
-  // The parser keeps the channels in the worker. Scrubbing reconstructs only
-  // the displayed interval and never changes sampling or the FFT start.
-  const previewAt = (position: number): InspectResult => {
-    const { start, left, right } = previewRange(result, position)
-    const { points, events, ...rawTrace } = previewWave(
-      traces,
-      s,
-      !!clock,
-      timing,
-      samples,
-      start,
-      left,
-      right,
-      tol,
-    )
-    const clockTrace = clock ? previewEnvelope(clock, left, right) : { time: [], value: [] }
-    const trace = {
-      ...rawTrace,
-      left,
-      right,
-      clockStep: clock?.hold ?? false,
-      clockTime: clockTrace.time,
-      clockValue: clockTrace.value,
-      events,
-      level: s.threshold,
-      units: digital ? 'code' : 'V',
-      label: main.name,
-    }
-    return { start, flags, meta, fs, n: source.params.n, minimum, maximum, dc, clip, points, trace }
-  }
   return {
     source,
     previewAt,

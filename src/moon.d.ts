@@ -194,24 +194,6 @@ declare module '*/adc-kernel.mjs' {
   export function isTime(s: string): boolean
 
   type SamplePlan = import('./capture').CaptureSettings
-  type Signal = {
-    name: string
-    t: Float64Array
-    v: Float64Array
-    scale: number
-    hold: boolean
-    low: number
-    high: number
-  }
-  type Timeline = {
-    times: Float64Array<ArrayBuffer>
-    row0: number
-    fs: number
-    minPeriod: number
-    maxPeriod: number
-    worstEdge: number
-    deltaPct: number
-  }
   type RawColumn = import('./data').Column
   type ChannelInfo = import('./capture').Channel
   export function channelInfo(c: RawColumn, id: number): ChannelInfo
@@ -229,88 +211,24 @@ declare module '*/adc-kernel.mjs' {
     id: number,
     clock: boolean,
   ): import('./capture').SelectedSignal
-  export function channelStats(
-    data: Float64Array,
-    time: boolean,
-    scale: number,
-  ): { min: number; max: number; fs: number; bad: number; duplicates: number }
   export function lower(x: Float64Array, v: number, after?: boolean): number
-  export function checkTimes(t: Float64Array, name: string): string
-  export function countTransitions(
-    w: Signal,
-    p: SamplePlan,
+  export function extractWave(
+    data: import('./cadence').Dataset,
+    channels: ChannelInfo[],
+    s: SamplePlan,
+    orders: number,
+    requested: string,
+    format: string,
+  ): Pick<import('./capture').Extraction, 'source' | 'previewAt'>
+  export function transitionCounts(
+    data: import('./cadence').Dataset,
+    channels: ChannelInfo[],
+    s: SamplePlan,
     times: Float64Array,
     start: number,
     step: number,
     hits: Uint32Array,
   ): void
-  export function checkSelection(p: SamplePlan, ids: number[], clock: number): string
-  type CaptureData = {
-    coverage: { tolerance: number; first: number; last: number; shared: boolean; start: number; end: number }
-    flags: import('./capture').InspectResult['flags']
-    timing: Timeline
-    values: {
-      samples: Float64Array<ArrayBuffer>
-      firstRaw: number
-      minimum: number
-      maximum: number
-      dc: number
-      clip: number
-      maxGap: number
-      near: number
-      firstClip: number
-      firstNear: number
-      maxGapAt: number
-    }
-  }
-  export function captureData(
-    waves: Signal[],
-    clock: Signal,
-    p: SamplePlan,
-    o: {
-      ids: number[]
-      channels: import('./capture').Channel[]
-      notices: string[]
-      time: number
-      n: number
-      first: number
-      last: number
-      has_first: boolean
-      has_last: boolean
-    },
-  ): {
-    data: CaptureData
-    axis: string
-    signal: string
-    description: string
-    warnings: string[]
-    channels: string[]
-    n: number
-  }
-  export function previewRange(
-    capture: CaptureData,
-    position: number,
-  ): { start: number; left: number; right: number }
-
-  export function previewWave(
-    w: Signal[],
-    p: SamplePlan,
-    clock: boolean,
-    timing: Timeline,
-    samples: Float64Array,
-    start: number,
-    left: number,
-    right: number,
-    tol: number,
-  ): {
-    points: import('./capture').InspectResult['points']
-    time: number[]
-    value: number[]
-    events: number[]
-    step: boolean
-    approx: boolean
-  }
-  export function previewEnvelope(w: Signal, begin: number, end: number): { time: number[]; value: number[] }
 
   type SarConfig = import('./sarCore').SarConfig
   type Coeff = import('./sarCore').Coeff
@@ -816,43 +734,7 @@ declare module '*/adc-kernel.mjs' {
   export function reviewTiming(c: import('./capture').CaptureRecord, clock: string, rate: number): Finding[]
   export function reviewSpectrum(a: Review, n: number, window: string, bits: number): Finding[]
 
-  export function recommendChannels(
-    cols: {
-      name: string
-      kind: string
-      n: number
-      axis: number
-      min: number
-      max: number
-      fs: number
-      binary: boolean
-      binary_width: number
-      packed: number
-    }[],
-  ):
-    | (Pick<
-        import('./capture').CaptureSettings,
-        | 'mode'
-        | 'index'
-        | 'minus'
-        | 'bits'
-        | 'mapping'
-        | 'clock'
-        | 'sampling'
-        | 'time'
-        | 'logic'
-        | 'threshold'
-      > & { buses: import('./capture').FileInfo['buses'] })
-    | undefined
   export function indexedBits(time: boolean[], index: number, bits: number): number[]
-  export function channelIds(
-    mode: string,
-    index: number,
-    minus: number,
-    msb: boolean,
-    mapping: number[],
-  ): number[]
-
   export function readMatrix(
     bytes: Uint8Array,
     inflate: (bytes: Uint8Array, start: number, length: number, budget: number) => Uint8Array,

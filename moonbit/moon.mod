@@ -1,6 +1,6 @@
 name = "incwuc/adc_studio"
 
-version = "0.16.0"
+version = "0.16.1"
 
 readme = "README.mbt.md"
 

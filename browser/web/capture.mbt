@@ -17,7 +17,7 @@ pub(all) struct ChannelMeta {
 }
 
 ///|
-pub(all) struct CaptureOptions {
+priv struct CaptureOptions {
   ids : FixedArray[Int32]
   channels : FixedArray[ChannelMeta]
   notices : FixedArray[String]
@@ -30,7 +30,7 @@ pub(all) struct CaptureOptions {
 }
 
 ///|
-pub(all) struct CaptureOutput {
+priv struct CaptureOutput {
   data : @wave.Capture
   description : String
   signal : String
@@ -81,16 +81,6 @@ fn capture_message(e : @wave.CaptureError) -> String {
       sample_time(t1 - t0) +
       "。请检查时钟、阈值及起止时间。"
   }
-}
-
-///|
-#export_name("checkSelection")
-pub fn check_selection(
-  p : @wave.SamplePlan,
-  ids : FixedArray[Int32],
-  clock : Int32,
-) -> String {
-  @wave.check_selection(p, ids, clock)
 }
 
 ///|
@@ -209,8 +199,7 @@ fn capture_warnings(
 }
 
 ///|
-#export_name("captureData")
-pub fn capture_data(
+fn capture_data(
   waves : FixedArray[@wave.Trace],
   clock : @wave.Trace,
   p : @wave.SamplePlan,
@@ -252,13 +241,4 @@ pub fn capture_data(
     channels,
     description: sampling_summary(waves, clock, p, data.timing.fs),
   }
-}
-
-///|
-#export_name("previewRange")
-pub fn preview_range(
-  data : @wave.Capture,
-  position : Double,
-) -> @wave.PreviewRange {
-  data.preview_range(position).unwrap()
 }

@@ -1,36 +1,7 @@
 ///|
-#export_name("channelStats")
-pub fn channel_stats(
-  data : FixedArray[Double],
-  time : Bool,
-  scale : Double,
-) -> @wave.ChannelStats {
-  @wave.channel_stats(data, time, scale)
-}
-
-///|
 #export_name("lower")
 pub fn lower(t : FixedArray[Double], v : Double, after : Bool) -> Int32 {
   @wave.lower(t, v, after)
-}
-
-///|
-#export_name("checkTimes")
-pub fn check_times(t : FixedArray[Double], name : String) -> String {
-  @wave.check_times(t, name)
-}
-
-///|
-#export_name("countTransitions")
-pub fn transitions(
-  w : @wave.Trace,
-  p : @wave.SamplePlan,
-  times : FixedArray[Double],
-  start : Double,
-  step : Double,
-  hits : FixedArray[UInt32],
-) -> Unit {
-  @wave.count_transitions(w, p, times, start, step, hits)
 }
 
 ///|
@@ -75,8 +46,7 @@ extern "js" fn invalid_preview(message : String) -> @wave.WindowPreview =
   #| (message) => {throw new Error(message)}
 
 ///|
-#export_name("previewWave")
-pub fn preview(
+fn preview(
   w : FixedArray[@wave.Trace],
   p : @wave.SamplePlan,
   clock : Bool,
@@ -91,14 +61,4 @@ pub fn preview(
     @wave.InvalidTrace(msg) => invalid_preview(msg)
     _ => invalid_preview("预览范围无效。")
   }
-}
-
-///|
-#export_name("previewEnvelope")
-pub fn envelope(
-  w : @wave.Trace,
-  begin : Double,
-  end_time : Double,
-) -> @wave.TracePreview {
-  @wave.envelope(w, begin, end_time)
 }

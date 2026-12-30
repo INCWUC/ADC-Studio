@@ -1,8 +1,12 @@
-# ADC Studio · v0.16.0
+# ADC Studio · v0.16.1
 
-**[下载 v0.16.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.0/ADC-Studio-v0.16.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.0/ADC-Studio-v0.16.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.0/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.16.1 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.1/ADC-Studio-v0.16.1.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.1/ADC-Studio-v0.16.1.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.1/SHA256SUMS.txt) · [English](README.en.md)
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 661 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.16.1 · Cadence 取样数据与按需预览
+
+MoonBit 直接组装导入设置、取样时间戳、波形元数据和按需预览。采样信号、时钟包络及位线翻转统计共用同一组通道选择结果。浏览器继续通过本地 Worker 读取文件。
 
 ## v0.16.0 · Cadence 通道分析与原始码字选择
 
