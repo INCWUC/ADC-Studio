@@ -1,5 +1,5 @@
 import * as engine from '../_build/adc-kernel.mjs'
-import { analyze, defaults, type Analysis, type WindowName, type Source } from './dsp'
+import { type Analysis, type WindowName } from './dsp'
 import { type RootPoint } from './models'
 import { buildSar, checkSar, type Network, type SarConfig } from './sarCore'
 
@@ -111,27 +111,19 @@ export function loopTheory(p: LoopConfig, bits: number, enbw = 1) {
 export const ktc = (p: LoopConfig, a: Network) => engine.ktc(nativeLoop(p), a)
 export function simulateLoop(p: LoopConfig, shared: SarConfig) {
   checkLoop(p)
-  const a = loopArray(p, shared),
-    c = a.c
-  const { samples, ...run } = engine.simulateLoop(nativeLoop(p), a)
-  const { n, osr } = p,
-    fs = c.fs * 1e6,
-    fin = run.fin
-  const source: Source = {
-    name: 'NS_' + p.loop + '_' + c.bits + 'b_OSR' + p.osr + '.csv',
-    samples,
-    bits: p.quantized || (p.output === 'nominal' && c.weights.every(Number.isInteger)) ? c.bits : undefined,
-    note: 'NS-SAR 逐拍闭环模拟 · ' + c.bits + ' bit · ' + a.n + ' 拍 · ' + p.output + ' · 码中心归一化',
-    params: { ...defaults, n, osr, fs, win: p.win, search: 'manual', fin },
-  }
+  const a = loopArray(p, shared)
+  const plan = nativeLoop(p)
+  const result = engine.simulateLoop(plan, a)
+  const source = engine.loopSource(plan, a, result)
+  const { samples, ...run } = result
   return { source, ...run }
 }
 export type LoopRun = ReturnType<typeof simulateLoop>
 export function replay(p: LoopConfig, a: Network, r: LoopRun, index: number) {
-  const v = r.input[index] + r.ef[index] + r.ci[index]
-  return engine
-    .replay(nativeLoop(p), a, index, v)
-    .map((row, k) => ({ ...row, margin: v + a.c.offset + row.noise - row.settled - a.shift[k] }))
+  const probe =
+    Number.isInteger(index) && engine.probeRun(nativeLoop(p), a, { ...r, samples: r.source.samples }, index)
+  if (!probe) throw Error('逐拍回放索引超出记录范围。')
+  return probe.steps.map((row, k) => ({ ...row, margin: probe.margins[k] }))
 }
 export type ScanMode = 'architecture' | 'level' | 'gain' | 'osr' | 'ablation' | 'grid' | 'repeat'
 export const gains = engine.loopGains(),
@@ -157,22 +149,7 @@ export type Baseline = 'sar' | 'quiet' | 'nominal' | 'source'
 // A record is only compared with the model on the same frequency grid.
 // Identify its own strongest in-band tone before attributing a delta to it.
 export function matchRecord(r: LoopRun, current: Analysis) {
-  const p = r.source.params
-  const { start, fs } = current.p
-  const issue = engine.alignmentIssue(
-    fs,
-    p.fs,
-    current.source.samples.length,
-    start,
-    p.n,
-    current.source.times ?? new Float64Array(),
-  )
-  if (issue) throw Error(issue)
-  const ref = analyze(current.source, { ...p, start, search: 'band', fin: undefined })
-  if (ref.reason) throw Error(ref.reason)
-  if (Math.abs(ref.tones[0].freq - r.fin) > 0.45 * ref.df)
-    throw Error('带内主峰与仿真频率相差超过 0.45 个频点。请核对输入频点和测试激励。')
-  return ref
+  return engine.matchRecord(r.source, r.fin, current)
 }
 export function runExperiment(p: LoopConfig, sar: SarConfig, compare: Baseline) {
   const run = simulateLoop(p, sar)

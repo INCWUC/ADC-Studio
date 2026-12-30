@@ -311,7 +311,7 @@ declare module '*/adc-kernel.mjs' {
   export function sarStream(
     a: SarNetwork,
     n: number,
-  ): undefined | { samples: Float64Array<ArrayBuffer>; residual: Float64Array<ArrayBuffer> }
+  ): undefined | { source: import('./dsp').Source; residual: Float64Array<ArrayBuffer> }
 
   type Records = import('./sarFit').Records
   export function sarRecords(a: SarNetwork, n: number, sine: boolean): Records | undefined
@@ -563,7 +563,17 @@ declare module '*/adc-kernel.mjs' {
     | { t: Transfer; peak: number; expected: Float64Array<ArrayBuffer>; noise: number; sqnr: number }
     | undefined
   export function ktc(p: Loop, a: SarNetwork): number
-  export function replay(p: Loop, a: SarNetwork, index: number, input: number): import('./sarCore').Step[]
+  export function probeRun(
+    p: Loop,
+    a: SarNetwork,
+    run: Omit<ReturnType<typeof simulateLoop>, 'samples'> & { samples: Float64Array },
+    index: number,
+  ): { steps: import('./sarCore').Step[]; margins: number[] } | undefined
+  export function loopSource(
+    p: Loop,
+    a: SarNetwork,
+    run: ReturnType<typeof simulateLoop>,
+  ): import('./dsp').Source
   export function simulateLoop(
     p: Loop,
     a: SarNetwork,
@@ -748,14 +758,11 @@ declare module '*/adc-kernel.mjs' {
   export function omissionNames(): import('./nsLoop').Omission[]
   export function omissionLabel(k: string): string
   export function nearestBin(x: number, n: number, osr: number): number
-  export function alignmentIssue(
-    fs: number,
-    reference: number,
-    length: number,
-    start: number,
-    n: number,
-    times: Float64Array,
-  ): string
+  export function matchRecord(
+    model: import('./dsp').Source,
+    fin: number,
+    current: import('./dsp').Analysis,
+  ): import('./dsp').Analysis
   export function validRoots(d: import('./nsLoop').Design): boolean
   export function loopIssue(p: import('./nsLoop').LoopConfig): string
   export function validFilter(p: import('./fir').FirPlan): boolean

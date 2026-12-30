@@ -36,3 +36,26 @@ test "same-grid comparison and reference measurement" {
   assert_true(@shaping.baseline(p, "source") is None)
   assert_eq(@shaping.baseline(p, "quiet").unwrap().jitter, 0.0)
 }
+
+///|
+test "record codes follow quantization and nominal integer weights" {
+  let c = @sar.default_config()
+  let p = { ..@shaping.defaults(), output: "nominal", quantized: false, }
+  assert_eq(p.output_bits(c), Some(c.bits))
+  let fractional = c.weights.copy()
+  fractional[0] = fractional[0] - 0.25
+  assert_true(p.output_bits({ ..c, weights: fractional, }) is None)
+  for output in ["physical", "calibrated"] {
+    assert_true({ ..p, output, }.output_bits(c) is None)
+    assert_eq({ ..p, output, quantized: true, }.output_bits(c), Some(c.bits))
+  }
+}
+
+///|
+test "frequency matching includes a 0.45 bin difference on either side" {
+  assert_true(@shaping.carrier_matches(109.0, 100.0, 20.0))
+  assert_true(@shaping.carrier_matches(91.0, 100.0, 20.0))
+  assert_false(@shaping.carrier_matches(90.9999, 100.0, 20.0))
+  assert_false(@shaping.carrier_matches(100.0, 100.0, 0.0))
+  assert_false(@shaping.carrier_matches(0.0 / 0.0, 100.0, 20.0))
+}

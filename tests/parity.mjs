@@ -373,6 +373,16 @@ for (const order of [1, 2, 3]) {
     1e-12,
   )
 }
+for (const n of [1024, 8192]) {
+  const c = old.defaultSar()
+  same(
+    'SAR generated records',
+    old.sarStream(old.buildSar(c), n),
+    now.sarStream(now.buildSar(c), n),
+    1e-12,
+    1e-12,
+  )
+}
 for (const [loop] of old.architectures)
   for (const shared of [true, false]) {
     const p = {
@@ -390,6 +400,11 @@ for (const [loop] of old.architectures)
     const a = old.simulateLoop(p, sar),
       b = now.simulateLoop(p, sar)
     same('NS-SAR sample state', a, b, 1e-10, 1e-12)
+    if (loop === 'EF2' || loop === 'SAR') {
+      const before = old.analyze(a.source, a.source.params)
+      const after = now.analyze(b.source, b.source.params)
+      same('NS-SAR matched records', old.matchRecord(a, before), now.matchRecord(b, after), 1e-7, 1e-12)
+    }
     same('NS-SAR theory', old.loopTheory(p, p.bits), now.loopTheory(p, p.bits), 1e-9, 1e-12)
     for (const index of [0, 137, 4095]) {
       same(

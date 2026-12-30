@@ -223,6 +223,12 @@ const testRecord = (x) => {
   return matchRecord(data, analyze(source, source.params))
 }
 const base = testRecord({})
+assert.equal(base.source.samples, data.source.samples)
+assert.equal(base.p.search, 'band')
+assert.equal(base.p.fin, undefined)
+for (const index of [-1, reference.n, 0.5, NaN]) {
+  assert.throws(() => replay(reference, loopArray(reference, sar), data, index), /索引/)
+}
 near(base.sndr, analyze(data.source, data.source.params).sndr, 1e-8)
 assert.throws(
   () => testRecord({ params: { ...data.source.params, fs: data.source.params.fs * 1.001 } }),

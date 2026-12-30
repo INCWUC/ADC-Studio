@@ -37,14 +37,14 @@ pub fn thermal_noise(p : @shaping.LoopConfig, a : @sar.Network) -> Double {
 }
 
 ///|
-#export_name("replay")
-pub fn replay(
+#export_name("probeRun")
+pub fn probe_run(
   p : @shaping.LoopConfig,
   a : @sar.Network,
+  run : @shaping.LoopRun,
   index : Int32,
-  input : Double,
-) -> FixedArray[@sar.Step] {
-  @shaping.replay(p, a, index, input)
+) -> @shaping.Probe? {
+  run.probe(p, a, index)
 }
 
 ///|

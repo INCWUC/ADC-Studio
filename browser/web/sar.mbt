@@ -71,9 +71,3 @@ pub fn redundancy(a : @sar.Network) -> @sar.Redundancy {
 pub fn yield_row(c : @sar.Config, index : Int32) -> @sar.Trial? {
   @sar.yield_trial(c, index)
 }
-
-///|
-#export_name("sarStream")
-pub fn stream(a : @sar.Network, n : Int32) -> @sar.Stream? {
-  @sar.sine_record(a, n)
-}

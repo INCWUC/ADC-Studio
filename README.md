@@ -1,10 +1,14 @@
-# ADC Studio · v0.17.3
+# ADC Studio · v0.17.4
 
-**[下载 v0.17.3 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.3/ADC-Studio-v0.17.3.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.3/ADC-Studio-v0.17.3.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.3/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.17.4 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.4/ADC-Studio-v0.17.4.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.4/ADC-Studio-v0.17.4.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.4/SHA256SUMS.txt) · [English](README.en.md)
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 665 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
 
 [六个可复现实验](docs/scenarios.md) · [MoonBit 库示例](moonbit/README.mbt.md) · [英文说明](README.en.md)
+
+## v0.17.4 · SAR 回放与实测记录对比
+
+SAR 与 NS-SAR 在 MoonBit 中构造测量记录。量化与非整数位权决定是否保留原始码宽，回放与界面共用同一次比较器噪声及判决裕量。实测记录先独立搜峰，再按 0.45 个频点检查激励。
 
 ## v0.17.3 · 半带抽取与频谱复测
 

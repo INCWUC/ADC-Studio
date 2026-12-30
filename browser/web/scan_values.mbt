@@ -39,16 +39,3 @@ pub fn omission_label(k : String) -> String {
 pub fn nearest_bin(x : Double, n : Int32, osr : Int32) -> Int32 {
   @shaping.nearest_bin(x, n, osr)
 }
-
-///|
-#export_name("alignmentIssue")
-pub fn alignment_issue(
-  fs : Double,
-  reference : Double,
-  available : Int32,
-  start : Int32,
-  n : Int32,
-  times : FixedArray[Double],
-) -> String {
-  @shaping.alignment_issue(fs, reference, available, start, n, times)
-}

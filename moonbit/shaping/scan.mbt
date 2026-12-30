@@ -305,3 +305,30 @@ pub fn measure_point(
     error,
   }
 }
+
+///|
+/// A waveform carries a bit width only when its digital output can be
+/// interpreted as discrete codes. Fractional calibrated values and physical
+/// DAC levels must not be treated as raw integers in a later histogram.
+pub fn LoopConfig::output_bits(p : LoopConfig, c : @sar.Config) -> Int32? {
+  if p.quantized ||
+    (
+      p.output == "nominal" &&
+      c.weights.iter().all(fn(w) { w.is_finite() && w.floor() == w })
+    ) {
+    Some(c.bits)
+  } else {
+    None
+  }
+}
+
+///|
+/// Compare the independently measured in-band peak with the trial stimulus.
+/// A tolerance expressed as a fraction of a bin tracks the FFT length.
+pub fn carrier_matches(observed : Double, target : Double, df : Double) -> Bool {
+  observed.is_finite() &&
+  target.is_finite() &&
+  df.is_finite() &&
+  df > 0.0 &&
+  (observed - target).abs() <= 0.45 * df
+}
