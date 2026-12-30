@@ -1,10 +1,14 @@
-# ADC Studio · v0.17.6
+# ADC Studio · v0.17.7
 
-**[下载 v0.17.6 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.6/ADC-Studio-v0.17.6.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.6/ADC-Studio-v0.17.6.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.6/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.17.7 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.7/ADC-Studio-v0.17.7.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.7/ADC-Studio-v0.17.7.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.7/SHA256SUMS.txt) · [English](README.en.md)
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 665 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
 
 [六个可复现实验](docs/scenarios.md) · [MoonBit 库示例](moonbit/README.mbt.md) · [英文说明](README.en.md)
+
+## v0.17.7 · 工程数据块与引用读取
+
+工程索引、示例编号、共享引用和数据块范围由 MoonBit 统一核对。拒绝数值字符串、小数索引和越界引用，保留 ADCP04、ADCP06 工程读取与分块加载行为。
 
 ## v0.17.6 · 性能地图与工况快照
 

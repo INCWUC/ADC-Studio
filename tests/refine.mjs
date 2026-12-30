@@ -275,6 +275,44 @@ for (const patch of [
   const src = { ...record(128, 'Hann'), ...patch }
   await assert.rejects(decodeProject(encodeProject({ ...snapshot, sources: [src] })))
 }
+// Rewrite just the small JSON header. Leave the multi-megabyte payload
+// as a Blob slice so the malformed-descriptor cases need no extra copy.
+async function withManifest(file, edit) {
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  const view = new DataView(head.buffer)
+  const begin = 12 + view.getUint32(8, true)
+  const manifest = JSON.parse(await file.slice(12, begin).text())
+  edit(manifest.sources)
+  const replacement = new TextEncoder().encode(JSON.stringify(manifest))
+  view.setUint32(8, replacement.length, true)
+  return new Blob([head, replacement, file.slice(begin)])
+}
+for (const patch of [
+  { size: '8' },
+  { size: 7 },
+  { offset: '0' },
+  { offset: -1 },
+  { sum: null },
+  { sum: '0' },
+  { sum: 0.5 },
+  { adcBlock: 'file', name: 3 },
+  { adcBlock: 'file', name: 'x'.repeat(1025) },
+  { adcBlock: 'other' },
+]) {
+  const changed = await withManifest(file, ([first]) => Object.assign(first.samples, patch))
+  await assert.rejects(decodeProject(changed), /工程内容无效/)
+}
+for (const index of [0.5, '0', -1, 4294967296, 2]) {
+  const changed = await withManifest(file, ([, second]) => {
+    second.samples.index = index
+  })
+  await assert.rejects(decodeProject(changed), /工程内容无效/)
+}
+const untagged = await withManifest(file, ([first]) => {
+  delete first.samples.sum
+})
+assert.deepEqual((await decodeProject(untagged)).sources[0].samples, s.samples)
+
 const damaged = new Uint8Array(await file.arrayBuffer())
 damaged[12 + new DataView(damaged.buffer).getUint32(8, true) + 2000] ^= 1
 await assert.rejects(decodeProject(new Blob([damaged])), /校验失败/)

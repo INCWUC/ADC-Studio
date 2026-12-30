@@ -819,12 +819,22 @@ declare module '*/adc-kernel.mjs' {
   export function projectReader(
     header: Uint8Array,
     size: number,
+    demos: number,
   ):
     | {
         begin: number
-        modern: boolean
-        allows: (index: number) => boolean
-        take: (kind: string, offset: number, size: number, sum: number, known: boolean) => number
+        read: (
+          input: unknown,
+        ) =>
+          | {
+              kind: 'nan' | 'demo1' | 'ref' | 'file' | 'f64'
+              index: number
+              offset: number
+              size: number
+              name: string
+              sum: number
+            }
+          | undefined
         empty: () => boolean
         complete: () => boolean
       }

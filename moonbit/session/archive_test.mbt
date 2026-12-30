@@ -30,3 +30,22 @@ test "legacy project with empty file and checksum boundaries" {
   assert_false(@session.valid_trace([0, 0, 1], true))
   assert_false(@session.same_samples([-0.0], [0.0]))
 }
+
+///|
+test "archive indices are bounded before integer conversion" {
+  let m = @session.Manifest::open(b"ADCP06\r\n\x01\x00\x00\x00", 21.0).unwrap()
+  assert_true(m.reference(0) is None)
+  assert_eq(m.demo(3, 4), Some(3))
+  assert_true(m.demo(4, 4) is None)
+  assert_true(m.empty())
+  assert_eq(m.take("f64", 0, 8, Some(0)), Some(13.0))
+  assert_eq(m.reference(0), Some(0))
+  assert_true(m.reference(1) is None)
+  for x in [-1.0, 0.1, 4294967296.0, 9007199254740992.0, 0.0 / 0.0, 1.0 / 0.0] {
+    assert_true(m.reference(x) is None)
+    assert_true(m.demo(x, 4) is None)
+  }
+  let old = @session.Manifest::open(b"ADCP04\r\n\x01\x00\x00\x00", 13.0).unwrap()
+  assert_true(old.demo(0, 4) is None)
+  assert_true(old.reference(0) is None)
+}

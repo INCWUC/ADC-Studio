@@ -145,6 +145,39 @@ pub fn same_samples(a : FixedArray[Double], b : FixedArray[Double]) -> Bool {
 }
 
 ///|
+/// Decode a number from a JSON descriptor without narrowing it first.
+/// Large values must not wrap around to a valid 32-bit block or demo ID.
+fn stored_index(value : Double, count : Int32) -> Int32? {
+  if !value.is_finite() ||
+    value.floor() != value ||
+    value < 0.0 ||
+    value >= count.to_double() {
+    return None
+  }
+  Some(value.to_int())
+}
+
+///|
+pub fn Manifest::reference(self : Manifest, value : Double) -> Int32? {
+  if !self.modern {
+    return None
+  }
+  stored_index(value, self.blocks)
+}
+
+///|
+pub fn Manifest::demo(
+  self : Manifest,
+  value : Double,
+  available : Int32,
+) -> Int32? {
+  if !self.modern {
+    return None
+  }
+  stored_index(value, available)
+}
+
+///|
 pub fn valid_trace(data : FixedArray[Double], ordered : Bool) -> Bool {
   for i in 0..<data.length() {
     if !data[i].is_finite() || (ordered && i > 0 && data[i] <= data[i - 1]) {

@@ -93,38 +93,32 @@ export function encodeProject(snapshot: Snapshot) {
 }
 export async function decodeProject(file: Blob): Promise<Snapshot> {
   const head = await file.slice(0, 12).arrayBuffer()
-  const reader = projectReader(new Uint8Array(head), file.size)
+  const reader = projectReader(new Uint8Array(head), file.size, demoV1.length)
   check(reader)
   const pending: { chunk: Blob; arr: Float64Array; sum?: number }[] = []
   const parts: (File | Float64Array)[] = []
   const demos = new Map<number, Float64Array>()
   const s: Snapshot = JSON.parse(await file.slice(12, reader.begin).text(), (key, v) => {
     check(!['__proto__', 'prototype', 'constructor'].includes(key))
-    if (!v?.adcBlock) return v
-    if (v.adcBlock === 'nan') return NaN
-    if (v.adcBlock === 'demo1') {
-      check(reader.modern && Number.isInteger(v.id) && v.id >= 0 && v.id < demoV1.length)
-      if (!demos.has(v.id)) demos.set(v.id, demoV1[v.id]().samples)
-      return demos.get(v.id)
+    if (v?.adcBlock === undefined) return v
+    const block = reader.read(v)
+    check(block)
+    const { kind, index, offset, size, name, sum } = block
+    if (kind === 'nan') return NaN
+    if (kind === 'demo1') {
+      if (!demos.has(index)) demos.set(index, demoV1[index]().samples)
+      return demos.get(index)
     }
-    if (v.adcBlock === 'ref') {
-      check(Number.isSafeInteger(v.index) && reader.allows(v.index))
-      return parts[v.index]
-    }
-    check(typeof v.adcBlock === 'string' && Number.isSafeInteger(v.size) && Number.isSafeInteger(v.offset))
-    if (v.adcBlock === 'f64') check(v.sum === undefined || Number.isInteger(v.sum))
-    const offset = reader.take(v.adcBlock, v.offset, v.size, v.sum ?? 0, v.sum !== undefined)
-    check(offset >= 0)
-    const chunk = file.slice(offset, offset + v.size)
-    if (v.adcBlock === 'file') {
-      check(typeof v.name === 'string' && v.name.length <= 1024)
-      const file = new File([chunk], v.name)
+    if (kind === 'ref') return parts[index]
+    const chunk = file.slice(offset, offset + size)
+    if (kind === 'file') {
+      const file = new File([chunk], name)
       parts.push(file)
       return file
     }
-    const arr = new Float64Array(v.size / 8)
+    const arr = new Float64Array(size / Float64Array.BYTES_PER_ELEMENT)
     parts.push(arr)
-    pending.push({ chunk, arr, sum: v.sum })
+    pending.push({ chunk, arr, sum: sum < 0 ? undefined : sum })
     return arr
   })
   check(reader.complete() && validProject(s, !reader.empty() || demos.size > 0, maxSamples))
