@@ -1,4 +1,10 @@
-import { projectChecksum, projectReader, sameSamples, validTrace } from '../_build/adc-kernel.mjs'
+import {
+  sessionLimit,
+  projectChecksum,
+  projectReader,
+  sameSamples,
+  validTrace,
+} from '../_build/adc-kernel.mjs'
 import { makeDemo, valid, winTypes, type Source, type Params } from './dsp'
 import { maxSamples } from './data'
 import { modeNames, samplingNames, type CaptureRecord } from './capture'
@@ -10,7 +16,7 @@ import { checkDesign, checkLoop, oversampling, type Design, type LoopConfig } fr
 import { checkFir, type FirPlan } from './fir'
 import { checkTones, twoTone, type TonePlan } from './tones'
 import { validMapSettings, mapKeys } from './benchmark'
-export const recordLimit = 8
+export const recordLimit = sessionLimit()
 export type Snapshot = {
   sources: (Source & { initialParams?: Params })[]
   active: number

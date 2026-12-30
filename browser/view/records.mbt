@@ -2,6 +2,10 @@
 /// The kernel stores typed parameters separately from the original File,
 /// samples and optional import metadata. Preserve browser object identity.
 pub(all) struct Recording {
+  samples : FixedArray[Double]
+  times : FixedArray[Double]?
+  localFile : @r.File?
+  note : String?
   name : String
   params : Applied
 }

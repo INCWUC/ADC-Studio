@@ -1,8 +1,12 @@
-# ADC Studio · v0.13.2
+# ADC Studio · v0.14.0
 
-**[下载 v0.13.2 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.2/ADC-Studio-v0.13.2.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.2/ADC-Studio-v0.13.2.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.13.2/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.14.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.14.0/ADC-Studio-v0.14.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.14.0/ADC-Studio-v0.14.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.14.0/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 655 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 656 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.14.0 · 会话数据管理与存储统计
+
+会话列表、采样与源文件占用统计、别名检查、切换、备份、清空与满额替换流程由 MoonBit 管理。文件和数组按对象身份去重，不会合并同名同尺寸的不同记录。
 
 ## v0.13.2 · 可打印分析报告与频谱峰值保留
 

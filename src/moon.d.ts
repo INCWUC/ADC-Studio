@@ -1035,4 +1035,6 @@ declare module '*/adc-kernel.mjs' {
 
   export function sampleTime(times: Float64Array, i: number, fs: number): number
   export function capturedRate(times: Float64Array, fs: number): number
+
+  export function sessionLimit(): number
 }

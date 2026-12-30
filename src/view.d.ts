@@ -788,4 +788,15 @@ declare module '*/adc-view.mjs' {
     plot: (kind: 'paper' | 'svg' | 'png') => void,
     notify: (text: string) => void,
   ): Node
+
+  export function recordManager(io: {
+    records: Source[]
+    active: Source
+    pending?: Source
+    close: () => void
+    pick: (s: Source) => void
+    remove: (s?: Source) => void
+    rename: (s: Source, alias: string) => void
+    backup: () => string
+  }): Node
 }

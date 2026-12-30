@@ -702,6 +702,20 @@ async function exercise(url) {
       pages['export-' + title] = { filename: file.suggestedFilename(), content }
       await file.delete()
     }
+    await button('工程与模板').click()
+    await button('管理会话数据').click()
+    const records = p.locator('dialog .records')
+    pages['session-list'] = await records.innerText()
+    await records.locator('.record').first().getByText('改名', { exact: true }).click()
+    await field('数据别名').fill('EOC 检查 <test>')
+    await button('保存别名').click()
+    pages['session-name'] = await records.innerText()
+    await records.locator('.record').first().getByText('移除', { exact: true }).click()
+    pages['session-confirm'] = await records.innerText()
+    await records.getByText('取消', { exact: true }).click()
+    await button('完成').click()
+    await p.locator('dialog[open]').waitFor({ state: 'hidden' })
+    pages['session-export-name'] = await p.locator('.export-name').innerText()
     return pages
   } finally {
     await p.context().close()

@@ -15,3 +15,9 @@ pub fn project_checksum(bytes : Bytes) -> Double {
 pub fn valid_trace(data : FixedArray[Double], ordered : Bool) -> Bool {
   @session.valid_trace(data, ordered)
 }
+
+///|
+#export_name("sessionLimit")
+pub fn session_limit() -> Int32 {
+  @session.RECORD_LIMIT
+}
