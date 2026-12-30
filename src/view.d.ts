@@ -871,4 +871,10 @@ declare module '*/adc-view.mjs' {
     open: (file: File, done: (v: ProjectPreview) => void, failed: (text: string) => void) => void
     replace: (file: File, pending: ProjectPreview | undefined, failed: (text: string) => void) => () => void
   }): Node
+
+  export function helpGuide(
+    sections: { title: string; paragraphs: string[] }[],
+    version: string,
+    licenses: string,
+  ): Node
 }

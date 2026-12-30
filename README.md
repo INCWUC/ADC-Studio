@@ -1,8 +1,12 @@
-# ADC Studio · v0.15.1
+# ADC Studio · v0.15.2
 
-**[下载 v0.15.1 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.1/ADC-Studio-v0.15.1.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.1/ADC-Studio-v0.15.1.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.1/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.15.2 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.2/ADC-Studio-v0.15.2.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.2/ADC-Studio-v0.15.2.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.2/SHA256SUMS.txt) · [English](README.en.md)
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 660 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.15.2 · 使用指南与独立版本验证
+
+使用指南的目录、滚动定位、移动端章节选择与许可说明现由 MoonBit 实现。正文单独维护，补充工程格式兼容说明。GitHub Actions 为每个主分支提交保留独立检查，并加入导航与工具说明测试。
 
 ## v0.15.1 · 主工作台状态与跨页传参
 

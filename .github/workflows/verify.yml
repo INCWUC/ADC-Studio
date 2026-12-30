@@ -10,8 +10,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: verification-${{ github.ref }}
-  cancel-in-progress: true
+  # Each tagged main commit needs a complete result, even when later
+  # releases arrive before its browser tests have finished.
+  group: verification-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify:
@@ -46,8 +48,15 @@ jobs:
           node tests/parity.mjs
       - name: Offline Chromium interaction checks
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          if [[ -z "$(fc-list :lang=zh)" ]]; then
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
           node tests/cadence-ui.mjs
           node tests/design-group-ui.mjs
           node tests/survey-map.mjs
+      - name: Check navigation, dialogs and contextual guides
+        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+        run: |
+          node tests/ui.mjs
+          node tests/manuals.mjs

@@ -67,3 +67,27 @@ pub extern "js" fn Element::ensure_visible(self : Element) -> () -> Unit =
 ///|
 pub extern "js" fn Element::reveal_top(self : Element) -> Unit =
   #| el=>{if(el && el.getBoundingClientRect().top<0) el.scrollIntoView({block:'start'})}
+
+///|
+pub(all) struct ScrollInfo {
+  top : Double
+  visible : Double
+  height : Double
+  offsets : FixedArray[Double]
+}
+
+///|
+pub extern "js" fn Element::sections(self : Element) -> ScrollInfo =
+  #| el=>({top:el.scrollTop,visible:el.clientHeight,height:el.scrollHeight,
+  #|   offsets:Array.from(el.children,child=>child.offsetTop)})
+
+///|
+pub extern "js" fn Element::jump_to(self : Element, index : Int32) -> Unit =
+  #| (el,i)=>{if(el?.children[i])el.scrollTop=el.children[i].offsetTop}
+
+///|
+pub extern "js" fn Element::reveal_relative(
+  self : Element,
+  selector : String,
+) -> Unit =
+  #| (el,selector)=>el?.parentElement?.querySelector(selector)?.scrollIntoView({block:'nearest'})
