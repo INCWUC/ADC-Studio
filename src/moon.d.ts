@@ -315,17 +315,17 @@ declare module '*/adc-kernel.mjs' {
 
   type Records = import('./sarFit').Records
   export function sarRecords(a: SarNetwork, n: number, sine: boolean): Records | undefined
-  export function readDecisions(
-    a: SarNetwork,
-    cols: { name: string; values: Float64Array; axis: number; scale: number }[],
-    needRef: boolean,
-    name: string,
-  ): Records
+  export function readDecisions(a: SarNetwork, data: import('./cadence').Dataset, needRef: boolean): Records
   export function sarIssue(c: SarConfig): string
   export function validCoefficients(c: Coeff, n: number): boolean
   export function trainingRows(a: SarNetwork, r: Records): (number | string)[][]
   export function calibrate(a: SarNetwork, r: Records, onlyLs: boolean): Coeff | undefined
-  export function reconstructed(a: SarNetwork, r: Records, c: Coeff): Float64Array<ArrayBuffer>
+  export function evaluateFit(
+    a: SarNetwork,
+    r: Records,
+    c: Coeff,
+    external: boolean,
+  ): { before: import('./dsp').Analysis; after: import('./dsp').Analysis }
   export function errorRms(r: Records, c: Coeff): number
 
   type Lane = Required<import('./scope').Lane>
@@ -823,9 +823,7 @@ declare module '*/adc-kernel.mjs' {
   ):
     | {
         begin: number
-        read: (
-          input: unknown,
-        ) =>
+        read: (input: unknown) =>
           | {
               kind: 'nan' | 'demo1' | 'ref' | 'file' | 'f64'
               index: number

@@ -167,3 +167,31 @@ pub fn parse_weights(
   }
   Some(FixedArray::from_array(values[:]))
 }
+
+///|
+/// Consume the same columns as the text and MAT readers. The columns
+/// share their sample buffers with the importer. D1 is the first physical
+/// comparison. Training requires VIN, validation uses decisions only.
+pub fn Network::decisions(
+  self : Network,
+  columns : FixedArray[@wave.Column],
+  training~ : Bool,
+  name~ : String = "",
+) -> Result[Records, String] {
+  let fields : FixedArray[DecisionField] = FixedArray::makei(columns.length(), fn(
+    i,
+  ) {
+    let c = columns[i]
+    {
+      name: c.name,
+      values: c.v,
+      axis: c.clock,
+      scale: if c.scale == 0.0 {
+        1.0
+      } else {
+        c.scale
+      },
+    }
+  })
+  read_decisions(self, fields, training, name)
+}

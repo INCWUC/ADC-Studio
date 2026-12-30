@@ -33,11 +33,11 @@ try {
   mkdirSync(consumer)
   writeFileSync(
     join(consumer, 'moon.pkg'),
-    'import { "incwuc/adc_studio", "incwuc/adc_studio/wave", "moonbitlang/core/math", } for "test"\n',
+    'import { "incwuc/adc_studio", "incwuc/adc_studio/wave", "incwuc/adc_studio/sar", "incwuc/adc_studio/shaping", "incwuc/adc_studio/dsp", "moonbitlang/core/math", } for "test"\n',
   )
   const docs = new TextDecoder().decode(tree['README.mbt.md'])
   const examples = Array.from(docs.matchAll(/^```mbt test\r?\n([\s\S]*?)^```/gm), (m) => m[1])
-  assert.ok(examples.length >= 3)
+  assert.ok(examples.length >= 5)
   writeFileSync(join(consumer, 'example_test.mbt'), examples.join('\n'))
   // Run actual repository fixtures as an external consumer of the extracted
   // module. No fixtures or generated test source are added to the package.
@@ -68,6 +68,24 @@ test "standalone API reads the three archived Cadence exports" {
   let pair=@adc_studio.Record::from_capture(c).spectrum(1024)
   assert_true((pair.thd+80.0).abs()<0.000001)
 }
+
+///|
+test "calibrate and validate on the two archived SAR decision files" {
+  let c = @sar.default_config()
+  let network = @sar.build(c,c.seed).unwrap()
+  let train = @wave.parse(${fixture('SAR/SAR_train.csv')},"auto")
+  let holdout = @wave.parse(${fixture('SAR/SAR_test.csv')},"auto")
+  let training = network.decisions(train.cols,training=true).unwrap()
+  let validation = network.decisions(holdout.cols,training=false).unwrap()
+  let result = @sar.evaluate(network, training, validation, true).unwrap()
+  assert_eq(result.training_count, 8192)
+  assert_eq(result.corrected.length(), 8192)
+  assert_eq(result.window, "Hann")
+  assert_true((result.before.sndr - 58.727077).abs() < 0.00001)
+  assert_true((result.after.sndr - 59.396179).abs() < 0.00001)
+  assert_true((result.raw_rms - 0.46746242).abs() < 0.000001)
+  assert_true((result.rms - 0.28888167).abs() < 0.000001)
+}
 `
   writeFileSync(join(consumer, 'capture_test.mbt'), loaded)
   for (const target of ['js', 'wasm-gc']) {
@@ -85,7 +103,7 @@ test "standalone API reads the three archived Cadence exports" {
     Object.keys(tree).length,
     'files and',
     examples.length,
-    'README examples plus three waveform fixtures',
+    'README examples plus three waveform and two SAR decision fixtures',
   )
 } finally {
   assert.equal(dirname(directory), root)

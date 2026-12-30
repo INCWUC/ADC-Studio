@@ -1,10 +1,14 @@
-# ADC Studio · v0.17.7
+# ADC Studio · v0.17.8
 
-**[下载 v0.17.7 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.7/ADC-Studio-v0.17.7.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.7/ADC-Studio-v0.17.7.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.7/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.17.8 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.8/ADC-Studio-v0.17.8.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.8/ADC-Studio-v0.17.8.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.8/SHA256SUMS.txt) · [English](README.en.md)
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 665 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
 
 [六个可复现实验](docs/scenarios.md) · [MoonBit 库示例](moonbit/README.mbt.md) · [英文说明](README.en.md)
+
+## v0.17.8 · 独立库的 SAR 校准与 EF2 抽取实验
+
+MoonBit 算法库可直接从波形列读取逐次判决，训练需要 VIN，独立验证只需判决线。新增 SAR 分离训练与验证、EF2 加半带抽取两段可运行示例。浏览器与算法库复用判决读取逻辑。
 
 ## v0.17.7 · 工程数据块与引用读取
 

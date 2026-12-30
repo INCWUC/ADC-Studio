@@ -69,3 +69,33 @@ test "weight edits, full-width delimiters and isolated coefficient state" {
   assert_eq(next.correction.weights[2], 1.0)
   assert_false(next.valid())
 }
+
+///|
+test "column imports keep comparison order and distinguish training from validation" {
+  let config = @sar.default_config()
+  let network = @sar.build(config, config.seed).unwrap()
+  let text = StringBuilder()
+  for k in 0..<network.n {
+    if k > 0 {
+      text.write_string(",")
+    }
+    text.write_string("D" + (network.n - k).to_string())
+  }
+  for _ in 0..<64 {
+    text.write_string("\n")
+    for k in 0..<network.n {
+      if k > 0 {
+        text.write_string(",")
+      }
+      text.write_string(if k == network.n - 1 { "1" } else { "0" })
+    }
+  }
+  let file = @wave.parse(text.to_string(), "table")
+  let validation = network
+    .decisions(file.cols, training=false, name="held out")
+    .unwrap()
+  assert_eq(validation.name, "held out")
+  assert_eq(validation.masks.length(), 64)
+  assert_eq(validation.masks[0], 1)
+  assert_true(network.decisions(file.cols, training=true) is Err(_))
+}
