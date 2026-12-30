@@ -25,13 +25,13 @@ pub fn read_decisions(
 ///|
 #export_name("validCoefficients")
 pub fn valid_coefficients(c : @sar.Coefficients, n : Int32) -> Bool {
-  c.valid(n)
+  valid_weight_fields(fields_of(c), n)
 }
 
 ///|
 #export_name("sarIssue")
 pub fn sar_issue(c : @sar.Config) -> String {
-  c.issue()
+  sar_problem(fields_of(c))
 }
 
 ///|

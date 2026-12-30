@@ -5,14 +5,7 @@ export type FirPlan = { factor: number; taps: number; pass: number; cyclic: bool
 export const ratios = [2, 4, 8, 16, 32, 64, 128]
 export const firDefault: FirPlan = { factor: 0, taps: 127, pass: 0.8, cyclic: false }
 export function checkFir(p: FirPlan) {
-  if (
-    !p ||
-    !(p.factor === 0 || ratios.includes(p.factor)) ||
-    ![31, 63, 127, 255].includes(p.taps) ||
-    ![0.5, 0.6, 0.7, 0.8, 0.9].includes(p.pass) ||
-    typeof p.cyclic !== 'boolean'
-  )
-    throw Error('抽取设置不合法。')
+  if (!kernel.validFilter(p)) throw Error('抽取设置不合法。')
 }
 export function actualPlan(p: FirPlan, osr: number) {
   return { ...p, factor: p.factor || kernel.autoFactor(osr) }

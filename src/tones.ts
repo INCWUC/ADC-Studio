@@ -19,21 +19,7 @@ export const toneDefault: TonePlan = {
   radius: -1,
 }
 export function checkTones(p: TonePlan) {
-  if (
-    !p ||
-    !Number.isInteger(p.count) ||
-    p.count < 1 ||
-    p.count > 8 ||
-    typeof p.auto !== 'boolean' ||
-    !Array.isArray(p.frequencies) ||
-    p.frequencies.length > 8 ||
-    ![p.low, p.high, ...p.frequencies].every((x) => Number.isFinite(x) && x >= 0 && x <= 5e13) ||
-    !['nyquist', 'fft', 'custom'].includes(p.band) ||
-    !Number.isInteger(p.radius) ||
-    p.radius < -1 ||
-    p.radius > 64
-  )
-    throw Error('请检查载波、积分区间和谱线半宽。')
+  if (!kernel.validTones(p)) throw Error('请检查载波、积分区间和谱线半宽。')
 }
 export function twoTone(): Source {
   const n = 8192,

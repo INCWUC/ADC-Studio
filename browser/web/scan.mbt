@@ -44,13 +44,13 @@ pub fn measure_loop(
 }
 
 ///|
-#export_name("validLoop")
-pub fn valid_loop(p : @shaping.LoopConfig) -> Bool {
-  p.valid()
+#export_name("loopIssue")
+pub fn loop_issue(p : Field) -> String {
+  loop_problem(expand_loop(p))
 }
 
 ///|
 #export_name("validRoots")
 pub fn valid_roots(d : @shaping.Design) -> Bool {
-  d.valid()
+  valid_root_fields(fields_of(d))
 }

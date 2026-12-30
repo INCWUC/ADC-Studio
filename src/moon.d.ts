@@ -747,7 +747,6 @@ declare module '*/adc-kernel.mjs' {
   export function loopLabel(key: string): string
   export function omissionNames(): import('./nsLoop').Omission[]
   export function omissionLabel(k: string): string
-  export function omissionsValid(keys: string[]): boolean
   export function nearestBin(x: number, n: number, osr: number): number
   export function alignmentIssue(
     fs: number,
@@ -758,7 +757,9 @@ declare module '*/adc-kernel.mjs' {
     times: Float64Array,
   ): string
   export function validRoots(d: import('./nsLoop').Design): boolean
-  export function validLoop(p: Loop): boolean
+  export function loopIssue(p: import('./nsLoop').LoopConfig): string
+  export function validFilter(p: import('./fir').FirPlan): boolean
+  export function validTones(p: import('./tones').TonePlan): boolean
   export function arrayConfig(p: Loop, c: SarConfig): SarConfig
   export function scanPoints(p: Loop, mode: string): { name: string; p: Loop }[]
   export function scanBaseline(p: Loop, mode: string): Loop | undefined

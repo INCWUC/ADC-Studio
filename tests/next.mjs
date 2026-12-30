@@ -386,6 +386,17 @@ for (const [k, v] of [
   ['tone-plan', { ...toneDefault, count: 1e6 }],
   ['fir-plan', { ...plan, factor: 42 }],
   ['roots', { zeros: [{}] }],
+  ['roots', { zeros: [{ re: '1', im: 0 }], poles: [{ re: 0, im: 0 }] }],
+  ['ns-design', { ...p, thermal: 'false' }],
+  ['ns-design', { ...p, omit: [null] }],
+  ['ns-design', { ...p, omit: ['tau', 'tau'] }],
+  ['ns-design', { ...p, design: null }],
+  ['sar-lab', { ...defaultSar(), pattern: [null] }],
+  ['sar-lab', { ...defaultSar(), correction: { bias: '0', weights: [] } }],
+  ['fir-plan', { ...plan, taps: '127' }],
+  ['fir-plan', { ...plan, cyclic: 1 }],
+  ['tone-plan', { ...toneDefault, frequencies: [null] }],
+  ['tone-plan', { ...toneDefault, low: '0' }],
 ])
   await assert.rejects(decodeProject(encodeProject({ ...snapshot, tools: { [k]: v } })))
 console.log(

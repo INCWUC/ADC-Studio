@@ -11,10 +11,7 @@ import { makeDemo, type Source, type Params } from './dsp'
 import { maxSamples } from './data'
 import { type Plan } from './measure'
 import { type DensityOptions } from './density'
-import { checkSar, type SarConfig } from './sarCore'
-import { checkDesign, checkLoop, type Design, type LoopConfig } from './nsLoop'
-import { checkFir, type FirPlan } from './fir'
-import { checkTones, twoTone, type TonePlan } from './tones'
+import { twoTone } from './tones'
 import { validMapSettings } from './benchmark'
 export const recordLimit = sessionLimit()
 export type Snapshot = {
@@ -94,14 +91,6 @@ export function prepareProject(snapshot: Snapshot) {
 export function encodeProject(snapshot: Snapshot) {
   return prepareProject(snapshot).toBlob()
 }
-function validateTools(tools: Record<string, unknown>) {
-  check(validMapSettings(tools))
-  if (Object.hasOwn(tools, 'tone-plan')) checkTones(tools['tone-plan'] as TonePlan)
-  if (Object.hasOwn(tools, 'fir-plan')) checkFir(tools['fir-plan'] as FirPlan)
-  if (Object.hasOwn(tools, 'ns-design')) checkLoop(tools['ns-design'] as LoopConfig)
-  if (Object.hasOwn(tools, 'roots')) checkDesign(tools.roots as Design)
-  if (Object.hasOwn(tools, 'sar-lab')) checkSar(tools['sar-lab'] as SarConfig)
-}
 export async function decodeProject(file: Blob): Promise<Snapshot> {
   const head = await file.slice(0, 12).arrayBuffer()
   const reader = projectReader(new Uint8Array(head), file.size)
@@ -139,7 +128,7 @@ export async function decodeProject(file: Blob): Promise<Snapshot> {
     return arr
   })
   check(reader.complete() && validProject(s, !reader.empty() || demos.size > 0, maxSamples))
-  validateTools(s.tools)
+  check(validMapSettings(s.tools))
   // Only read sample data after the whole manifest has passed validation.
   // Keep one small transfer in flight even for eight full size acquisitions.
   const step = 1024 * 1024

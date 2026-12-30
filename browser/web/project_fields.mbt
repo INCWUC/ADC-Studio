@@ -340,5 +340,7 @@ pub fn valid_project(s : Field, blocks : Bool, limit : Int32) -> Bool {
       return false
     }
   }
-  valid_presentation_options(tools) && valid_batch(tools, limit)
+  valid_presentation_options(tools) &&
+  valid_batch(tools, limit) &&
+  valid_models(tools)
 }

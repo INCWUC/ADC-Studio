@@ -32,3 +32,22 @@ test "two known carriers, independent 3rd order estimate and collisions" {
     @dsp.measure_tones(a.power, p.fs, p.n, p.window, band, overlap) is Err(_),
   )
 }
+
+///|
+test "partially edited tone plans are bounded before resolving carriers" {
+  let p : @dsp.TonePlan = {
+    count: 2,
+    auto: true,
+    frequencies: [],
+    band: "nyquist",
+    low: 0,
+    high: 0,
+    radius: -1,
+  }
+  assert_true(p.valid())
+  assert_true({ ..p, auto: false, frequencies: [10.0, 15.0], }.valid())
+  assert_false({ ..p, frequencies: [-1.0], }.valid())
+  assert_false({ ..p, radius: 65, }.valid())
+  assert_false({ ..p, count: 9, }.valid())
+  assert_false({ ..p, band: "unknown", }.valid())
+}

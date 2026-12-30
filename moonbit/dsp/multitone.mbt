@@ -414,3 +414,19 @@ pub fn two_tone() -> FixedArray[Double] {
   }
   x
 }
+
+///|
+pub fn TonePlan::valid(self : TonePlan) -> Bool {
+  fn hz(v : Double) -> Bool {
+    v.is_finite() && v >= 0.0 && v <= 5.0e13
+  }
+  self.count >= 1 &&
+  self.count <= 8 &&
+  self.frequencies.length() <= 8 &&
+  self.band is ("nyquist" | "fft" | "custom") &&
+  hz(self.low) &&
+  hz(self.high) &&
+  self.radius >= -1 &&
+  self.radius <= 64 &&
+  self.frequencies.iter().all(hz)
+}

@@ -59,41 +59,13 @@ export function defaultLoop(): LoopConfig {
 export const nativeLoop = (p: LoopConfig) => ({ ...p, architecture: p.loop })
 const between = (v: number, a: number, b: number) => Number.isFinite(v) && v >= a && v <= b
 const integer = (v: number, a: number, b: number) => Number.isInteger(v) && between(v, a, b)
-// Check the untyped JSON structure before calling the numerical domain validators.
 export function checkDesign(d: Design) {
-  const roots = (v: RootPoint[]) =>
-    Array.isArray(v) && v.every((pt) => pt && Number.isFinite(pt.re) && Number.isFinite(pt.im))
-  if (!d || !roots(d.zeros) || !roots(d.poles) || !engine.validRoots(d))
-    throw Error('需要 1–3 对零极点，非实根需按共轭对排列。')
+  if (!engine.validRoots(d)) throw Error('需要 1–3 对零极点，非实根需按共轭对排列。')
   return d
 }
 export function checkLoop(p: LoopConfig) {
-  const invalid = '闭环设计参数无效，请检查位数、OSR、相干频点和噪声设置。'
-  if (
-    !p ||
-    ![p.shared, p.thermal, p.quantized].every((x) => typeof x === 'boolean') ||
-    !Array.isArray(p.omit) ||
-    !engine.omissionsValid(p.omit) ||
-    ![p.bits, p.n, p.osr, p.warm, p.bin, p.seed].every(Number.isInteger) ||
-    ![
-      p.fs,
-      p.level,
-      p.gain,
-      p.leak,
-      p.alpha,
-      p.ciGain,
-      p.noise,
-      p.sampleNoise,
-      p.resNoise,
-      p.jitter,
-      p.limit,
-      p.temperature,
-      p.cs,
-    ].every(Number.isFinite)
-  )
-    throw Error(invalid)
-  checkDesign(p.design)
-  if (!engine.validLoop(nativeLoop(p))) throw Error(invalid)
+  const message = engine.loopIssue(p)
+  if (message) throw Error(message)
   return p
 }
 export function readLoopDesign(text: string): { config: LoopConfig; sar?: SarConfig } {

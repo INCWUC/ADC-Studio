@@ -35,12 +35,6 @@ pub fn omission_label(k : String) -> String {
 }
 
 ///|
-#export_name("omissionsValid")
-pub fn valid_omissions(keys : FixedArray[String]) -> Bool {
-  @shaping.valid_omissions(keys)
-}
-
-///|
 #export_name("nearestBin")
 pub fn nearest_bin(x : Double, n : Int32, osr : Int32) -> Int32 {
   @shaping.nearest_bin(x, n, osr)

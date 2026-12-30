@@ -52,55 +52,8 @@ export function defaultSar(): SarConfig {
   const c = sar.defaultSar()
   return { ...c, correction: { ...c.correction } }
 }
-export function validCoeff(c: Coeff, n: number) {
-  return (
-    !!c &&
-    Array.isArray(c.weights) &&
-    c.weights.every(Number.isFinite) &&
-    Number.isFinite(c.bias) &&
-    sar.validCoefficients(c, n)
-  )
-}
+export const validCoeff = sar.validCoefficients
 export function checkSar(c: SarConfig) {
-  // JSON records must have the expected JS primitives before passing them
-  // to the typed native model. Domain limits live in Config::issue.
-  if (
-    !c ||
-    typeof c.centered !== 'boolean' ||
-    !Number.isInteger(c.bits) ||
-    !Array.isArray(c.weights) ||
-    !c.weights.every(Number.isFinite)
-  )
-    throw Error('目标 4–14 bit，比较次数为位宽至位宽 + 4。各位权需在 0.001 与满量程之间。')
-  if (
-    !Array.isArray(c.trim) ||
-    !c.trim.every(Number.isFinite) ||
-    !Array.isArray(c.pattern) ||
-    !validCoeff(c.correction, c.weights.length)
-  )
-    throw Error('请核对 SAR 各位配置和校准系数。')
-  if (
-    ![c.sections, c.seed, c.runs, c.epochs].every(Number.isInteger) ||
-    ![
-      c.cu,
-      c.dummy,
-      c.density,
-      c.top,
-      c.bridgePar,
-      c.bottom,
-      c.sigma,
-      c.vref,
-      c.fs,
-      c.input,
-      c.tau,
-      c.time,
-      c.offset,
-      c.dLimit,
-      c.iLimit,
-      c.rate,
-    ].every(Number.isFinite)
-  )
-    throw Error('SAR 参数超出范围。')
   const issue = sar.sarIssue(c)
   if (issue) throw Error(issue)
   return c
