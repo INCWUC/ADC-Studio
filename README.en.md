@@ -1,6 +1,6 @@
-# ADC Studio v0.17.8
+# ADC Studio v0.17.9
 
-[Download the standalone HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.8/ADC-Studio-v0.17.8.html) and open it in Chrome or Edge. The 27 tools run locally, including the embedded examples and bibliography. [中文说明](README.md)
+[Download the standalone HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.9/ADC-Studio-v0.17.9.html) and open it in Chrome or Edge. The 27 tools run locally, including the embedded examples and bibliography. [中文说明](README.md)
 
 This release builds on the first MoonBit milestone on the original MIT-licensed ADC Studio repository. The [library](moonbit) covers FFT and spectral metrics, linearity, transient waveform parsing, SAR calibration, noise shaping, digital filtering and benchmarking. The [browser workspace](browser) compiles to JavaScript. React, file and worker adapters, some experiment pages and export code still use TypeScript.
 
@@ -13,6 +13,8 @@ Follow [six reproducible workflows](docs/scenarios.en.md) or run `npm run scenar
 3. Load the five built-in PVT cases, select valid rows and send them to the performance map. Switch the reference and export the comparison.
 
 These are synthetic fixtures. The migration tests do not require running Cadence or MATLAB.
+
+See [source counts, commit history and numerical tolerances](docs/verification.en.md).
 
 ## Build and compare
 

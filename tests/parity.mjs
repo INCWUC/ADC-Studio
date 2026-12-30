@@ -1,6 +1,6 @@
 import { unzipSync } from 'fflate'
 import { matSamples } from './mat-samples.mjs'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { reference, baseline } from './reference.mjs'
 import * as now from '../test-results/math.mjs'
@@ -14,9 +14,13 @@ function same(group, a, b, abs = 0, rel = 0) {
     maxAbsoluteError: 0,
     values: 0,
     otherValues: 0,
+    nonfinite: 0,
   })
+  if (r.absoluteTolerance !== abs || r.relativeTolerance !== rel)
+    throw Error('Different tolerances in one group: ' + group)
   if (typeof a === 'number' && typeof b === 'number') {
     r.values++
+    if (!Number.isFinite(a)) r.nonfinite++
     if (Object.is(a, b)) return
     assert.ok(Number.isFinite(a) && Number.isFinite(b), group + ' mismatched nonfinite ' + a + ' / ' + b)
     const d = Math.abs(a - b)
@@ -855,5 +859,32 @@ for (const key of ['fs', 'bw']) {
     for (const api of [old, now]) assert.throws(() => api.checkSar({ ...api.defaultSar(), ...invalid }))
   }
 }
+// Emit exact tolerances and maxima only after the full reference run has passed.
+// Counts are scalar comparisons, not independent experimental runs.
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+const groups = Object.values(results)
+const report = {
+  schema: 1,
+  version,
+  baseline,
+  runtime: process.version,
+  platform: process.platform,
+  rule: '|new - reference| <= absoluteTolerance + relativeTolerance * |reference|',
+  groups: groups.length,
+  numbers: groups.reduce((n, r) => n + r.values, 0),
+  nonfinite: groups.reduce((n, r) => n + r.nonfinite, 0),
+  otherValues: groups.reduce((n, r) => n + r.otherValues, 0),
+  results,
+}
+writeFileSync('test-results/parity.json', JSON.stringify(report, null, 2) + '\n')
 console.log('Reference commit:', baseline)
 console.table(results)
+console.log(
+  'Verified',
+  report.groups,
+  'groups,',
+  report.numbers,
+  'numbers,',
+  report.otherValues,
+  'other scalar values. See test-results/parity.json.',
+)

@@ -1,10 +1,14 @@
-# ADC Studio · v0.17.8
+# ADC Studio · v0.17.9
 
-**[下载 v0.17.8 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.8/ADC-Studio-v0.17.8.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.8/ADC-Studio-v0.17.8.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.8/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.17.9 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.9/ADC-Studio-v0.17.9.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.9/ADC-Studio-v0.17.9.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.17.9/SHA256SUMS.txt) · [English](README.en.md)
 
 中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 665 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
 
-[六个可复现实验](docs/scenarios.md) · [MoonBit 库示例](moonbit/README.mbt.md) · [英文说明](README.en.md)
+[六个可复现实验](docs/scenarios.md) · [迁移与数值核验](docs/verification.md) · [MoonBit 库示例](moonbit/README.mbt.md) · [英文说明](README.en.md)
+
+## v0.17.9 · 可复算的源码统计与回归报告
+
+新增 npm run stats，按提交统计生产源码、测试及 JavaScript 接口正文。数值回归生成 108 组逐项容限与实测误差，中文与英文核验文档附可核对的提交和复现命令。主分支持续集成将对照旧版离线界面并保存三份报告。
 
 ## v0.17.8 · 独立库的 SAR 校准与 EF2 抽取实验
 

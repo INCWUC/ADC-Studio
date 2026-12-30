@@ -45,6 +45,8 @@ jobs:
       - name: Numerical, importer and project tests
         run: |
           npm test
+          node scripts/source-stats.mjs > test-results/source-stats.json
+          cat test-results/source-stats.json
           node tests/parity.mjs
           npm run scenarios
       - name: Offline Chromium interaction checks
@@ -61,3 +63,17 @@ jobs:
         run: |
           node tests/ui.mjs
           node tests/manuals.mjs
+      - name: Compare offline release and current UI with the same browser
+        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+        run: node tests/view-parity.mjs
+      - name: Keep the measured source, numerical and workflow reports
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-${{ github.sha }}
+          path: |
+            test-results/source-stats.json
+            test-results/parity.json
+            test-results/scenarios.json
+          if-no-files-found: error
+          retention-days: 14
