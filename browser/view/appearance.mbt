@@ -20,8 +20,7 @@ fn saved_appearance() -> String {
 ///|
 /// Storage is best-effort. A blocked write cannot prevent the active
 /// document or the mobile browser's theme colour from updating.
-#export_name("useAppearance")
-pub fn use_appearance() -> Appearance {
+fn use_appearance() -> Appearance {
   let (mode, select) = @r.use_initial(saved_appearance)
   let (night, set_night) = @r.use_initial(fn() { @r.matches(DARK_MEDIA) })
   let dark = if mode == "system" { night } else { mode == "dark" }
@@ -47,8 +46,7 @@ pub(all) struct Preference {
 }
 
 ///|
-#export_name("usePreference")
-pub fn use_preference(name : String, initial : Bool) -> Preference {
+fn use_preference(name : String, initial : Bool) -> Preference {
   let key = "adc-" + name
   let (value, update) = @r.use_initial(fn() {
     match @r.pref(key) {
@@ -64,8 +62,7 @@ pub fn use_preference(name : String, initial : Bool) -> Preference {
 }
 
 ///|
-#export_name("appearanceButton")
-pub fn appearance_button(p : Appearance) -> @r.Node {
+fn appearance_button(p : Appearance) -> @r.Node {
   let title = if p.dark {
     "切换至浅色外观"
   } else {
@@ -82,8 +79,7 @@ pub fn appearance_button(p : Appearance) -> @r.Node {
 }
 
 ///|
-#export_name("appearancePicker")
-pub fn appearance_picker(p : Appearance) -> @r.Node {
+fn appearance_picker(p : Appearance) -> @r.Node {
   let choices = [
     ("light", "浅色", "Sun"),
     ("dark", "深色", "Moon"),

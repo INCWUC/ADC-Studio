@@ -65,6 +65,43 @@ async function exercise(url) {
   try {
     await p.goto(url + '#power')
     await p.locator('main[data-page="power"]').waitFor()
+    const readNav = async (key) => {
+      await ready(p)
+      pages[key] = await p.evaluate(() => ({
+        title: document.title,
+        shell: document.querySelector('.shell').className,
+        headings: Array.from(document.querySelectorAll('.nav-title'), (b) => [
+          b.textContent,
+          b.getAttribute('aria-expanded'),
+        ]),
+        links: Array.from(document.querySelectorAll('.side-nav a'), (a) => [
+          a.hash,
+          a.title,
+          a.getAttribute('aria-current'),
+        ]),
+        focus: document.activeElement.getAttribute('aria-label'),
+        inert: document.querySelector('main').inert,
+      }))
+    }
+    await readNav('navigation')
+    await p.locator('.nav-title').last().click()
+    await readNav('navigation-folded')
+    await p.locator('.nav-title').last().click()
+    await button('切换侧栏').click()
+    await readNav('navigation-collapsed')
+    await button('切换侧栏').click()
+    await p.keyboard.press('Control+k')
+    await p.locator('dialog input').fill('SAR')
+    await p.keyboard.press('ArrowDown')
+    pages['quick-search'] = await p.locator('dialog').innerText()
+    await p.keyboard.press('Escape')
+    await p.locator('dialog[open]').waitFor({ state: 'hidden' })
+    await p.setViewportSize({ width: 375, height: 790 })
+    await button('打开导航').click()
+    await readNav('navigation-mobile')
+    await p.keyboard.press('Escape')
+    await readNav('navigation-dismissed')
+    await p.setViewportSize({ width: 1440, height: 920 })
     await snapshot('power')
     assert.match(pages.power.text, /58\.4/)
     await enter('供电电压', 1.35)

@@ -9,8 +9,7 @@ pub(all) struct Route {
 }
 
 ///|
-#export_name("brand")
-pub fn brand(home : () -> Unit) -> @r.Node {
+fn brand(home : () -> Unit) -> @r.Node {
   let p = cls("brand")
     .set("href", "#fft")
     .set("onClick", home)

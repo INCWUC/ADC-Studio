@@ -1,33 +1,11 @@
-import { brand, usePreference, toolSearch, useRecords } from '../_build/adc-view.mjs'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useAppearance, AppearanceButton, AppearancePicker } from './appearance'
+import { useNavigation, settingsBody, workspacePage, toolSearch, useRecords } from '../_build/adc-view.mjs'
+import { useMemo, useState } from 'react'
 import { version } from '../package.json'
 import { createRoot } from 'react-dom/client'
-import {
-  Activity,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  CircleHelp,
-  Download,
-  FileChartColumn,
-  FileCode,
-  FileSpreadsheet,
-  FileText,
-  FolderOpen,
-  Image,
-  Menu,
-  PanelLeft,
-  Search,
-  Settings,
-  ShieldCheck,
-  Upload,
-  X,
-} from 'lucide-react'
+import { Settings } from 'lucide-react'
 import { type Source, makeDemo, analyze, num } from './dsp'
-import { groups, findTab, routes } from './nav'
-import { IconBtn, Modal, Pop, Toggle, UsageButton, save, baseName, savedTools, loadTools } from './ui'
+import { findTab, routes } from './nav'
+import { Modal, UsageButton, save, baseName, savedTools, loadTools } from './ui'
 import { Analyzer } from './analyzer'
 import { FilterPage } from './filterPage'
 import { TonesPage } from './tonesPage'
@@ -36,7 +14,7 @@ import { Help } from './guide'
 import { ImportDialog } from './import'
 import { exportResult, ExportPage } from './exports'
 import { ProjectDialog } from './projectDialog'
-import { encodeProject, recordLimit, type Snapshot } from './project'
+import { encodeProject, type Snapshot } from './project'
 import { RecordsDialog, renamed } from './records'
 import { StaticPage } from './static'
 import { ScopePage } from './scopeView'
@@ -51,16 +29,8 @@ import { PaperPage } from './paper'
 import type { Trace } from './figure'
 
 const demos = [makeDemo(), makeDemo(1), makeDemo(2)]
-const routeNow = () => findTab(location.hash.slice(1))
 export function go(id: string) {
   location.hash = id
-}
-function usePref(name: string, initial = false): [boolean, (next: boolean) => void] {
-  const { value, set } = usePreference(name, initial)
-  return [value, set]
-}
-function Brand({ onHome }: { onHome?: () => void }) {
-  return brand(onHome ?? (() => {}))
 }
 function SearchBox({ close }: { close: () => void }) {
   const content = toolSearch(routes, (id) => {
@@ -74,14 +44,6 @@ function SearchBox({ close }: { close: () => void }) {
   )
 }
 function App() {
-  const appearance = useAppearance()
-  const [tab, setTab] = useState(routeNow)
-  const [compact, collapse] = usePref('compact'),
-    [tight, condense] = usePref('dense')
-  const [mobile, drawer] = useState(false),
-    [fold, foldGroup] = useState<string[]>([])
-  const [dialog, show] = useState(''),
-    [toast, tell] = useState('')
   const [options, setOptions] = useState(defaultDensity)
   const [region, setRegion] = useState<[number, number]>()
   const book = useRecords(demos)
@@ -90,16 +52,15 @@ function App() {
   const [traces, setTraces] = useState<Trace[]>([])
   const [pendingFiles, stageFiles] = useState<File[]>()
   const [useBatch, showBatch] = useState(false)
-  const [compare, setCompare] = useState<Source>(),
-    [dropFile, passFile] = useState<File>()
+
+  const [compare, setCompare] = useState<Source>()
+  const nav = useNavigation(routes, version, (id) => {
+    if (id !== 'paper') showBatch(false)
+    hold(undefined)
+  })
+  const { tab, tools, dialog, show, file: dropFile, pass: passFile, notify } = nav
   const [revision, setRevision] = useState(0)
   const [selected, selectPapers] = useState<number[]>([])
-  const toastTimer = useRef<number>(0)
-  const notify = useCallback((s: string) => {
-    tell(s)
-    clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => tell(''), 3200)
-  }, [])
   const a = useMemo(() => analyze(src, config), [src, config])
   const close = () => {
     show('')
@@ -131,63 +92,6 @@ function App() {
     window.scrollTo(0, 0)
     notify('已加载 ' + (next.alias || next.name) + ' · ' + num(next.samples.length) + ' 个样本')
   }
-  useEffect(() => {
-    const mq = matchMedia('(min-width:901px)')
-    const resize = () => {
-      if (mq.matches) drawer(false)
-    }
-    mq.addEventListener('change', resize)
-    const navigate = () => {
-      setTab(routeNow())
-      if (location.hash !== '#paper') showBatch(false)
-      drawer(false)
-      close()
-      window.scrollTo(0, 0)
-    }
-    window.addEventListener('hashchange', navigate)
-    return () => {
-      window.removeEventListener('hashchange', navigate)
-      mq.removeEventListener('change', resize)
-    }
-  }, [])
-  useEffect(() => {
-    if (!mobile) return
-    const trigger = document.querySelector<HTMLElement>('.top .hide-desktop')
-    document.querySelector<HTMLElement>('.brand-wrap .hide-desktop')?.focus({ preventScroll: true })
-    return () => trigger?.focus({ preventScroll: true })
-  }, [mobile])
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.isComposing) return
-      if (e.key === 'Escape' && !dialog) drawer(false)
-      if (dialog || document.querySelector('.fullscreen, dialog[open]')) return
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        show('search')
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        show('project')
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
-        e.preventDefault()
-        passFile(undefined)
-        show('import')
-      }
-      if (e.key === '?' && !['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName))
-        show('help')
-    }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [dialog])
-  useEffect(() => {
-    document.title = tab.name + ' · ADC Studio'
-    foldGroup((old) => old.filter((g) => g !== tab.group))
-  }, [tab])
-  useEffect(() => {
-    document.querySelector('.side-nav .current')?.scrollIntoView({ block: 'nearest' })
-  }, [tab, compact, mobile, fold])
-  const tools = ['fft', 'wave', 'linearity', 'hist', 'decimate', 'tones'].includes(tab.id)
   const [session, reload] = useState(0)
   const snapshot = (template: boolean, compact = false): Snapshot => {
     const selection = book.snapshot(template, compact, (s, params, changed) => ({
@@ -246,412 +150,104 @@ function App() {
     go(findTab(next.page).id)
     notify('已加载 ' + (active.alias || active.name) + ' · ' + num(active.samples.length) + ' 个样本')
   }
-  const exportMenu = (done: () => void) => (
-    <>
-      {draft && <strong>导出使用上次已应用的设置</strong>}
-      <button
-        onClick={() => {
-          exportResult(a, 'report')
-          done()
+
+  const content =
+    tab.id === 'fft' ? (
+      <Analyzer
+        key={revision}
+        reimport={() => {
+          passFile(src.localFile)
+          show('import')
         }}
-      >
-        <FileChartColumn />
-        分析报告 · HTML
-      </button>
-      <button
-        onClick={() => {
-          exportResult(a, 'stats')
-          done()
+        a={a}
+        sources={data}
+        notify={notify}
+        draft={draft}
+        edit={edit}
+        setParams={apply}
+        compare={compare}
+        onCompare={setCompare}
+      />
+    ) : tab.id === 'tones' ? (
+      <TonesPage key={revision} a={a} add={add} notify={notify} />
+    ) : tab.id === 'decimate' ? (
+      <FilterPage key={revision} a={a} add={add} notify={notify} />
+    ) : tab.id === 'delay' ? (
+      <DelayPage
+        key={revision}
+        a={a}
+        add={add}
+        open={(again) => {
+          passFile(again ? src.localFile : undefined)
+          show('import')
         }}
-      >
-        <FileSpreadsheet />
-        性能指标 · CSV
-      </button>
-      <button
-        onClick={() => {
-          exportResult(a, 'fft')
-          done()
+      />
+    ) : tab.id === 'pvt' ? (
+      <PVTPage
+        a={a}
+        add={add}
+        pending={pendingFiles}
+        consumed={() => stageFiles(undefined)}
+        open={() => {
+          passFile(undefined)
+          show('import')
         }}
-      >
-        <AudioGlyph />
-        频谱数据 · CSV
-      </button>
-      <button
-        onClick={() => {
-          exportResult(a, 'data')
-          done()
+        publish={(lines) => {
+          setTraces(lines)
+          showBatch(true)
+          go('paper')
         }}
-      >
-        <FileText />
-        采样数据 · CSV
-      </button>
-      {tab.id === 'fft' && (
-        <>
-          <hr />
-          <button
-            onClick={() => {
-              exportPlot('primary', a, 'png', notify)
-              done()
-            }}
-          >
-            <Image />
-            频谱图 · PNG
-          </button>
-          <button
-            onClick={() => {
-              exportPlot('primary', a, 'paper', notify)
-              done()
-            }}
-          >
-            <FileCode />
-            白底矢量图 · SVG
-          </button>
-        </>
-      )}
-      <hr />
-      <button
-        onClick={() => {
-          go('export')
-          done()
-        }}
-      >
-        <FolderOpen />
-        打开导出中心
-        <ArrowRight />
-      </button>
-    </>
-  )
-  return (
-    <div
-      className={
-        'shell' + (compact ? ' collapsed' : '') + (mobile ? ' drawer' : '') + (tight ? ' dense' : '')
-      }
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files')) e.preventDefault()
-      }}
-      onDrop={(e) => {
-        e.preventDefault()
-        const file = e.dataTransfer.files[0]
-        if (!file || dialog || document.querySelector('dialog[open]')) return
-        if (file.name.toLowerCase().endsWith('.adcproj')) {
-          passFile(file)
-          show('project')
-          return
-        }
-        if (e.dataTransfer.files.length > 1 || tab.id === 'pvt') {
-          stageFiles(Array.from(e.dataTransfer.files))
-          go('pvt')
-          return
-        }
-        passFile(file)
-        show('import')
-      }}
-    >
-      {mobile && (
-        <button className="backdrop" tabIndex={-1} aria-label="关闭导航" onClick={() => drawer(false)} />
-      )}
-      <aside aria-label="ADC Studio 导航" inert={mobile && !!dialog}>
-        <div className="brand-wrap">
-          <Brand onHome={() => drawer(false)} />
-          <IconBtn label="关闭菜单" action={() => drawer(false)} cls="hide-desktop">
-            <X />
-          </IconBtn>
-        </div>
-        <nav
-          className="side-nav"
-          aria-label="工具导航"
-          onScroll={(e) =>
-            e.currentTarget.style.setProperty('--nav-shift', -e.currentTarget.scrollTop + 'px')
+      />
+    ) : tab.id === 'paper' ? (
+      <PaperPage
+        a={a}
+        sources={data}
+        compare={compare}
+        group={traces}
+        initialBatch={useBatch}
+        notify={notify}
+      />
+    ) : tab.id === 'export' ? (
+      <ExportPage a={a} notify={notify} />
+    ) : tab.id === 'wave' ? (
+      <ScopePage
+        key={revision}
+        a={a}
+        add={(s) => add(s, 'wave')}
+        apply={(start, end, page) => {
+          if (page === 'fft') {
+            const next = { ...config, start, n: end - start, frames: 1 }
+            apply(next)
+          } else {
+            setRegion([start, end])
+            setOptions((o) => ({ ...o, mode: o.mode === 'dc' ? 'ramp' : o.mode }))
           }
-        >
-          {groups.map((g) => (
-            <div className={'nav-group' + (fold.includes(g.name) ? ' folded' : '')} key={g.name}>
-              <button
-                className="nav-title"
-                aria-expanded={!fold.includes(g.name)}
-                onClick={() =>
-                  foldGroup((old) =>
-                    old.includes(g.name) ? old.filter((v) => v !== g.name) : [...old, g.name],
-                  )
-                }
-              >
-                {g.name}
-                <ChevronDown />
-              </button>
-              {g.items.map((t) => (
-                <a
-                  key={t.id}
-                  className={tab.id === t.id ? 'current' : ''}
-                  aria-current={tab.id === t.id ? 'page' : undefined}
-                  href={'#' + t.id}
-                  onClick={() => drawer(false)}
-                  aria-label={t.name}
-                  title={compact ? undefined : t.name}
-                >
-                  <t.icon />
-                  <span>{t.name}</span>
-                </a>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="side-bottom">
-          <button aria-label="工作台设置" title="工作台设置" onClick={() => show('settings')}>
-            <Settings />
-            <span>工作台设置</span>
-            <small>v{version}</small>
-          </button>
-        </div>
-      </aside>
-      <main inert={mobile} data-page={tab.id} data-group={tab.group}>
-        <header className="top">
-          <IconBtn label="切换侧栏" cls="hide-phone" action={() => collapse(!compact)}>
-            <PanelLeft />
-          </IconBtn>
-          <IconBtn label="打开导航" cls="hide-desktop" action={() => drawer(true)}>
-            <Menu />
-          </IconBtn>
-          <i className="separator" />
-          <div className="mobile-brand">
-            <Brand />
-          </div>
-          <div className="crumb">
-            {tab.group}
-            <ChevronRight />
-            <b>{tab.name}</b>
-          </div>
-          <div className="space" />
-          <button className="global-search" onClick={() => show('search')} aria-label="搜索工具">
-            <Search />
-            <span>搜索工具</span>
-            <kbd>Ctrl K</kbd>
-          </button>
-          <button
-            className="project-button"
-            aria-label="工程与模板"
-            title="工程与模板"
-            onClick={() => show('project')}
-          >
-            <FolderOpen />
-            <span>工程</span>
-          </button>
-          <span className="local" title="数据仅在当前浏览器处理">
-            <i />
-            本地运行
-          </span>
-          <i className="separator" />
-          <AppearanceButton {...appearance} />
-          <IconBtn label="使用指南" action={() => show('help')}>
-            <CircleHelp />
-          </IconBtn>
-        </header>
-        <div className="content" key={session}>
-          <div className="title-row">
-            <div className="page-name">
-              <h1>{tab.name}</h1>
-              <UsageButton key={tab.id} topic={tab.id} title={tab.name} />
-              {tools ? (
-                <Pop
-                  id="datasets"
-                  align="left"
-                  button={(open) => (
-                    <button aria-expanded={open} className="source-name" title={src.note || src.name}>
-                      <FileSpreadsheet />
-                      <span>{src.alias || src.name}</span>
-                      {(src.demo || src.example) && <em>示例</em>}
-                      <ChevronDown />
-                    </button>
-                  )}
-                >
-                  {(done) => (
-                    <>
-                      <button
-                        onClick={() => {
-                          done()
-                          show('records')
-                        }}
-                      >
-                        <FolderOpen />
-                        管理会话数据{' '}
-                        <span>
-                          {records.length} / {recordLimit}
-                        </span>
-                      </button>
-                      <hr />
-                      {data.map((s, i) => (
-                        <button
-                          key={i}
-                          className={s === src ? 'active' : ''}
-                          onClick={() => {
-                            pick(s)
-                            done()
-                          }}
-                          title={s.name}
-                        >
-                          <FileSpreadsheet />
-                          <span>
-                            {s.alias || s.name}
-                            {s.capture && ' · ' + s.capture.signal}
-                          </span>
-                          {s === src && <Check />}
-                        </button>
-                      ))}
-                      <hr />
-                      <button
-                        onClick={() => {
-                          passFile(undefined)
-                          show('import')
-                          done()
-                        }}
-                      >
-                        <Upload />
-                        导入新数据
-                      </button>
-                    </>
-                  )}
-                </Pop>
-              ) : (
-                <p>{tab.sub}</p>
-              )}
-            </div>
-            {tools && (
-              <div className="actions">
-                {tab.id === 'fft' && (
-                  <Pop
-                    button={(open) => (
-                      <button className="button" aria-expanded={open}>
-                        <Download />
-                        导出
-                        <ChevronDown className="down" />
-                      </button>
-                    )}
-                  >
-                    {exportMenu}
-                  </Pop>
-                )}
-                <button
-                  className="button primary"
-                  onClick={() => {
-                    passFile(undefined)
-                    show('import')
-                  }}
-                >
-                  <Upload />
-                  导入数据
-                </button>
-              </div>
-            )}
-          </div>
-          {draft &&
-            tab.id !== 'fft' &&
-            ['export', 'decimate', 'tones', 'paper', 'pvt', 'wave', 'delay'].includes(tab.id) && (
-              <div className="hint pending-tool">
-                有未应用的 FFT 设置，分析和导出沿用上次结果。<a href="#fft">返回频谱</a>
-              </div>
-            )}
-          {tab.id === 'fft' ? (
-            <Analyzer
-              key={revision}
-              reimport={() => {
-                passFile(src.localFile)
-                show('import')
-              }}
-              a={a}
-              sources={data}
-              notify={notify}
-              draft={draft}
-              edit={edit}
-              setParams={apply}
-              compare={compare}
-              onCompare={setCompare}
-            />
-          ) : tab.id === 'tones' ? (
-            <TonesPage key={revision} a={a} add={add} notify={notify} />
-          ) : tab.id === 'decimate' ? (
-            <FilterPage key={revision} a={a} add={add} notify={notify} />
-          ) : tab.id === 'delay' ? (
-            <DelayPage
-              key={revision}
-              a={a}
-              add={add}
-              open={(again) => {
-                passFile(again ? src.localFile : undefined)
-                show('import')
-              }}
-            />
-          ) : tab.id === 'pvt' ? (
-            <PVTPage
-              a={a}
-              add={add}
-              pending={pendingFiles}
-              consumed={() => stageFiles(undefined)}
-              open={() => {
-                passFile(undefined)
-                show('import')
-              }}
-              publish={(lines) => {
-                setTraces(lines)
-                showBatch(true)
-                go('paper')
-              }}
-            />
-          ) : tab.id === 'paper' ? (
-            <PaperPage
-              a={a}
-              sources={data}
-              compare={compare}
-              group={traces}
-              initialBatch={useBatch}
-              notify={notify}
-            />
-          ) : tab.id === 'export' ? (
-            <ExportPage a={a} notify={notify} />
-          ) : tab.id === 'wave' ? (
-            <ScopePage
-              key={revision}
-              a={a}
-              add={(s) => add(s, 'wave')}
-              apply={(start, end, page) => {
-                if (page === 'fft') {
-                  const next = { ...config, start, n: end - start, frames: 1 }
-                  apply(next)
-                } else {
-                  setRegion([start, end])
-                  setOptions((o) => ({ ...o, mode: o.mode === 'dc' ? 'ramp' : o.mode }))
-                }
-                go(page)
-              }}
-            />
-          ) : tools ? (
-            <StaticPage
-              key={tab.id + revision}
-              linear={tab.id === 'linearity'}
-              a={a}
-              sources={data}
-              notify={notify}
-              opts={options}
-              change={setOptions}
-              range={region}
-              clear={() => setRegion(undefined)}
-            />
-          ) : tab.group === 'SAR ADC 实验室' ? (
-            <SarLab key={tab.id} id={tab.id} add={add} notify={notify} analysis={a} />
-          ) : tab.group === '辅助设计' ? (
-            <DesignTools key={tab.id} id={tab.id} a={a} notify={notify} add={add} />
-          ) : tab.group === 'NS-SAR 实验室' ? (
-            <StudioTools key={tab.id} id={tab.id} notify={notify} add={add} current={a} />
-          ) : (
-            <Research
-              key={tab.id}
-              id={tab.id}
-              selected={selected}
-              choose={selectPapers}
-              notify={notify}
-              a={a}
-            />
-          )}
-        </div>
-      </main>
+          go(page)
+        }}
+      />
+    ) : tools ? (
+      <StaticPage
+        key={tab.id + revision}
+        linear={tab.id === 'linearity'}
+        a={a}
+        sources={data}
+        notify={notify}
+        opts={options}
+        change={setOptions}
+        range={region}
+        clear={() => setRegion(undefined)}
+      />
+    ) : tab.group === 'SAR ADC 实验室' ? (
+      <SarLab key={tab.id} id={tab.id} add={add} notify={notify} analysis={a} />
+    ) : tab.group === '辅助设计' ? (
+      <DesignTools key={tab.id} id={tab.id} a={a} notify={notify} add={add} />
+    ) : tab.group === 'NS-SAR 实验室' ? (
+      <StudioTools key={tab.id} id={tab.id} notify={notify} add={add} current={a} />
+    ) : (
+      <Research key={tab.id} id={tab.id} selected={selected} choose={selectPapers} notify={notify} a={a} />
+    )
+  const overlays = (
+    <>
       {dialog === 'search' && <SearchBox close={close} />}
       {dialog === 'records' && (
         <RecordsDialog
@@ -709,46 +305,28 @@ function App() {
       )}
       {dialog === 'settings' && (
         <Modal title="工作台设置" usage="settings" close={close} icon={<Settings />}>
-          <div className="settings">
-            <h4>工作台外观</h4>
-            <AppearancePicker {...appearance} />
-            <h4>布局</h4>
-            <Toggle name="收起桌面侧栏" checked={compact} change={collapse} />
-            <Toggle name="紧凑布局" checked={tight} change={condense} />
-            <div className="hint">
-              <ShieldCheck />
-              计算在本地完成。仅保存外观和布局偏好，刷新前请通过「工程」保存本次数据和分析设置。
-            </div>
-            <h4>键盘快捷键</h4>
-            {[
-              ['搜索工具', 'Ctrl K'],
-              ['导入数据', 'Ctrl O'],
-              ['工程与模板', 'Ctrl S'],
-              ['使用指南', '?'],
-              ['关闭弹窗或全屏', 'Esc'],
-            ].map(([name, key]) => (
-              <div className="shortcut" key={key}>
-                {name}
-                <kbd>{key}</kbd>
-              </div>
-            ))}
-            <button className="button" onClick={() => show('help')}>
-              <CircleHelp />
-              使用指南与版本信息
-            </button>
-          </div>
+          {settingsBody(nav)}
         </Modal>
       )}
-      {toast && (
-        <div className="toast" role="status">
-          <Check />
-          {toast}
-        </div>
-      )}
-    </div>
+    </>
   )
-}
-function AudioGlyph() {
-  return <Activity />
+  return workspacePage({
+    nav,
+    data,
+    current: src,
+    records: records.length,
+    example: !!(src.demo || src.example),
+    draft: !!draft,
+    session,
+    pick,
+    stage: stageFiles,
+    content,
+    overlays,
+    usage: <UsageButton key={tab.id} topic={tab.id} title={tab.name} />,
+    download(kind) {
+      if (kind === 'png' || kind === 'paper') exportPlot('primary', a, kind, notify)
+      else exportResult(a, kind)
+    },
+  })
 }
 createRoot(document.getElementById('root')!).render(<App />)

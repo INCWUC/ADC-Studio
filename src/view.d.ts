@@ -203,16 +203,33 @@ declare module '*/adc-view.mjs' {
     save: (a: Analysis) => void
   }): Node
 
-  type AppearanceMode = 'light' | 'dark' | 'system'
-  type Appearance = { mode: AppearanceMode; dark: boolean; choose: (mode: AppearanceMode) => void }
-  export function useAppearance(): Appearance
-  export function appearanceButton(p: Appearance): Node
-  export function appearancePicker(p: Appearance): Node
-  export function usePreference(
-    name: string,
-    initial: boolean,
-  ): { value: boolean; set: (next: boolean) => void }
-  export function brand(home: () => void): Node
+  type Routes = typeof import('./nav').routes
+  type Navigation = {
+    tab: Routes[number]
+    tools: boolean
+    dialog: string
+    show: (s: string) => void
+    file?: File
+    pass: (f?: File) => void
+    notify: (s: string) => void
+  }
+  export function useNavigation(routes: Routes, version: string, leave: (id: string) => void): Navigation
+  export function workspacePage(o: {
+    nav: Navigation
+    data: Source[]
+    current: Source
+    records: number
+    example: boolean
+    draft: boolean
+    session: number
+    pick: (s: Source) => void
+    stage: (fs: File[]) => void
+    content: Child
+    overlays: Child
+    usage: Child
+    download: (kind: 'report' | 'stats' | 'fft' | 'data' | 'png' | 'paper') => void
+  }): Node
+  export function settingsBody(nav: Navigation): Node
   export function toolSearch(routes: typeof import('./nav').routes, go: (route: string) => void): Node
 
   type Source = import('./dsp').Source
