@@ -212,6 +212,23 @@ declare module '*/adc-kernel.mjs' {
     worstEdge: number
     deltaPct: number
   }
+  type RawColumn = import('./data').Column
+  type ChannelInfo = import('./capture').Channel
+  export function channelInfo(c: RawColumn, id: number): ChannelInfo
+  export function describeChannels(
+    cols: RawColumn[],
+    fs: number,
+    win: string,
+  ): Pick<import('./capture').FileInfo, 'channels' | 'initial' | 'buses'> | undefined
+  export function signalIds(channels: ChannelInfo[], s: SamplePlan): number[]
+  export function timeAxis(channels: ChannelInfo[], time: number, id: number): number
+  export function signalWave(
+    cols: RawColumn[],
+    channels: ChannelInfo[],
+    s: SamplePlan,
+    id: number,
+    clock: boolean,
+  ): import('./capture').SelectedSignal
   export function channelStats(
     data: Float64Array,
     time: boolean,

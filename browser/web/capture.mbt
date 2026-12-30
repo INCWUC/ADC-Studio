@@ -3,7 +3,15 @@ pub(all) struct ChannelMeta {
   id : Int32
   name : String
   axis : Int32
-  kind : String
+  kind : String?
+  n : Int32
+  unit : String
+  fs : Field
+  scale : Double
+  first : Double
+  last : Double
+  bad : Int32
+  duplicates : Int32
   min : Double
   max : Double
 }
@@ -152,7 +160,8 @@ fn capture_warnings(
       "文件中有时钟或转换完成信号。逐行取样要求每行正好对应一次转换，否则请改用时钟边沿取样。",
     )
   }
-  if main.t.length() == 0 && o.channels.iter().any(fn(c) { c.kind == "time" }) {
+  if main.t.length() == 0 &&
+    o.channels.iter().any(fn(c) { c.kind is Some("time") }) {
     messages.push(
       "已忽略文件中的时间列，逐行使用手动采样率。",
     )

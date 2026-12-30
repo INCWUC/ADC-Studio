@@ -1,8 +1,12 @@
-# ADC Studio · v0.15.2
+# ADC Studio · v0.16.0
 
-**[下载 v0.15.2 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.2/ADC-Studio-v0.15.2.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.2/ADC-Studio-v0.15.2.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.15.2/SHA256SUMS.txt) · [English](README.en.md)
+**[下载 v0.16.0 离线 HTML](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.0/ADC-Studio-v0.16.0.html)** · [完整源码与示例 ZIP](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.0/ADC-Studio-v0.16.0.zip) · [SHA-256 校验文件](https://github.com/INCWUC/ADC-Studio/releases/download/v0.16.0/SHA256SUMS.txt) · [English](README.en.md)
 
-中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 660 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+中文 ADC 分析、设计与研究工作台。把根目录的 **[ADC Studio.html](<ADC Studio.html>)** 保存到本地，用 Chrome 或 Edge 打开。单文件约 661 KB，包含 27 个工具、示例生成器、字体和文献数据，无需启动服务器。用户数据在本机处理。
+
+## v0.16.0 · Cadence 通道分析与原始码字选择
+
+MoonBit 负责通道统计、默认配置、自动识别、独立时间轴、数值码字和辅助通道选择。区分模拟插值与数字保持，保留原始时钟电平。支持显式时间单位和重复时间点，遇到回跳或 X/Y 长度不一致给出提示。
 
 ## v0.15.2 · 使用指南与独立版本验证
 

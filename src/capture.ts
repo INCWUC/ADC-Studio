@@ -1,3 +1,4 @@
+import type { Column } from './data'
 import {
   captureData,
   checkSelection,
@@ -5,14 +6,14 @@ import {
   previewWave,
   timeLabel as showTime,
   previewEnvelope,
-  channelStats,
-  recommendChannels,
+  channelInfo,
+  describeChannels,
   indexedBits as signalBits,
-  channelIds,
-  checkTimes,
+  signalIds,
+  timeAxis,
+  signalWave,
   countTransitions,
 } from '../_build/adc-kernel.mjs'
-import { type Column } from './data'
 import { type Dataset, type Format, formatTitle } from './cadence'
 import { type Source, type Params, valid } from './dsp'
 
@@ -147,80 +148,11 @@ export const timeScales: [number, string][] = [
   [1e-15, 'fs'],
 ]
 export const timeLabel = (sec: number, digits = 5) => showTime(sec, digits)
-export function getChannel(c: Column, id: number): Channel {
-  const v = c.v,
-    n = v.length,
-    scale = c.scale || 1
-  const { min, max, bad, duplicates, fs: rate } = channelStats(v, c.kind === 'time', scale)
-  const fs = rate || null
-  return {
-    id,
-    name: c.name,
-    n,
-    kind: c.kind,
-    unit: c.unit || '',
-    axis: c.clockOf ?? -1,
-    scale,
-    min,
-    max,
-    fs,
-    first: v[0] * scale,
-    last: v[n - 1] * scale,
-    bad,
-    duplicates,
-  }
-}
+export const getChannel = channelInfo
 export function describe(data: Dataset, current: Params): FileInfo {
-  const channels = data.cols.map(getChannel)
-  const proposal = recommendChannels(
-    channels.map(({ id, name, kind, n, axis, min, max, fs }) => {
-      const c = data.cols[id]
-      return {
-        name,
-        kind: kind ?? 'real',
-        n,
-        axis,
-        min,
-        max,
-        fs: fs ?? 0,
-        binary: !!c.binary,
-        binary_width: c.binaryWidth ?? 0,
-        packed: c.packedWidth ?? 0,
-      }
-    }),
-  )
-  if (!proposal) throw Error('文件中没有可用的信号列，请检查表头和波形范围。')
-  const { buses, logic, threshold, ...selection } = proposal
-  const initial: CaptureSettings = {
-    ...selection,
-    logic: +logic.toPrecision(6),
-    threshold: +threshold.toPrecision(6),
-    msb: true,
-    twos: false,
-    normalizedBy: 1,
-    offset: 0,
-    scale: 0,
-    fs: current.fs,
-    startSec: null,
-    endSec: null,
-    phaseSec: 0,
-    skip: 0,
-    falling: false,
-    stride: 1,
-    linear: true,
-    n: 0,
-    osr: 1,
-    win: current.win,
-  }
-  return {
-    name: data.name,
-    rows: data.rows,
-    format: data.format,
-    channels,
-    buses,
-    initial,
-    notices: data.notices,
-  }
+  const result = describeChannels(data.cols, current.fs, current.win)
+  if (!result) throw Error('文件中没有可用的信号列，请检查表头和波形范围。')
+  return { name: data.name, rows: data.rows, format: data.format, ...result, notices: data.notices }
 }
 export function indexedBits(info: FileInfo, index: number, bits: number) {
   return signalBits(
@@ -230,13 +162,12 @@ export function indexedBits(info: FileInfo, index: number, bits: number) {
   )
 }
 export function useIds(info: FileInfo, s: CaptureSettings) {
-  const ids = s.mode === 'bits' && !s.mapping.length ? indexedBits(info, s.index, s.bits) : s.mapping
-  return channelIds(s.mode, s.index, s.minus, s.msb, ids)
+  return signalIds(info.channels, s)
 }
 export function axisId(info: FileInfo, s: CaptureSettings, id: number) {
-  return s.time === -2 ? (info.channels[id]?.axis ?? -1) : s.time
+  return timeAxis(info.channels, s.time, id)
 }
-type Signal = {
+export type SelectedSignal = {
   id: number
   axisId: number
   name: string
@@ -247,44 +178,14 @@ type Signal = {
   start: number
   end: number
 }
-export function wave(data: Dataset, info: FileInfo, s: CaptureSettings, id: number, clock = false): Signal {
-  const c = data.cols[id],
-    axis = axisId(info, s, id)
-  if (clock && !c) throw Error('请选择 CLK 或 EOC 作为取样时钟。若文件没有时钟列，请使用固定采样率。')
-  if (!c || id === axis) throw Error('请选择有效的信号列，信号与时间列不能相同。')
-  const x = data.cols[axis]
-  const k = s.scale || x?.scale || 1
-  const t = x?.v,
-    n = c.v.length
-  if (!n) throw Error(c.name + ' 没有采样值。')
-  if (t && n !== t.length) throw Error(c.name + ' 与所选时间轴长度不一致，请选择对应的 X 列。')
-  if (t) {
-    const issue = checkTimes(t, c.name)
-    if (issue) throw Error(issue)
-  }
-  const digital = c.kind === 'logic' || c.kind === 'bus'
-  let v = c.v
-  if (!clock && s.mode === 'binary') {
-    if (c.binary) v = c.binary
-    else if (c.kind !== 'bus' && !c.packedWidth && !c.v.every((n) => n === 0 || n === 1 || Number.isNaN(n)))
-      throw Error('所选列包含非二进制字符。十进制数据请改选无符号或有符号整数。')
-  } else if (!clock && s.mode === 'hex') {
-    if (c.hex) v = c.hex
-    else if (!c.packedWidth && !digital)
-      v = c.v.map((x) => (Number.isInteger(x) && x >= 0 ? parseInt(String(x), 16) : NaN))
-  }
-  const analog = s.mode === 'volt' || s.mode === 'diff' || s.mode === 'bits'
-  return {
-    id,
-    axisId: axis,
-    name: c.name,
-    v,
-    t,
-    scale: k,
-    hold: digital || (!clock && (!analog || !s.linear)),
-    start: t ? t[0] * k : 0,
-    end: t ? t[n - 1] * k : (n - 1) / s.fs,
-  }
+export function wave(
+  data: Dataset,
+  info: FileInfo,
+  s: CaptureSettings,
+  id: number,
+  clock = false,
+): SelectedSignal {
+  return signalWave(data.cols, info.channels, s, id, clock)
 }
 // Count transitions between delay settings even when a pulse returns to
 // the same code before the next sample. Never interpolate a packed word.
@@ -306,7 +207,7 @@ export function transitionCounts(
   return hits
 }
 const noTime = new Float64Array()
-function asTrace(w: Signal, info: FileInfo) {
+function asTrace(w: SelectedSignal, info: FileInfo) {
   const c = info.channels[w.id]
   return { ...w, t: w.t ?? noTime, low: c.min, high: c.max }
 }

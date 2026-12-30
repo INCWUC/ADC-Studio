@@ -201,7 +201,9 @@ try {
   await delta.press('End')
   assert.equal(await delta.inputValue(), '10')
   await click('送入频谱分析')
-  await p.waitForFunction(() => location.hash === '#fft')
+  // A hash assignment is synchronous, while the hashchange listener
+  // and React mount are asynchronous. Exercise a real round trip.
+  await p.locator('main[data-page="fft"] #spectrum-primary').waitFor()
   await nav('cdac')
   await click('温度计与排布')
   assert.equal(await field('B7 额外偏差').inputValue(), '10')
